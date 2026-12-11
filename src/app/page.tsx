@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { logout } from "@/lib/auth-actions";
 
@@ -19,6 +20,9 @@ export default function Home() {
 }
 
 async function Saludo() {
+  // Supabase comprueba la caducidad del token con el reloj: hay que forzar
+  // que esto se ejecute en cada petición, nunca durante el prerenderizado.
+  await connection();
   const supabase = await createClient();
   const {
     data: { user },
@@ -61,6 +65,20 @@ async function Saludo() {
       <p className="text-gray-600">
         Sesión iniciada como @{profile?.username} ({user.email})
       </p>
+      <div className="flex gap-3">
+        <Link
+          href="/biblioteca"
+          className="rounded-md bg-gray-900 px-4 py-2 font-medium text-white"
+        >
+          Mi biblioteca
+        </Link>
+        <Link
+          href="/libros/nuevo"
+          className="rounded-md border border-gray-300 px-4 py-2 font-medium text-gray-900"
+        >
+          Añadir un libro
+        </Link>
+      </div>
       <form action={logout}>
         <button
           type="submit"
