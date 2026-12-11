@@ -79,8 +79,9 @@ Resumen del modelo:
 ## 8. Fases
 
 0. Diseño (hecho en gran parte): modelo, matriz de privacidad, prueba de ISBN, wireframes.
-1. **MVP privado (FASE ACTUAL)**: registro y login, perfil básico, búsqueda y alta (texto, ISBN, manual), biblioteca, estados, lecturas, valoración y reseña con visibilidad, géneros, exportar mis datos, borrar mi cuenta.
-2. Importar CSV de Goodreads + beta cerrada con 10–20 conocidos. Medir retención a 1 semana y 1 mes.
+1. **MVP privado (hecho)**: registro y login, perfil básico, búsqueda y alta (texto, ISBN, manual), biblioteca, estados, lecturas, valoración (pública, con visibilidad) y nota personal (siempre privada), reseña con visibilidad, géneros, exportar mis datos, borrar mi cuenta.
+2. **Beta cerrada (FASE ACTUAL)**: compartir el link de registro con 10–20 conocidos. Medir retención a 1 semana y 1 mes con los campos que ya da Supabase (`created_at`, `last_sign_in_at` de `auth.users`, `created_at` de `user_books`/`reading_sessions`) — sin tabla de eventos ni panel nuevo.
+   - Importar CSV de Goodreads: **aplazado**, no se construye todavía. Antes de hacerlo, preguntar a la gente de la beta si usa Goodreads y si le serviría; solo se retoma si hay demanda real.
 3. Social: perfiles públicos, solicitudes de contacto, ver bibliotecas, feed simple, bloqueos y reportes.
 4. Estadísticas, listas, escáner de ISBN con cámara, foto con IA, normalización de géneros, reto anual.
 5. App móvil (Expo).
