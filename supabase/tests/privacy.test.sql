@@ -1,0 +1,201 @@
+-- Matriz de privacidad con cuatro usuarios ficticios.
+--   Alice (A): dueña de los libros
+--   Bob   (B): contacto aceptado de Alice
+--   Carol (C): desconocida
+--   Dave  (D): contacto de Alice que luego es bloqueado
+--
+-- Truco: las aserciones de pgTAP se ejecutan siempre como superusuario. Dentro de cada rol solo se
+-- ejecuta la consulta y su resultado se guarda en un parámetro (test.*), así evitamos problemas de
+-- permisos con las tablas temporales de pgTAP al cambiar de rol.
+
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(16);
+
+-- ---------------------------------------------------------------- datos
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000a', 'alice@test.local', '{"username":"alice"}'),
+  ('00000000-0000-0000-0000-00000000000b', 'bob@test.local',   '{"username":"bob"}'),
+  ('00000000-0000-0000-0000-00000000000c', 'carol@test.local', '{"username":"carol"}'),
+  ('00000000-0000-0000-0000-00000000000d', 'dave@test.local',  '{"username":"dave"}');
+
+insert into public.works (id, original_title) values
+  ('10000000-0000-0000-0000-000000000001', 'Libro publico'),
+  ('10000000-0000-0000-0000-000000000002', 'Libro contactos'),
+  ('10000000-0000-0000-0000-000000000003', 'Libro privado'),
+  ('10000000-0000-0000-0000-000000000004', 'Libro extra');
+
+insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility) values
+  ('b0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a',
+   '10000000-0000-0000-0000-000000000001', 'read', 'owned', 'public'),
+  ('b0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000a',
+   '10000000-0000-0000-0000-000000000002', 'read', 'owned', 'contacts'),
+  ('b0000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000a',
+   '10000000-0000-0000-0000-000000000003', 'read', 'owned', 'private');
+
+-- s1: libro público, lectura pública | s2: libro contactos, lectura contactos
+-- s3: libro público, pero la lectura (valoración/reseña) es privada
+insert into public.reading_sessions (id, user_book_id, user_id, finished_on, outcome, rating, visibility) values
+  ('c0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001',
+   '00000000-0000-0000-0000-00000000000a', '2026-01-01', 'finished', 4.5, 'public'),
+  ('c0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000002',
+   '00000000-0000-0000-0000-00000000000a', '2026-02-01', 'finished', 3, 'contacts'),
+  ('c0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000001',
+   '00000000-0000-0000-0000-00000000000a', '2026-03-01', 'finished', 5, 'private');
+
+insert into public.contacts (requester_id, addressee_id, status) values
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b', 'accepted'),
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000d', 'accepted');
+
+-- ---------------------------------------------------------------- visibilidad de libros
+-- 1. Alice ve sus 3 libros
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.user_books where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 3, '1. Alice ve sus 3 libros');
+
+-- 2. Bob (contacto) ve público + contactos
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.user_books where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 2, '2. Bob (contacto) ve 2 libros: público y contactos');
+
+-- 3. Carol (desconocida) solo ve el público
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.user_books where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '3. Carol solo ve el libro público');
+
+-- 4. Anónimo (perfil público sin sesión) solo ve el público
+set local role anon;
+do $$ begin perform set_config('request.jwt.claims', '{"role":"anon"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.user_books)::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '4. Un anónimo solo ve el libro público');
+
+-- 5. Dave, mientras es contacto, ve 2
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.user_books where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 2, '5. Dave, siendo contacto, ve 2 libros');
+
+-- ---------------------------------------------------------------- detalle de lecturas
+-- 6. Bob ve las lecturas pública y de contactos, NO la privada de un libro público
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.reading_sessions where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 2, '6. Bob ve 2 lecturas (no la privada, aunque el libro sea público)');
+
+-- 7. Carol solo ve la lectura pública
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.reading_sessions where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '7. Carol ve 1 lectura');
+
+-- ---------------------------------------------------------------- escritura
+-- 8. Bob no puede modificar el libro de Alice (0 filas afectadas, sin error)
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+update public.user_books set reading_status = 'abandoned' where id = 'b0000000-0000-0000-0000-000000000001';
+reset role;
+select is((select reading_status::text from public.user_books where id = 'b0000000-0000-0000-0000-000000000001'),
+          'read', '8. Bob no puede modificar libros de Alice');
+
+-- 9. Bob no puede insertar un libro a nombre de Alice (RLS: 42501)
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.user_books (user_id, work_id, reading_status, ownership, visibility)
+    values ('00000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-000000000004', 'read', 'owned', 'public');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '42501', '9. Bob no puede insertar libros a nombre de Alice');
+
+-- ---------------------------------------------------------------- reglas de integridad
+-- 10. Una lectura no puede ser más pública que su libro (libro "contactos", lectura "public")
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.reading_sessions (user_book_id, user_id, finished_on, outcome, visibility)
+    values ('b0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000a', '2026-04-01', 'finished', 'public');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '23514', '10. Lectura más pública que su libro: rechazada');
+
+-- 11. No se puede valorar una lectura que no está terminada
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.reading_sessions (user_book_id, user_id, outcome, rating, visibility)
+    values ('b0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'reading', 3, 'private');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '23514', '11. Valorar una lectura no terminada: rechazado');
+
+-- ---------------------------------------------------------------- bloqueos
+-- Alice bloquea a Dave
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+insert into public.blocks (blocker_id, blocked_id)
+values ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000d');
+reset role;
+
+-- 12. El bloqueo elimina el vínculo de contacto
+select is((select count(*)::int from public.contacts
+           where requester_id = '00000000-0000-0000-0000-00000000000a'
+             and addressee_id = '00000000-0000-0000-0000-00000000000d'),
+          0, '12. Bloquear elimina el contacto');
+
+-- 13. Dave bloqueado no ve nada de Alice, ni siquiera lo público
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.user_books where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '13. Dave bloqueado no ve ni lo público');
+
+-- 14. Dave bloqueado no puede encontrar a Alice por username
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.find_user_by_username('alice'))::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '14. Dave bloqueado no encuentra a Alice');
+
+-- 15. Carol sí encuentra a Alice (comprueba que la función funciona)
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.find_user_by_username('alice'))::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '15. Carol encuentra a Alice por username');
+
+-- ---------------------------------------------------------------- cascada de visibilidad
+-- 16. Si Alice hace privado un libro público, sus lecturas públicas pasan a privadas
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+update public.user_books set visibility = 'private' where id = 'b0000000-0000-0000-0000-000000000001';
+reset role;
+select is((select visibility::text from public.reading_sessions where id = 'c0000000-0000-0000-0000-000000000001'),
+          'private', '16. Al hacer privado el libro, la lectura pública pasa a privada');
+
+select * from finish();
+rollback;

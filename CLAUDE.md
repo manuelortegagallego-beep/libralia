@@ -1,0 +1,111 @@
+# CLAUDE.md — Contexto del proyecto
+
+> Nombre provisional: **Anaquel** (dominio y marca SIN verificar). Idioma de la interfaz: español (España). Código y comentarios: español o inglés, pero coherente.
+
+## 1. Qué es
+
+Una biblioteca personal de lecturas, con una capa social ligera. Empieza como web (PWA) para validar la idea; si hay tracción, app móvil (Expo).
+
+Propuesta de valor: registrar un libro en segundos, historial de lecturas útil (incluidas relecturas), **privacidad real** (tú decides qué compartes y con quién), catálogo cuidado para libros en español y sin presión competitiva. No es "un Goodreads más pequeño".
+
+Contexto: proyecto personal de una sola persona, presupuesto mínimo, usuarios en España/UE (RGPD desde el día uno). Todo gratis mientras sea posible.
+
+## 2. Stack (decidido)
+
+- Next.js (App Router) + TypeScript estricto + Tailwind CSS
+- Supabase: PostgreSQL, Auth, Storage, Row Level Security. Región UE.
+- Vercel para el despliegue (el plan Hobby es solo uso no comercial; con ingresos hará falta Pro)
+- Búsqueda con Postgres (`pg_trgm`). Nada de Redis, colas, microservicios ni motores de búsqueda externos.
+- Más adelante: Resend (email), Sentry, Claude API (fase 4), Expo (fase 5).
+- Evitar dependencias nuevas sin motivo claro. Avisar antes de añadir una.
+
+Estructura prevista: la app Next.js en la raíz del repo y `supabase/` (migraciones, tests, seed) en la raíz. Si más adelante hay app móvil, compartir `domain/types/validation` en un paquete, no componentes.
+
+## 3. Fuente de verdad del esquema
+
+El esquema ya está escrito en `supabase/migrations/20261211000000_init_schema.sql`, con sus pruebas en `supabase/tests/privacy.test.sql` y géneros en `supabase/seed.sql`.
+
+**Importante: ese SQL se escribió sin poder ejecutarlo. Nunca se ha probado.** La primera tarea es validarlo (`supabase start`, `supabase db reset`, `supabase test db`) y corregir errores de sintaxis o de permisos SIN cambiar el diseño de privacidad. Las 16 pruebas deben quedar en verde y seguir en verde siempre.
+
+Resumen del modelo:
+- `works` (obra, obligatoria) · `editions` (edición, opcional, con ISBN) · `persons` + `work_contributors` (autores con rol) · `genres` + `work_genres` · `external_identifiers` (varios proveedores por entidad).
+- `user_books`: pertenencia de un usuario a una obra (un registro por usuario y obra). Campos: estado de lectura, propiedad (`not_owned/owned/borrowed`), formato, visibilidad.
+- `reading_sessions`: cada lectura (fechas, edición usada, valoración, reseña, visibilidad). Permite relecturas.
+- `profiles`, `contacts` (bidireccionales: solicitud + aceptación), `blocks`.
+- Wishlist = `to_read` + `not_owned`. Pendiente = `to_read` + `owned`.
+- Una obra puede fusionarse en otra (`merged_into`) sin perder las bibliotecas de los usuarios.
+- La valoración y la reseña pertenecen a la **lectura**, no a la edición. La edición es dato de contexto.
+- Siglo: derivado del año. País: el del autor (`persons.country`), no de la obra.
+
+## 4. Reglas de privacidad (CRÍTICAS)
+
+1. Toda autorización se decide en la base de datos (RLS). El frontend nunca decide quién ve qué.
+2. Una única función, `private.can_view(owner, visibility)`, usada por todas las políticas: dueño > bloqueo en ambos sentidos > público > contactos > nada.
+3. La visibilidad de una lectura nunca es más pública que la de su libro (lo garantizan triggers). Si el libro pasa a ser menos público, las lecturas se ajustan solas.
+4. La visibilidad por defecto de los libros nuevos sale del perfil y debe ser la más restrictiva (`private`).
+5. Bloquear elimina el contacto. Un bloqueado no ve nada, ni lo público.
+6. Cualquier vista o función nueva que lea `user_books`/`reading_sessions` debe usar `security_invoker = true` (o respetar `can_view`). Una vista normal se salta RLS.
+7. Feed, estadísticas, contadores, búsqueda y notificaciones: calcularlos con RLS aplicada. El feed **referencia** lecturas, nunca copia contenido.
+8. No cachear (SSR, ISR, CDN) respuestas dependientes del usuario. Ojo con el `fetch` cacheado de Next.js.
+9. `service_role` jamás en el navegador ni en el repo. Las claves van en `.env.local` (excluido de Git) y en variables de entorno de Vercel.
+10. Cada política nueva lleva su prueba pgTAP (casos permitido y denegado). No se hace el feed hasta que la matriz de permisos esté probada.
+
+## 5. Flujo principal de usuario
+
+1. Barra de búsqueda (título, autor o ISBN).
+2. Sugerencias: primero la base propia (`search_works`), luego catálogos externos. Agrupadas por obra, no por edición (una obra por fila).
+3. Sin resultados: alta por ISBN o manual (la foto de portada con IA es fase 4).
+4. Ficha del libro: datos, portada, autor.
+5. Tres CTA: **Lo quiero** (wishlist), **Pendiente** (comprado sin leer) y **Leído**.
+6. Solo con "Leído": valoración (medias estrellas) y reseña, **opcionales**, con fecha de fin por defecto hoy y selector de visibilidad (pública / contactos / privada). Se hace con la RPC `mark_as_read`.
+7. El estado es un ciclo, no un botón único: la ficha muestra el estado actual y permite cambiarlo. Existen también "Leyendo" y "Abandonado". Relectura = nueva `reading_session`.
+
+## 6. Catálogo externo
+
+- Fuentes: Open Library (sin clave) y Google Books (API key). Valorar más adelante fuentes españolas (BNE, base del ISBN) y Wikidata. Revisar licencias.
+- **El navegador nunca llama directamente a las APIs externas.** Todo pasa por rutas/servicios del servidor ("catalog service") que normalizan, deduplican y guardan en nuestra base lo que el usuario elige.
+- Respetar límites: Open Library pide identificarse con User-Agent y tiene límites bajos por defecto; cachear siempre. Verificar los límites actuales en su documentación.
+- Guardar siempre procedencia (proveedor, id externo). Las portadas: guardar `cover_provider` y `cover_url`, **no descargar en masa**.
+- Un LLM NO es fuente de datos bibliográficos. Solo en fase 4: leer fotos de portada, normalizar géneros a la lista cerrada, detectar duplicados difíciles. Lo que genere un LLM se marca `data_source = 'llm'` y `verified = false`. Con límite diario por usuario.
+- Antes de elegir proveedor principal: prueba con ~200 ISBN reales (50 españoles contemporáneos, 50 clásicos, 50 infantil/juvenil, 50 traducidos) midiendo título, autor, editorial, idioma y portada.
+
+## 7. Wishlist y enlaces de compra
+
+- Los enlaces se **generan a partir del ISBN** (o búsqueda título+autor si no hay ISBN). El usuario NO pega URLs.
+- Lista de tiendas en configuración de código (nombre, plantilla de URL, código de afiliado opcional). Botón "Comprar en…" con varias tiendas y una tienda preferida en el perfil. Incluir librerías independientes.
+- Enlaces directos con `rel="sponsored noopener"`. Sin redirecciones propias para contar clics ni ocultar enlaces.
+- Fase 1: enlaces sin afiliación. La afiliación (Amazon Afiliados u otras) solo cuando haya tráfico real; exige texto de identificación como afiliado, mención en la política de privacidad y no usar los enlaces en emails. Verificar condiciones vigentes.
+
+## 8. Fases
+
+0. Diseño (hecho en gran parte): modelo, matriz de privacidad, prueba de ISBN, wireframes.
+1. **MVP privado (FASE ACTUAL)**: registro y login, perfil básico, búsqueda y alta (texto, ISBN, manual), biblioteca, estados, lecturas, valoración y reseña con visibilidad, géneros, exportar mis datos, borrar mi cuenta.
+2. Importar CSV de Goodreads + beta cerrada con 10–20 conocidos. Medir retención a 1 semana y 1 mes.
+3. Social: perfiles públicos, solicitudes de contacto, ver bibliotecas, feed simple, bloqueos y reportes.
+4. Estadísticas, listas, escáner de ISBN con cámara, foto con IA, normalización de géneros, reto anual.
+5. App móvil (Expo).
+6. Crecimiento: recomendaciones, clubes, mensajería solo si la piden.
+
+**Fuera del alcance de la Fase 1:** contactos, feed, comentarios de terceros, mensajería, IA, estadísticas avanzadas, series y relaciones entre obras (tablas futuras, no rompen nada), recomendaciones, app móvil.
+
+## 9. RGPD y datos
+
+Región UE, exportar y borrar datos desde el inicio, política de privacidad, consentimiento separado cuando aplique, no tratar una biblioteca como información inocua (reseñas y listas pueden revelar datos sensibles). Borrar un usuario en `auth.users` elimina perfil, libros y lecturas en cascada.
+
+## 10. Forma de trabajar
+
+- Pasos pequeños y verificables. Tras cada paso: qué has cambiado, cómo probarlo y qué falla.
+- Antes de decisiones grandes (esquema, dependencias, estructura), proponer y esperar mi confirmación.
+- Explicar cada comando que vayas a ejecutar si no es obvio. No instalar nada global sin avisarme.
+- No tocar el diseño de privacidad sin avisar y sin actualizar las pruebas.
+- Commits pequeños con mensajes claros. Nunca subir secretos.
+- UI en español, frases en minúscula salvo la inicial, accesible (teclado, contraste, etiquetas).
+- TypeScript estricto, validación de entradas en el servidor, manejo de errores visible para el usuario.
+- Si algo del SQL o de este documento parece incorrecto, dilo en lugar de adaptarte en silencio.
+
+## 11. Decisiones pendientes (no asumir)
+
+- Nombre definitivo, dominio y registro de marca.
+- Comentarios: de momento solo la reseña propia de cada lectura; si otros pueden comentar, se decide más adelante.
+- Visibilidad de wishlist y pendientes para contactos (hoy usan la visibilidad del libro).
+- Proveedor principal del catálogo tras la prueba de ISBN.
