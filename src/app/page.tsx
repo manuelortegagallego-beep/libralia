@@ -73,6 +73,12 @@ async function Saludo() {
           Mi biblioteca
         </Link>
         <Link
+          href="/buscar"
+          className="rounded-md border border-gray-300 px-4 py-2 font-medium text-gray-900"
+        >
+          Buscar
+        </Link>
+        <Link
           href="/libros/nuevo"
           className="rounded-md border border-gray-300 px-4 py-2 font-medium text-gray-900"
         >

@@ -1,10 +1,21 @@
 'use client'
 
-import { useActionState } from 'react'
+import { Suspense, useActionState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { crearLibro } from '@/lib/libros-actions'
 
 export default function NuevoLibroPage() {
+  return (
+    <Suspense fallback={null}>
+      <NuevoLibroForm />
+    </Suspense>
+  )
+}
+
+function NuevoLibroForm() {
   const [state, action, pending] = useActionState(crearLibro, undefined)
+  const searchParams = useSearchParams()
+  const tituloInicial = searchParams.get('titulo') ?? ''
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-6">
@@ -24,6 +35,7 @@ export default function NuevoLibroPage() {
             type="text"
             required
             maxLength={500}
+            defaultValue={tituloInicial}
             className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
           />
         </div>
