@@ -3,12 +3,15 @@ import { connection } from 'next/server'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { CuentaForm } from './cuenta-form'
+import { NavInterna } from '@/components/nav-interna'
 
 export const instant = false
 
 export default function CuentaPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-6">
+      <NavInterna />
+
       <h1 className="text-2xl font-semibold text-gray-900">Mi cuenta</h1>
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Contenido />

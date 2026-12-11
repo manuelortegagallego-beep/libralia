@@ -1,7 +1,6 @@
 'use client'
 
 import { useActionState } from 'react'
-import Link from 'next/link'
 import { borrarCuenta } from '@/lib/cuenta-actions'
 
 export function CuentaForm({ username }: { username: string }) {
@@ -61,10 +60,6 @@ export function CuentaForm({ username }: { username: string }) {
           </button>
         </form>
       </section>
-
-      <Link href="/biblioteca" className="text-sm text-gray-500 hover:underline">
-        ← Mi biblioteca
-      </Link>
     </div>
   )
 }

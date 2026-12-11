@@ -3,6 +3,7 @@
 import { useActionState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { crearLibro } from '@/lib/libros-actions'
+import { NavInterna } from '@/components/nav-interna'
 
 type Genero = { id: number; slug: string; name_es: string }
 
@@ -13,6 +14,8 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-6">
+      <NavInterna />
+
       <h1 className="text-2xl font-semibold text-gray-900">Añadir un libro</h1>
       <p className="text-sm text-gray-600">
         Todavía no hay catálogo externo: de momento se da de alta a mano.

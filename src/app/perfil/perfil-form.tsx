@@ -1,0 +1,91 @@
+'use client'
+
+import { useActionState } from 'react'
+import { actualizarPerfil } from '@/lib/perfil-actions'
+
+type Profile = {
+  username: string
+  display_name: string
+  bio: string | null
+  default_visibility: 'private' | 'contacts' | 'public'
+}
+
+export function PerfilForm({ profile }: { profile: Profile }) {
+  const [state, action, pending] = useActionState(actualizarPerfil, undefined)
+
+  return (
+    <form action={action} className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-medium text-gray-700">Nombre de usuario</span>
+        <p className="text-gray-600">@{profile.username}</p>
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <label htmlFor="display_name" className="text-sm font-medium text-gray-700">
+          Nombre mostrado
+        </label>
+        <input
+          id="display_name"
+          name="display_name"
+          type="text"
+          maxLength={80}
+          defaultValue={profile.display_name}
+          className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+        />
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <label htmlFor="bio" className="text-sm font-medium text-gray-700">
+          Biografía (opcional)
+        </label>
+        <textarea
+          id="bio"
+          name="bio"
+          rows={4}
+          maxLength={500}
+          defaultValue={profile.bio ?? ''}
+          className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+        />
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <label htmlFor="default_visibility" className="text-sm font-medium text-gray-700">
+          Visibilidad por defecto de los libros nuevos
+        </label>
+        <select
+          id="default_visibility"
+          name="default_visibility"
+          defaultValue={profile.default_visibility}
+          className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+        >
+          <option value="private">Privada</option>
+          <option value="contacts">Solo contactos</option>
+          <option value="public">Pública</option>
+        </select>
+        <p className="text-xs text-gray-500">
+          Se aplica a cada libro que añadas a partir de ahora; los que ya tienes
+          no cambian.
+        </p>
+      </div>
+
+      {state?.error && (
+        <p role="alert" className="text-sm text-red-600">
+          {state.error}
+        </p>
+      )}
+      {state?.ok && (
+        <p role="status" className="text-sm text-green-700">
+          Perfil guardado.
+        </p>
+      )}
+
+      <button
+        type="submit"
+        disabled={pending}
+        className="self-start rounded-md bg-gray-900 px-4 py-2 font-medium text-white disabled:opacity-50"
+      >
+        {pending ? 'Guardando…' : 'Guardar cambios'}
+      </button>
+    </form>
+  )
+}

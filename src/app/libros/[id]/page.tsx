@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { actualizarEstado, anadirGeneros, cambiarEstadoLectura } from "@/lib/libros-actions";
 import { describeEstado } from "@/lib/estado-lectura";
+import { NavInterna } from "@/components/nav-interna";
 
 // La ficha muestra siempre el estado del usuario que la ve: nunca es estática.
 export const instant = false;
@@ -50,9 +51,7 @@ export default async function LibroPage({ params }: Props) {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
-      <Link href="/biblioteca" className="text-sm text-gray-500 hover:underline">
-        ← Mi biblioteca
-      </Link>
+      <NavInterna />
 
       <h1 className="text-2xl font-semibold text-gray-900">
         {work.title_es || work.original_title}
@@ -136,7 +135,9 @@ async function MiEstado({
     ? (
         await supabase
           .from("reading_sessions")
-          .select("id, started_on, finished_on, outcome, rating, review, visibility")
+          .select(
+            "id, started_on, finished_on, outcome, rating, review, visibility, contains_spoilers"
+          )
           .eq("user_book_id", userBook.id)
           .order("created_at", { ascending: false })
       ).data ?? []
@@ -174,12 +175,25 @@ async function MiEstado({
           <ul className="flex flex-col gap-3">
             {sesiones.map((s) => (
               <li key={s.id} className="text-sm text-gray-600">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span>{describeOutcome(s.outcome)}</span>
                   {s.finished_on && <span>· {s.finished_on}</span>}
                   {s.rating && <span>· {describeRating(s.rating)}</span>}
+                  <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">
+                    {describeVisibilidad(s.visibility)}
+                  </span>
                 </div>
-                {s.review && <p className="mt-1 whitespace-pre-wrap text-gray-700">{s.review}</p>}
+                {s.review &&
+                  (s.contains_spoilers ? (
+                    <details className="mt-1">
+                      <summary className="cursor-pointer text-gray-500">
+                        Contiene spoilers · mostrar reseña
+                      </summary>
+                      <p className="mt-1 whitespace-pre-wrap text-gray-700">{s.review}</p>
+                    </details>
+                  ) : (
+                    <p className="mt-1 whitespace-pre-wrap text-gray-700">{s.review}</p>
+                  ))}
               </li>
             ))}
           </ul>
@@ -203,6 +217,13 @@ function describeOutcome(outcome: string): string {
   if (outcome === "reading") return "Leyendo";
   if (outcome === "abandoned") return "Abandonado";
   return outcome;
+}
+
+function describeVisibilidad(visibility: string): string {
+  if (visibility === "private") return "Privada";
+  if (visibility === "contacts") return "Contactos";
+  if (visibility === "public") return "Pública";
+  return visibility;
 }
 
 function describeRating(rating: number): string {

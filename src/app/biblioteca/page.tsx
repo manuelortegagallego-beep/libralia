@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { describeEstado } from "@/lib/estado-lectura";
+import { NavInterna } from "@/components/nav-interna";
 
 // La biblioteca es siempre la del usuario que la ve: nunca es estática.
 export const instant = false;
@@ -11,22 +12,16 @@ export const instant = false;
 export default function BibliotecaPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6">
+      <NavInterna />
+
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-gray-900">Mi biblioteca</h1>
-        <div className="flex gap-2">
-          <Link
-            href="/buscar"
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50"
-          >
-            Buscar
-          </Link>
-          <Link
-            href="/libros/nuevo"
-            className="rounded-md bg-gray-900 px-3 py-2 text-sm font-medium text-white"
-          >
-            + Añadir libro
-          </Link>
-        </div>
+        <Link
+          href="/libros/nuevo"
+          className="rounded-md bg-gray-900 px-3 py-2 text-sm font-medium text-white"
+        >
+          + Añadir libro
+        </Link>
       </div>
 
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
