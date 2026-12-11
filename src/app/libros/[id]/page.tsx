@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { actualizarEstado } from "@/lib/libros-actions";
+import { actualizarEstado, cambiarEstadoLectura } from "@/lib/libros-actions";
 import { describeEstado } from "@/lib/estado-lectura";
 
 // La ficha muestra siempre el estado del usuario que la ve: nunca es estática.
@@ -88,23 +88,73 @@ async function MiEstado({ workId }: { workId: string }) {
 
   const { data: userBook } = await supabase
     .from("user_books")
-    .select("reading_status, ownership")
+    .select("id, reading_status, ownership")
     .eq("work_id", workId)
     .eq("user_id", user.id)
     .maybeSingle();
 
+  const sesiones = userBook
+    ? (
+        await supabase
+          .from("reading_sessions")
+          .select("id, started_on, finished_on, outcome, rating, review, visibility")
+          .eq("user_book_id", userBook.id)
+          .order("created_at", { ascending: false })
+      ).data ?? []
+    : [];
+
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm text-gray-600">
-        Tu estado: <strong>{describeEstado(userBook)}</strong>
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <EstadoForm workId={workId} estado="lo_quiero" etiqueta="Lo quiero" />
-        <EstadoForm workId={workId} estado="pendiente" etiqueta="Pendiente" />
-        <EstadoForm workId={workId} estado="leido" etiqueta="Leído" />
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-gray-600">
+          Tu estado: <strong>{describeEstado(userBook)}</strong>
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <EstadoForm workId={workId} estado="lo_quiero" etiqueta="Lo quiero" />
+          <EstadoForm workId={workId} estado="pendiente" etiqueta="Pendiente" />
+          <LecturaForm workId={workId} estado="leyendo" etiqueta="Leyendo" />
+          <LecturaForm workId={workId} estado="abandonado" etiqueta="Abandonado" />
+          <Link
+            href={`/libros/${workId}/leido`}
+            className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50"
+          >
+            {userBook?.reading_status === "read" ? "Volver a leer" : "Leído"}
+          </Link>
+        </div>
       </div>
+
+      {sesiones.length > 0 && (
+        <div className="flex flex-col gap-2 border-t border-gray-200 pt-3">
+          <h2 className="text-sm font-medium text-gray-700">Mis lecturas</h2>
+          <ul className="flex flex-col gap-3">
+            {sesiones.map((s) => (
+              <li key={s.id} className="text-sm text-gray-600">
+                <div className="flex items-center gap-2">
+                  <span>{describeOutcome(s.outcome)}</span>
+                  {s.finished_on && <span>· {s.finished_on}</span>}
+                  {s.rating && <span>· {describeRating(s.rating)}</span>}
+                </div>
+                {s.review && <p className="mt-1 whitespace-pre-wrap text-gray-700">{s.review}</p>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
+}
+
+function describeOutcome(outcome: string): string {
+  if (outcome === "finished") return "Leído";
+  if (outcome === "reading") return "Leyendo";
+  if (outcome === "abandoned") return "Abandonado";
+  return outcome;
+}
+
+function describeRating(rating: number): string {
+  const llenas = Math.floor(rating);
+  const media = rating % 1 !== 0;
+  return "★".repeat(llenas) + (media ? "½" : "");
 }
 
 function EstadoForm({
@@ -119,6 +169,27 @@ function EstadoForm({
   return (
     <form action={actualizarEstado.bind(null, workId)}>
       <input type="hidden" name="estado" value={estado} />
+      <button
+        type="submit"
+        className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50"
+      >
+        {etiqueta}
+      </button>
+    </form>
+  );
+}
+
+function LecturaForm({
+  workId,
+  estado,
+  etiqueta,
+}: {
+  workId: string;
+  estado: "leyendo" | "abandonado";
+  etiqueta: string;
+}) {
+  return (
+    <form action={cambiarEstadoLectura.bind(null, workId, estado)}>
       <button
         type="submit"
         className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50"

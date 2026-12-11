@@ -6,10 +6,22 @@ import { createClient } from '@/lib/supabase/server'
 export type LibroState = { error?: string } | undefined
 
 const IDIOMA_RE = /^[a-z]{2,3}$/
+const VISIBILIDADES = ['private', 'contacts', 'public'] as const
+type Visibilidad = (typeof VISIBILIDADES)[number]
 
-type Estado = 'lo_quiero' | 'pendiente' | 'leido'
+function esVisibilidad(valor: string): valor is Visibilidad {
+  return (VISIBILIDADES as readonly string[]).includes(valor)
+}
 
-function esEstadoValido(valor: string): valor is Estado {
+function hoyISO(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+// --- Alta manual de una obra -------------------------------------------------
+
+type EstadoInicial = 'lo_quiero' | 'pendiente' | 'leido'
+
+function esEstadoInicial(valor: string): valor is EstadoInicial {
   return valor === 'lo_quiero' || valor === 'pendiente' || valor === 'leido'
 }
 
@@ -46,7 +58,7 @@ export async function crearLibro(
     }
     firstYear = n
   }
-  if (!esEstadoValido(estado)) {
+  if (!esEstadoInicial(estado)) {
     return { error: 'Elige un estado inicial.' }
   }
 
@@ -88,23 +100,30 @@ export async function crearLibro(
     }
   }
 
-  await aplicarEstado(work.id, estado)
+  if (estado === 'leido') {
+    // La valoración y la reseña se capturan en su propio formulario.
+    redirect(`/libros/${work.id}/leido`)
+  }
 
+  await aplicarEstadoBiblioteca(work.id, estado)
   redirect(`/libros/${work.id}`)
 }
 
-async function aplicarEstado(workId: string, estado: Estado) {
+// --- Lo quiero / Pendiente (sin lectura asociada) ---------------------------
+
+type EstadoBiblioteca = 'lo_quiero' | 'pendiente'
+
+function esEstadoBiblioteca(valor: string): valor is EstadoBiblioteca {
+  return valor === 'lo_quiero' || valor === 'pendiente'
+}
+
+async function aplicarEstadoBiblioteca(workId: string, estado: EstadoBiblioteca) {
   const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) {
     redirect('/login')
-  }
-
-  if (estado === 'leido') {
-    await supabase.rpc('mark_as_read', { p_work_id: workId })
-    return
   }
 
   const ownership = estado === 'pendiente' ? 'owned' : 'not_owned'
@@ -121,9 +140,168 @@ async function aplicarEstado(workId: string, estado: Estado) {
 
 export async function actualizarEstado(workId: string, formData: FormData) {
   const estado = String(formData.get('estado') ?? '')
-  if (!esEstadoValido(estado)) {
+  if (!esEstadoBiblioteca(estado)) {
     return
   }
-  await aplicarEstado(workId, estado)
+  await aplicarEstadoBiblioteca(workId, estado)
+  redirect(`/libros/${workId}`)
+}
+
+// --- Leyendo / Abandonado (gestionan reading_sessions directamente) --------
+
+async function obtenerOCrearUserBook(workId: string, userId: string) {
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from('user_books')
+    .upsert(
+      { user_id: userId, work_id: workId },
+      { onConflict: 'user_id,work_id' }
+    )
+    .select('id, visibility')
+    .single()
+  return data
+}
+
+async function sesionAbierta(userBookId: string) {
+  const supabase = await createClient()
+  const { data } = await supabase
+    .from('reading_sessions')
+    .select('id')
+    .eq('user_book_id', userBookId)
+    .eq('outcome', 'reading')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  return data?.id ?? null
+}
+
+export async function cambiarEstadoLectura(
+  workId: string,
+  estado: 'leyendo' | 'abandonado'
+) {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    redirect('/login')
+  }
+
+  const userBook = await obtenerOCrearUserBook(workId, user.id)
+  if (!userBook) {
+    redirect(`/libros/${workId}`)
+  }
+
+  const abiertaId = await sesionAbierta(userBook.id)
+
+  if (estado === 'leyendo') {
+    if (!abiertaId) {
+      await supabase.from('reading_sessions').insert({
+        user_book_id: userBook.id,
+        user_id: user.id,
+        outcome: 'reading',
+        started_on: hoyISO(),
+      })
+    }
+  } else {
+    if (abiertaId) {
+      await supabase
+        .from('reading_sessions')
+        .update({ outcome: 'abandoned', finished_on: hoyISO() })
+        .eq('id', abiertaId)
+    } else {
+      await supabase.from('reading_sessions').insert({
+        user_book_id: userBook.id,
+        user_id: user.id,
+        outcome: 'abandoned',
+        finished_on: hoyISO(),
+      })
+    }
+  }
+
+  redirect(`/libros/${workId}`)
+}
+
+// --- Leído: fecha, valoración, reseña y visibilidad -------------------------
+
+export async function registrarLectura(
+  workId: string,
+  _prevState: LibroState,
+  formData: FormData
+): Promise<LibroState> {
+  const finishedOnRaw = String(formData.get('finished_on') ?? '').trim()
+  const ratingRaw = String(formData.get('rating') ?? '').trim()
+  const review = String(formData.get('review') ?? '').trim()
+  const visibilidadRaw = String(formData.get('visibility') ?? '').trim()
+  const spoilers = formData.get('contains_spoilers') === 'on'
+
+  const finishedOn = finishedOnRaw || hoyISO()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(finishedOn)) {
+    return { error: 'La fecha no es válida.' }
+  }
+
+  let rating: number | null = null
+  if (ratingRaw) {
+    const n = Number(ratingRaw)
+    if (!Number.isFinite(n) || n < 0.5 || n > 5 || Math.round(n * 2) !== n * 2) {
+      return { error: 'La valoración debe ser de entre 0,5 y 5 estrellas.' }
+    }
+    rating = n
+  }
+
+  if (review.length > 10000) {
+    return { error: 'La reseña es demasiado larga (máximo 10 000 caracteres).' }
+  }
+
+  let visibilidad: Visibilidad | null = null
+  if (visibilidadRaw) {
+    if (!esVisibilidad(visibilidadRaw)) {
+      return { error: 'Visibilidad no válida.' }
+    }
+    visibilidad = visibilidadRaw
+  }
+
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    redirect('/login')
+  }
+
+  const userBook = await obtenerOCrearUserBook(workId, user.id)
+  if (!userBook) {
+    return { error: 'No se ha podido guardar la lectura. Inténtalo de nuevo.' }
+  }
+
+  const abiertaId = await sesionAbierta(userBook.id)
+
+  const payload = {
+    outcome: 'finished' as const,
+    finished_on: finishedOn,
+    rating,
+    review: review || null,
+    contains_spoilers: spoilers,
+    visibility: visibilidad,
+  }
+
+  const { error } = abiertaId
+    ? await supabase.from('reading_sessions').update(payload).eq('id', abiertaId)
+    : await supabase.from('reading_sessions').insert({
+        user_book_id: userBook.id,
+        user_id: user.id,
+        ...payload,
+      })
+
+  if (error) {
+    if (error.code === '23514') {
+      return {
+        error:
+          'Esa visibilidad no es posible: no puede ser más pública que la del libro.',
+      }
+    }
+    return { error: 'No se ha podido guardar la lectura. Inténtalo de nuevo.' }
+  }
+
   redirect(`/libros/${workId}`)
 }
