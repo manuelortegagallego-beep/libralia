@@ -1,0 +1,39 @@
+import { Suspense } from 'react'
+import { connection } from 'next/server'
+import { redirect } from 'next/navigation'
+import { createClient } from '@/lib/supabase/server'
+import { CuentaForm } from './cuenta-form'
+
+export const instant = false
+
+export default function CuentaPage() {
+  return (
+    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-6">
+      <h1 className="text-2xl font-semibold text-gray-900">Mi cuenta</h1>
+      <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
+        <Contenido />
+      </Suspense>
+    </main>
+  )
+}
+
+async function Contenido() {
+  // Depende de la sesión del usuario que la ve: nunca es estática.
+  await connection()
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    redirect('/login')
+  }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('username')
+    .eq('id', user.id)
+    .single()
+
+  return <CuentaForm username={profile?.username ?? ''} />
+}
