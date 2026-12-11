@@ -242,6 +242,7 @@ export async function registrarLectura(
   const finishedOnRaw = String(formData.get('finished_on') ?? '').trim()
   const ratingRaw = String(formData.get('rating') ?? '').trim()
   const review = String(formData.get('review') ?? '').trim()
+  const personalNote = String(formData.get('personal_note') ?? '').trim()
   const visibilidadRaw = String(formData.get('visibility') ?? '').trim()
   const spoilers = formData.get('contains_spoilers') === 'on'
 
@@ -261,6 +262,9 @@ export async function registrarLectura(
 
   if (review.length > 10000) {
     return { error: 'La reseña es demasiado larga (máximo 10 000 caracteres).' }
+  }
+  if (personalNote.length > 2000) {
+    return { error: 'La nota personal es demasiado larga (máximo 2000 caracteres).' }
   }
 
   let visibilidad: Visibilidad | null = null
@@ -291,6 +295,7 @@ export async function registrarLectura(
     finished_on: finishedOn,
     rating,
     review: review || null,
+    personal_note: personalNote || null,
     contains_spoilers: spoilers,
     visibility: visibilidad,
   }

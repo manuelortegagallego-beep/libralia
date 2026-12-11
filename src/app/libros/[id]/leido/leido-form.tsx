@@ -79,6 +79,23 @@ export function LeidoForm({
         />
       </div>
 
+      <div className="flex flex-col gap-1">
+        <label htmlFor="personal_note" className="text-sm font-medium text-gray-700">
+          Nota personal (opcional)
+        </label>
+        <textarea
+          id="personal_note"
+          name="personal_note"
+          rows={3}
+          maxLength={2000}
+          className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+        />
+        <p className="text-xs text-gray-500">
+          Solo para ti: nunca se enseña a nadie más, pase lo que pase con la
+          visibilidad de la lectura.
+        </p>
+      </div>
+
       <label className="flex items-center gap-2 text-sm text-gray-700">
         <input type="checkbox" name="contains_spoilers" />
         Contiene spoilers

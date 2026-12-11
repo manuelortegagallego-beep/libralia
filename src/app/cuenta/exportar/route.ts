@@ -30,7 +30,7 @@ export async function GET() {
   const { data: lecturas } = await supabase
     .from('reading_sessions')
     .select(
-      'id, user_book_id, started_on, finished_on, outcome, rating, review, contains_spoilers, visibility, created_at'
+      'id, user_book_id, started_on, finished_on, outcome, rating, review, personal_note, contains_spoilers, visibility, created_at'
     )
     .eq('user_id', user.id)
     .order('created_at', { ascending: true })

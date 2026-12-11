@@ -136,7 +136,7 @@ async function MiEstado({
         await supabase
           .from("reading_sessions")
           .select(
-            "id, started_on, finished_on, outcome, rating, review, visibility, contains_spoilers"
+            "id, started_on, finished_on, outcome, rating, review, visibility, contains_spoilers, personal_note"
           )
           .eq("user_book_id", userBook.id)
           .order("created_at", { ascending: false })
@@ -194,6 +194,11 @@ async function MiEstado({
                   ) : (
                     <p className="mt-1 whitespace-pre-wrap text-gray-700">{s.review}</p>
                   ))}
+                {s.personal_note && (
+                  <p className="mt-1 whitespace-pre-wrap rounded-md bg-amber-50 px-2 py-1 text-amber-900">
+                    <span className="font-medium">Tu nota personal:</span> {s.personal_note}
+                  </p>
+                )}
               </li>
             ))}
           </ul>
