@@ -1,127 +1,25 @@
-'use client'
-
-import { Suspense, useActionState } from 'react'
-import { useSearchParams } from 'next/navigation'
-import { crearLibro } from '@/lib/libros-actions'
+import { Suspense } from 'react'
+import { connection } from 'next/server'
+import { createClient } from '@/lib/supabase/server'
+import { NuevoLibroForm } from './nuevo-libro-form'
 
 export default function NuevoLibroPage() {
   return (
     <Suspense fallback={null}>
-      <NuevoLibroForm />
+      <Cargado />
     </Suspense>
   )
 }
 
-function NuevoLibroForm() {
-  const [state, action, pending] = useActionState(crearLibro, undefined)
-  const searchParams = useSearchParams()
-  const tituloInicial = searchParams.get('titulo') ?? ''
+async function Cargado() {
+  // La lista de géneros se lee en cada petición, no en el prerenderizado
+  // estático: igual que en la ficha, evita quedarse con una lista obsoleta.
+  await connection()
+  const supabase = await createClient()
+  const { data: generos } = await supabase
+    .from('genres')
+    .select('id, slug, name_es')
+    .order('name_es')
 
-  return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-6">
-      <h1 className="text-2xl font-semibold text-gray-900">Añadir un libro</h1>
-      <p className="text-sm text-gray-600">
-        Todavía no hay catálogo externo: de momento se da de alta a mano.
-      </p>
-
-      <form action={action} className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <label htmlFor="original_title" className="text-sm font-medium text-gray-700">
-            Título
-          </label>
-          <input
-            id="original_title"
-            name="original_title"
-            type="text"
-            required
-            maxLength={500}
-            defaultValue={tituloInicial}
-            className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
-          />
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <label htmlFor="title_es" className="text-sm font-medium text-gray-700">
-            Título en español (si es distinto)
-          </label>
-          <input
-            id="title_es"
-            name="title_es"
-            type="text"
-            maxLength={500}
-            className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
-          />
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <label htmlFor="autor" className="text-sm font-medium text-gray-700">
-            Autor
-          </label>
-          <input
-            id="autor"
-            name="autor"
-            type="text"
-            className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
-          />
-        </div>
-
-        <div className="flex gap-4">
-          <div className="flex flex-1 flex-col gap-1">
-            <label htmlFor="first_year" className="text-sm font-medium text-gray-700">
-              Año
-            </label>
-            <input
-              id="first_year"
-              name="first_year"
-              type="number"
-              className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
-            />
-          </div>
-          <div className="flex flex-1 flex-col gap-1">
-            <label htmlFor="original_language" className="text-sm font-medium text-gray-700">
-              Idioma original
-            </label>
-            <input
-              id="original_language"
-              name="original_language"
-              type="text"
-              placeholder="es"
-              maxLength={3}
-              className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <fieldset className="flex flex-col gap-2">
-          <legend className="text-sm font-medium text-gray-700">Añadir a mi biblioteca como</legend>
-          <label className="flex items-center gap-2 text-sm text-gray-700">
-            <input type="radio" name="estado" value="lo_quiero" defaultChecked />
-            Lo quiero
-          </label>
-          <label className="flex items-center gap-2 text-sm text-gray-700">
-            <input type="radio" name="estado" value="pendiente" />
-            Pendiente (ya lo tengo, no lo he leído)
-          </label>
-          <label className="flex items-center gap-2 text-sm text-gray-700">
-            <input type="radio" name="estado" value="leido" />
-            Ya lo he leído
-          </label>
-        </fieldset>
-
-        {state?.error && (
-          <p role="alert" className="text-sm text-red-600">
-            {state.error}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={pending}
-          className="rounded-md bg-gray-900 px-4 py-2 font-medium text-white disabled:opacity-50"
-        >
-          {pending ? 'Guardando…' : 'Guardar'}
-        </button>
-      </form>
-    </main>
-  )
+  return <NuevoLibroForm generos={generos ?? []} />
 }

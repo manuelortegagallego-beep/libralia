@@ -100,6 +100,16 @@ export async function crearLibro(
     }
   }
 
+  const generoIds = formData
+    .getAll('generos')
+    .map((v) => Number(v))
+    .filter((n) => Number.isInteger(n) && n > 0)
+  if (generoIds.length > 0) {
+    await supabase
+      .from('work_genres')
+      .insert(generoIds.map((genre_id) => ({ work_id: work.id, genre_id })))
+  }
+
   if (estado === 'leido') {
     // La valoración y la reseña se capturan en su propio formulario.
     redirect(`/libros/${work.id}/leido`)
@@ -301,6 +311,31 @@ export async function registrarLectura(
       }
     }
     return { error: 'No se ha podido guardar la lectura. Inténtalo de nuevo.' }
+  }
+
+  redirect(`/libros/${workId}`)
+}
+
+// --- Géneros -----------------------------------------------------------------
+// Solo se pueden añadir, nunca quitar: la base de datos no tiene política de
+// borrado para work_genres (los géneros son metadatos de la obra, no de cada
+// usuario). Si esto cambia de opinión más adelante, habrá que avisar y añadir
+// esa política con su prueba pgTAP.
+
+export async function anadirGeneros(workId: string, formData: FormData) {
+  const generoIds = formData
+    .getAll('generos')
+    .map((v) => Number(v))
+    .filter((n) => Number.isInteger(n) && n > 0)
+
+  if (generoIds.length > 0) {
+    const supabase = await createClient()
+    await supabase
+      .from('work_genres')
+      .upsert(
+        generoIds.map((genre_id) => ({ work_id: workId, genre_id })),
+        { onConflict: 'work_id,genre_id', ignoreDuplicates: true }
+      )
   }
 
   redirect(`/libros/${workId}`)
