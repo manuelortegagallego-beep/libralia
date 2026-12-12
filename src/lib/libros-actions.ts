@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { normalizarIsbn } from '@/lib/catalogo'
 
 export type LibroState = { error?: string } | undefined
 
@@ -37,6 +38,15 @@ export async function crearLibro(
     .trim()
     .toLowerCase()
   const estado = String(formData.get('estado') ?? '')
+  const isbnRaw = String(formData.get('isbn') ?? '').trim()
+
+  let isbn13: string | null = null
+  if (isbnRaw) {
+    isbn13 = normalizarIsbn(isbnRaw)
+    if (!isbn13) {
+      return { error: 'Ese ISBN no es válido (comprueba los dígitos).' }
+    }
+  }
 
   if (originalTitle.length < 1 || originalTitle.length > 500) {
     return { error: 'El título es obligatorio (máximo 500 caracteres).' }
@@ -108,6 +118,12 @@ export async function crearLibro(
     await supabase
       .from('work_genres')
       .insert(generoIds.map((genre_id) => ({ work_id: work.id, genre_id })))
+  }
+
+  if (isbn13) {
+    await supabase
+      .from('editions')
+      .insert({ work_id: work.id, isbn13, created_by: user.id })
   }
 
   if (estado === 'leido') {

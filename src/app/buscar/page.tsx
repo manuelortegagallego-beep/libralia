@@ -56,6 +56,14 @@ async function Resultados({ searchParams }: Props) {
         </button>
       </form>
 
+      <p className="text-sm text-gray-600">
+        ¿Tienes el libro en la mano?{" "}
+        <Link href="/libros/por-isbn" className="underline">
+          Busca por ISBN
+        </Link>
+        .
+      </p>
+
       {q.length > 0 && q.length < 2 && (
         <p className="text-gray-500">Escribe al menos 2 caracteres.</p>
       )}

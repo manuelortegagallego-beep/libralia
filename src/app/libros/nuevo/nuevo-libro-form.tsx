@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import Link from 'next/link'
 import { crearLibro } from '@/lib/libros-actions'
 import { NavInterna } from '@/components/nav-interna'
 
@@ -11,14 +12,15 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
   const [state, action, pending] = useActionState(crearLibro, undefined)
   const searchParams = useSearchParams()
   const tituloInicial = searchParams.get('titulo') ?? ''
+  const isbnInicial = searchParams.get('isbn') ?? ''
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-6">
       <NavInterna />
 
-      <h1 className="text-2xl font-semibold text-gray-900">Añadir un libro</h1>
+      <h1 className="text-2xl font-semibold text-gray-900">Añadir un libro a mano</h1>
       <p className="text-sm text-gray-600">
-        Todavía no hay catálogo externo: de momento se da de alta a mano.
+        ¿Tienes el ISBN? <Link href="/libros/por-isbn" className="underline">Búscalo en el catálogo</Link> primero.
       </p>
 
       <form action={action} className="flex flex-col gap-4">
@@ -58,6 +60,20 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
             id="autor"
             name="autor"
             type="text"
+            className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+          />
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label htmlFor="isbn" className="text-sm font-medium text-gray-700">
+            ISBN (opcional)
+          </label>
+          <input
+            id="isbn"
+            name="isbn"
+            type="text"
+            inputMode="numeric"
+            defaultValue={isbnInicial}
             className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
           />
         </div>
