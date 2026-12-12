@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { normalizarIsbn } from '@/lib/catalogo'
+import { esPrimeraSesionDeLectura, redirigirSegunCompartir } from '@/lib/compartir-feed'
 
 export type LibroState = { error?: string } | undefined
 
@@ -131,8 +132,9 @@ export async function crearLibro(
     redirect(`/libros/${work.id}/leido`)
   }
 
-  await aplicarEstadoBiblioteca(work.id, estado)
-  redirect(`/libros/${work.id}`)
+  // El libro es nuevo: esta alta es siempre la primera para este usuario.
+  await aplicarEstadoBiblioteca(work.id, user.id, estado)
+  await redirigirSegunCompartir(supabase, user.id, work.id, 'alta', true)
 }
 
 // --- Lo quiero / Pendiente (sin lectura asociada) ---------------------------
@@ -143,25 +145,36 @@ function esEstadoBiblioteca(valor: string): valor is EstadoBiblioteca {
   return valor === 'lo_quiero' || valor === 'pendiente'
 }
 
-async function aplicarEstadoBiblioteca(workId: string, estado: EstadoBiblioteca) {
+// Devuelve si esta alta es la primera vez que el libro entra en la
+// biblioteca del usuario (elegible para compartir) o solo un cambio de
+// estado entre "lo quiero" y "pendiente" de un libro que ya tenía (no se
+// vuelve a preguntar).
+async function aplicarEstadoBiblioteca(
+  workId: string,
+  userId: string,
+  estado: EstadoBiblioteca
+): Promise<boolean> {
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) {
-    redirect('/login')
-  }
+
+  const { data: existente } = await supabase
+    .from('user_books')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('work_id', workId)
+    .maybeSingle()
 
   const ownership = estado === 'pendiente' ? 'owned' : 'not_owned'
   await supabase.from('user_books').upsert(
     {
-      user_id: user.id,
+      user_id: userId,
       work_id: workId,
       reading_status: 'to_read',
       ownership,
     },
     { onConflict: 'user_id,work_id' }
   )
+
+  return !existente
 }
 
 export async function actualizarEstado(workId: string, formData: FormData) {
@@ -169,8 +182,15 @@ export async function actualizarEstado(workId: string, formData: FormData) {
   if (!esEstadoBiblioteca(estado)) {
     return
   }
-  await aplicarEstadoBiblioteca(workId, estado)
-  redirect(`/libros/${workId}`)
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    redirect('/login')
+  }
+  const esPrimeraAlta = await aplicarEstadoBiblioteca(workId, user.id, estado)
+  await redirigirSegunCompartir(supabase, user.id, workId, 'alta', esPrimeraAlta)
 }
 
 // Visibilidad del libro (se usa mientras reading_status != 'to_read'; también
@@ -265,15 +285,24 @@ export async function cambiarEstadoLectura(
   const abiertaId = await sesionAbierta(userBook.id)
 
   if (estado === 'leyendo') {
-    if (!abiertaId) {
-      await supabase.from('reading_sessions').insert({
-        user_book_id: userBook.id,
-        user_id: user.id,
-        outcome: 'reading',
-        started_on: hoyISO(),
-      })
+    if (abiertaId) {
+      // Ya estaba leyendo: no hay nada nuevo que compartir.
+      redirect(`/libros/${workId}`)
     }
+    const primeraSesion = await esPrimeraSesionDeLectura(supabase, userBook.id)
+    await supabase.from('reading_sessions').insert({
+      user_book_id: userBook.id,
+      user_id: user.id,
+      outcome: 'reading',
+      started_on: hoyISO(),
+    })
+    await redirigirSegunCompartir(supabase, user.id, workId, 'leyendo', primeraSesion)
   } else {
+    const primeraSesion = await esPrimeraSesionDeLectura(
+      supabase,
+      userBook.id,
+      abiertaId ?? undefined
+    )
     if (abiertaId) {
       await supabase
         .from('reading_sessions')
@@ -287,9 +316,8 @@ export async function cambiarEstadoLectura(
         finished_on: hoyISO(),
       })
     }
+    await redirigirSegunCompartir(supabase, user.id, workId, 'abandonado', primeraSesion)
   }
-
-  redirect(`/libros/${workId}`)
 }
 
 // --- Leído: fecha, valoración, reseña y visibilidad -------------------------
@@ -349,6 +377,11 @@ export async function registrarLectura(
   }
 
   const abiertaId = await sesionAbierta(userBook.id)
+  const primeraSesion = await esPrimeraSesionDeLectura(
+    supabase,
+    userBook.id,
+    abiertaId ?? undefined
+  )
 
   const payload = {
     outcome: 'finished' as const,
@@ -378,7 +411,7 @@ export async function registrarLectura(
     return { error: 'No se ha podido guardar la lectura. Inténtalo de nuevo.' }
   }
 
-  redirect(`/libros/${workId}`)
+  await redirigirSegunCompartir(supabase, user.id, workId, 'leido', primeraSesion)
 }
 
 // --- Géneros -----------------------------------------------------------------

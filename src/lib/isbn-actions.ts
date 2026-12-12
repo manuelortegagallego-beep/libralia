@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { buscarEnCatalogo, normalizarIsbn, type LibroCatalogo } from '@/lib/catalogo'
+import { redirigirSegunCompartir } from '@/lib/compartir-feed'
 
 export type BuscarIsbnState =
   | { error: string }
@@ -117,8 +118,8 @@ export async function crearLibroDesdeCatalogo(
     if (estado === 'leido') {
       redirect(`/libros/${yaExiste.work_id}/leido`)
     }
-    await anadirAMiBiblioteca(user.id, yaExiste.work_id, estado)
-    redirect(`/libros/${yaExiste.work_id}`)
+    const esPrimeraAlta = await anadirAMiBiblioteca(user.id, yaExiste.work_id, estado)
+    await redirigirSegunCompartir(supabase, user.id, yaExiste.work_id, 'alta', esPrimeraAlta)
   }
 
   const { data: work, error: workError } = await admin
@@ -197,19 +198,32 @@ export async function crearLibroDesdeCatalogo(
     redirect(`/libros/${work.id}/leido`)
   }
 
+  // El libro es nuevo: esta alta es siempre la primera para este usuario.
   await anadirAMiBiblioteca(user.id, work.id, estado)
-  redirect(`/libros/${work.id}`)
+  await redirigirSegunCompartir(supabase, user.id, work.id, 'alta', true)
 }
 
+// Devuelve si esta alta es la primera vez que el libro entra en la
+// biblioteca del usuario (ver la misma lógica en libros-actions.ts).
 async function anadirAMiBiblioteca(
   userId: string,
   workId: string,
   estado: 'lo_quiero' | 'pendiente'
-) {
+): Promise<boolean> {
   const supabase = await createClient()
+
+  const { data: existente } = await supabase
+    .from('user_books')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('work_id', workId)
+    .maybeSingle()
+
   const ownership = estado === 'pendiente' ? 'owned' : 'not_owned'
   await supabase.from('user_books').upsert(
     { user_id: userId, work_id: workId, reading_status: 'to_read', ownership },
     { onConflict: 'user_id,work_id' }
   )
+
+  return !existente
 }

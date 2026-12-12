@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(35);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -284,12 +284,12 @@ select is(current_setting('test.err'), '23514', '22. Nadie puede reportarse a s�
 update public.profiles set share_activity = true where id = '00000000-0000-0000-0000-00000000000b';
 insert into public.works (id, original_title) values
   ('10000000-0000-0000-0000-000000000005', 'Libro de Bob');
-insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility) values
+insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility, shared_to_feed) values
   ('b0000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-00000000000b',
-   '10000000-0000-0000-0000-000000000005', 'read', 'owned', 'contacts');
-insert into public.reading_sessions (id, user_book_id, user_id, finished_on, outcome, rating, visibility) values
+   '10000000-0000-0000-0000-000000000005', 'read', 'owned', 'contacts', true);
+insert into public.reading_sessions (id, user_book_id, user_id, finished_on, outcome, rating, visibility, shared_to_feed) values
   ('c0000000-0000-0000-0000-000000000004', 'b0000000-0000-0000-0000-000000000005',
-   '00000000-0000-0000-0000-00000000000b', '2026-05-01', 'finished', 4, 'contacts');
+   '00000000-0000-0000-0000-00000000000b', '2026-05-01', 'finished', 4, 'contacts', true);
 
 -- 23. Alice ve la alta de Bob en su feed
 set local role authenticated;
@@ -321,6 +321,28 @@ do $$ begin perform set_config('test.n', (select count(*) from public.feed_altas
 reset role;
 select is(current_setting('test.n')::int, 0, '26. Carol, que no es contacto de Bob, no ve su actividad');
 
+-- 27 y 28: aunque "compartir actividad" esté activo y sean contactos, una
+-- alta/lectura concreta con shared_to_feed = false no aparece en el feed
+-- (el usuario tiene que confirmarlo evento a evento).
+update public.profiles set share_activity = true where id = '00000000-0000-0000-0000-00000000000b';
+update public.user_books set shared_to_feed = false where id = 'b0000000-0000-0000-0000-000000000005';
+update public.reading_sessions set shared_to_feed = false where id = 'c0000000-0000-0000-0000-000000000004';
+
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.feed_altas where actor_id = '00000000-0000-0000-0000-00000000000b')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '27. Alta sin shared_to_feed no aparece en el feed aunque haya "compartir actividad"');
+
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.feed_lecturas where actor_id = '00000000-0000-0000-0000-00000000000b')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '28. Lectura sin shared_to_feed no aparece en el feed aunque haya "compartir actividad"');
+
+update public.user_books set shared_to_feed = true where id = 'b0000000-0000-0000-0000-000000000005';
+update public.reading_sessions set shared_to_feed = true where id = 'c0000000-0000-0000-0000-000000000004';
+
 -- ---------------------------------------------------------------- listas
 -- Alice crea 3 listas (privada, contactos, pública), cada una con 1 libro.
 set local role authenticated;
@@ -335,43 +357,43 @@ insert into public.list_items (list_id, work_id) values
   ('d0000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001');
 reset role;
 
--- 27. Alice ve sus 3 listas
+-- 29. Alice ve sus 3 listas
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
 do $$ begin perform set_config('test.n', (select count(*) from public.lists where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
 reset role;
-select is(current_setting('test.n')::int, 3, '27. Alice ve sus 3 listas');
+select is(current_setting('test.n')::int, 3, '29. Alice ve sus 3 listas');
 
--- 28. Bob (contacto) ve 2 listas: contactos y pública
+-- 30. Bob (contacto) ve 2 listas: contactos y pública
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
 do $$ begin perform set_config('test.n', (select count(*) from public.lists where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
 reset role;
-select is(current_setting('test.n')::int, 2, '28. Bob (contacto) ve 2 listas: contactos y pública');
+select is(current_setting('test.n')::int, 2, '30. Bob (contacto) ve 2 listas: contactos y pública');
 
--- 29. Carol (desconocida) solo ve la lista pública
+-- 31. Carol (desconocida) solo ve la lista pública
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
 do $$ begin perform set_config('test.n', (select count(*) from public.lists where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
 reset role;
-select is(current_setting('test.n')::int, 1, '29. Carol solo ve la lista pública');
+select is(current_setting('test.n')::int, 1, '31. Carol solo ve la lista pública');
 
--- 30. Dave, bloqueado, no ve ninguna lista (ni la pública)
+-- 32. Dave, bloqueado, no ve ninguna lista (ni la pública)
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d","role":"authenticated"}', true); end $$;
 do $$ begin perform set_config('test.n', (select count(*) from public.lists where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
 reset role;
-select is(current_setting('test.n')::int, 0, '30. Dave (bloqueado) no ve ninguna lista');
+select is(current_setting('test.n')::int, 0, '32. Dave (bloqueado) no ve ninguna lista');
 
--- 31. Carol ve los items de la lista pública (vía su policy, no la de lists)
+-- 33. Carol ve los items de la lista pública (vía su policy, no la de lists)
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
 do $$ begin perform set_config('test.n', (select count(*) from public.list_items
   where list_id = 'd0000000-0000-0000-0000-000000000003')::text, true); end $$;
 reset role;
-select is(current_setting('test.n')::int, 1, '31. Carol ve el libro de la lista pública de Alice');
+select is(current_setting('test.n')::int, 1, '33. Carol ve el libro de la lista pública de Alice');
 
--- 32. Carol no puede añadir un libro a una lista de Alice (RLS: 42501)
+-- 34. Carol no puede añadir un libro a una lista de Alice (RLS: 42501)
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
 do $$ begin
@@ -384,9 +406,9 @@ do $$ begin
   end;
 end $$;
 reset role;
-select is(current_setting('test.err'), '42501', '32. Carol no puede añadir libros a la lista de Alice');
+select is(current_setting('test.err'), '42501', '34. Carol no puede añadir libros a la lista de Alice');
 
--- 33. Al hacer privada la lista pública, Carol deja de verla
+-- 35. Al hacer privada la lista pública, Carol deja de verla
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
 update public.lists set visibility = 'private' where id = 'd0000000-0000-0000-0000-000000000003';
@@ -395,7 +417,7 @@ set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
 do $$ begin perform set_config('test.n', (select count(*) from public.lists where id = 'd0000000-0000-0000-0000-000000000003')::text, true); end $$;
 reset role;
-select is(current_setting('test.n')::int, 0, '33. Al hacer privada la lista pública, Carol deja de verla');
+select is(current_setting('test.n')::int, 0, '35. Al hacer privada la lista pública, Carol deja de verla');
 
 select * from finish();
 rollback;
