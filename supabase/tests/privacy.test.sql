@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(37);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -24,6 +24,11 @@ insert into public.works (id, original_title) values
   ('10000000-0000-0000-0000-000000000002', 'Libro contactos'),
   ('10000000-0000-0000-0000-000000000003', 'Libro privado'),
   ('10000000-0000-0000-0000-000000000004', 'Libro extra');
+
+-- Alta manual de Alice, sin verificar: para las pruebas de search_works.
+insert into public.works (id, original_title, data_source, verified, created_by) values
+  ('10000000-0000-0000-0000-000000000006', 'Manuscrito sin verificar', 'user', false,
+   '00000000-0000-0000-0000-00000000000a');
 
 insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility) values
   ('b0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a',
@@ -418,6 +423,20 @@ do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000
 do $$ begin perform set_config('test.n', (select count(*) from public.lists where id = 'd0000000-0000-0000-0000-000000000003')::text, true); end $$;
 reset role;
 select is(current_setting('test.n')::int, 0, '35. Al hacer privada la lista pública, Carol deja de verla');
+
+-- 36. Carol no ve en el buscador el alta manual sin verificar de Alice
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.search_works('Manuscrito sin verificar', 10))::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '36. Carol no ve el alta manual sin verificar de Alice en el buscador');
+
+-- 37. Alice sí ve en el buscador su propia alta manual sin verificar
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.search_works('Manuscrito sin verificar', 10))::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '37. Alice sí ve su propia alta manual sin verificar en el buscador');
 
 select * from finish();
 rollback;
