@@ -23,15 +23,14 @@ Estructura prevista: la app Next.js en la raíz del repo y `supabase/` (migracio
 
 ## 3. Fuente de verdad del esquema
 
-El esquema ya está escrito en `supabase/migrations/20261211000000_init_schema.sql`, con sus pruebas en `supabase/tests/privacy.test.sql` y géneros en `supabase/seed.sql`.
-
-**Importante: ese SQL se escribió sin poder ejecutarlo. Nunca se ha probado.** La primera tarea es validarlo (`supabase start`, `supabase db reset`, `supabase test db`) y corregir errores de sintaxis o de permisos SIN cambiar el diseño de privacidad. Las 16 pruebas deben quedar en verde y seguir en verde siempre.
+El esquema vive en `supabase/migrations/` (varios archivos, el inicial más los añadidos por fases), con sus pruebas en `supabase/tests/privacy.test.sql` (26 casos, permitido y denegado) y géneros en `supabase/seed.sql`. Validado con `supabase db reset` + `supabase test db`; deben seguir en verde siempre.
 
 Resumen del modelo:
 - `works` (obra, obligatoria) · `editions` (edición, opcional, con ISBN) · `persons` + `work_contributors` (autores con rol) · `genres` + `work_genres` · `external_identifiers` (varios proveedores por entidad).
-- `user_books`: pertenencia de un usuario a una obra (un registro por usuario y obra). Campos: estado de lectura, propiedad (`not_owned/owned/borrowed`), formato, visibilidad.
-- `reading_sessions`: cada lectura (fechas, edición usada, valoración, reseña, visibilidad). Permite relecturas.
-- `profiles`, `contacts` (bidireccionales: solicitud + aceptación), `blocks`.
+- `user_books`: pertenencia de un usuario a una obra (un registro por usuario y obra). Campos: estado de lectura, propiedad (`not_owned/owned/borrowed`), formato, `visibility` (libro/lecturas) y `wishlist_visibility` (independiente, solo para wishlist/pendiente).
+- `reading_sessions`: cada lectura (fechas, edición usada, valoración pública, reseña, `personal_note` siempre privada e independiente de la visibilidad, visibilidad). Permite relecturas.
+- `profiles` (con `share_activity`, opt-in para el feed), `contacts` (bidireccionales: solicitud + aceptación), `blocks`, `reports` (solo INSERT por la API; se repasan en Supabase Studio).
+- `feed_altas` / `feed_lecturas`: vistas `security_invoker` sobre contactos con `share_activity`, nunca copian contenido.
 - Wishlist = `to_read` + `not_owned`. Pendiente = `to_read` + `owned`.
 - Una obra puede fusionarse en otra (`merged_into`) sin perder las bibliotecas de los usuarios.
 - La valoración y la reseña pertenecen a la **lectura**, no a la edición. La edición es dato de contexto.
@@ -82,7 +81,7 @@ Resumen del modelo:
 1. **MVP privado (hecho)**: registro y login, perfil básico, búsqueda y alta (texto, ISBN, manual), biblioteca, estados, lecturas, valoración (pública, con visibilidad) y nota personal (siempre privada), reseña con visibilidad, géneros, exportar mis datos, borrar mi cuenta.
 2. **Beta cerrada (FASE ACTUAL)**: compartir el link de registro con 10–20 conocidos. Medir retención a 1 semana y 1 mes con los campos que ya da Supabase (`created_at`, `last_sign_in_at` de `auth.users`, `created_at` de `user_books`/`reading_sessions`) — sin tabla de eventos ni panel nuevo.
    - Importar CSV de Goodreads: **aplazado**, no se construye todavía. Antes de hacerlo, preguntar a la gente de la beta si usa Goodreads y si le serviría; solo se retoma si hay demanda real.
-3. Social: perfiles públicos, solicitudes de contacto, ver bibliotecas, feed simple, bloqueos y reportes.
+3. **Social (hecho)**: perfiles públicos, solicitudes de contacto, ver bibliotecas de contactos, bloqueos, reportes (mínimo viable, sin email, se repasan en Supabase Studio) y feed (altas + lecturas, con opt-in `share_activity`). Comentarios de terceros en reseñas: **aplazado**, sigue sin decidirse.
 4. Estadísticas, listas, escáner de ISBN con cámara, foto con IA, normalización de géneros, reto anual.
 5. App móvil (Expo).
 6. Crecimiento: recomendaciones, clubes, mensajería solo si la piden.
@@ -107,6 +106,5 @@ Región UE, exportar y borrar datos desde el inicio, política de privacidad, co
 ## 11. Decisiones pendientes (no asumir)
 
 - Nombre definitivo, dominio y registro de marca.
-- Comentarios: de momento solo la reseña propia de cada lectura; si otros pueden comentar, se decide más adelante.
-- Visibilidad de wishlist y pendientes para contactos (hoy usan la visibilidad del libro).
+- Comentarios: de momento solo la reseña propia de cada lectura; si otros pueden comentar, se decide más adelante (resuelto para la Fase 3: no, por ahora).
 - Proveedor principal del catálogo tras la prueba de ISBN.
