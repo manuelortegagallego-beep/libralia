@@ -157,6 +157,28 @@ export async function actualizarEstado(workId: string, formData: FormData) {
   redirect(`/libros/${workId}`)
 }
 
+// Visibilidad de la wishlist/pendiente: independiente de la del libro (ver
+// CLAUDE.md §11, resuelto). Solo se aplica mientras reading_status = 'to_read'.
+export async function actualizarVisibilidadWishlist(workId: string, formData: FormData) {
+  const visibilidad = String(formData.get('wishlist_visibility') ?? '')
+  if (!esVisibilidad(visibilidad)) {
+    return
+  }
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    redirect('/login')
+  }
+  await supabase
+    .from('user_books')
+    .update({ wishlist_visibility: visibilidad })
+    .eq('work_id', workId)
+    .eq('user_id', user.id)
+  redirect(`/libros/${workId}`)
+}
+
 // --- Leyendo / Abandonado (gestionan reading_sessions directamente) --------
 
 async function obtenerOCrearUserBook(workId: string, userId: string) {

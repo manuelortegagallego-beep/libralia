@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(18);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -196,6 +196,31 @@ update public.user_books set visibility = 'private' where id = 'b0000000-0000-00
 reset role;
 select is((select visibility::text from public.reading_sessions where id = 'c0000000-0000-0000-0000-000000000001'),
           'private', '16. Al hacer privado el libro, la lectura pública pasa a privada');
+
+-- ---------------------------------------------------------------- wishlist/pendiente: visibilidad independiente
+-- Dos libros en wishlist de Alice, con `visibility` (irrelevante aquí) al revés
+-- de `wishlist_visibility` (la que de verdad manda para reading_status = 'to_read').
+insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility, wishlist_visibility) values
+  ('b0000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-00000000000a',
+   '10000000-0000-0000-0000-000000000004', 'to_read', 'not_owned', 'private', 'public');
+
+-- 17. Carol (desconocida) ve la wishlist pública de Alice aunque `visibility` sea privada
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.user_books where id = 'b0000000-0000-0000-0000-000000000004')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '17. Carol ve la wishlist pública aunque `visibility` sea privada');
+
+-- 18. Si Alice hace privada la wishlist (wishlist_visibility), Carol deja de verla
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+update public.user_books set wishlist_visibility = 'private' where id = 'b0000000-0000-0000-0000-000000000004';
+reset role;
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.user_books where id = 'b0000000-0000-0000-0000-000000000004')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '18. Al hacer privada la wishlist, Carol deja de verla');
 
 select * from finish();
 rollback;
