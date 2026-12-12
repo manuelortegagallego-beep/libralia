@@ -67,12 +67,12 @@ export async function buscarPorTituloEnGoogleBooks(
   const url =
     'https://www.googleapis.com/books/v1/volumes' +
     `?q=${encodeURIComponent(q)}` +
-    `&maxResults=${Math.min(Math.max(limite, 1), 40)}` +
+    // Se piden más de los que se enseñan: luego se quitan duplicados y se
+    // suben los libros en español, así que hace falta margen.
+    `&maxResults=${Math.min(Math.max(limite * 3, 10), 40)}` +
     '&printType=books' +
     '&orderBy=relevance' +
-    // Sin esto Google responde según dónde esté el servidor, y desde Vercel
-    // devolvía ediciones en inglés de libros españoles. Los usuarios están en
-    // España (CLAUDE.md §1), así que se fija el mercado.
+    // Fija el mercado; el idioma no se restringe, solo se prioriza después.
     '&country=ES' +
     `&key=${apiKey}`
 
@@ -102,10 +102,22 @@ export async function buscarPorTituloEnGoogleBooks(
     vistos.add(clave)
 
     resultados.push(libro)
-    if (resultados.length >= limite) break
   }
 
+  // Google ordena según dónde esté el servidor, y desde Vercel colaba
+  // ediciones en inglés por delante del original español. En vez de
+  // restringir el idioma (dejaría fuera lo que se lee en inglés), se suben
+  // los libros en español conservando el orden de relevancia dentro de cada
+  // grupo.
   return resultados
+    .map((libro, orden) => ({ libro, orden }))
+    .sort((a, b) => {
+      const esA = a.libro.language === 'es' ? 0 : 1
+      const esB = b.libro.language === 'es' ? 0 : 1
+      return esA - esB || a.orden - b.orden
+    })
+    .slice(0, limite)
+    .map(({ libro }) => libro)
 }
 
 function aLibroCatalogo(item: VolumenGoogleBooks): LibroCatalogo | null {
