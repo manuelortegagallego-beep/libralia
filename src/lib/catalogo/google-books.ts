@@ -23,11 +23,12 @@ export async function buscarEnGoogleBooks(isbn13: string): Promise<LibroCatalogo
   const apiKey = process.env.GOOGLE_BOOKS_API_KEY
   if (!apiKey) return null
 
-  const url = `https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn13}&key=${apiKey}`
+  const url = `https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn13}&country=ES&key=${apiKey}`
 
   let data: RespuestaGoogleBooks
   try {
-    const res = await fetch(url)
+    // Catálogo público, igual para todo el mundo: se puede cachear.
+    const res = await fetch(url, { next: { revalidate: 86400 } })
     if (!res.ok) return null
     data = await res.json()
   } catch {
@@ -69,6 +70,10 @@ export async function buscarPorTituloEnGoogleBooks(
     `&maxResults=${Math.min(Math.max(limite, 1), 40)}` +
     '&printType=books' +
     '&orderBy=relevance' +
+    // Sin esto Google responde según dónde esté el servidor, y desde Vercel
+    // devolvía ediciones en inglés de libros españoles. Los usuarios están en
+    // España (CLAUDE.md §1), así que se fija el mercado.
+    '&country=ES' +
     `&key=${apiKey}`
 
   let data: RespuestaGoogleBooks
@@ -152,11 +157,12 @@ export async function buscarIdPreviable(isbn13: string): Promise<string | null> 
   const apiKey = process.env.GOOGLE_BOOKS_API_KEY
   if (!apiKey) return null
 
-  const url = `https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn13}&key=${apiKey}`
+  const url = `https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn13}&country=ES&key=${apiKey}`
 
   let data: RespuestaPreview
   try {
-    const res = await fetch(url)
+    // Catálogo público, igual para todo el mundo: se puede cachear.
+    const res = await fetch(url, { next: { revalidate: 86400 } })
     if (!res.ok) return null
     data = await res.json()
   } catch {
