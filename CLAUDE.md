@@ -117,6 +117,10 @@ Región UE, exportar y borrar datos desde el inicio, política de privacidad, co
 - Paleta: degradado melocotón/crema (`from-[#FDEFE2] via-[#FAE0C7] to-[#F6D4AE]`) solo en la bienvenida (login, registro, home sin sesión); el resto de pantallas van en blanco. Acento morado `#5B3FE0` (hover `#4B32C4`), texto principal `#2B2440`.
 - Tipografía: Fraunces (serif, `next/font/google`, en `src/lib/fuentes.ts`) solo para el nombre de marca; el resto en la fuente del sistema (Geist).
 - Componentes: inputs `rounded-xl`, botones principales en píldora (`rounded-full`) morados, filas de lista en tarjetas `rounded-2xl border-gray-100` (sin fondos grises). Iconos: SVG de línea dibujados a mano, sin librería de iconos.
-- Barra de navegación inferior fija (`src/components/barra-inferior.tsx`): Inicio / Biblioteca / Añadir (botón central) / Buscar / Feed. Convive con la barra de texto antigua (`NavInterna`) en las páginas donde ya existía.
+- Toda la navegación vive en la barra inferior fija (`src/components/barra-inferior.tsx`): **Inicio / Biblioteca / Buscar / Actividad / Perfil**. No hay menú superior (`NavInterna` está borrado).
+- Marco único de pantalla: `src/components/pantalla.tsx` (`<Pantalla titulo tabs accion cabecera>`), que fija ancho (`max-w-2xl`), espaciado (`px-5 pb-28 pt-6`, `gap-5`), pestañas en píldora y la barra inferior. `EstadoVacio` pone la ilustración y un botón cuando una lista no tiene nada.
+- Cabecera ilustrada (banda degradada con `ilustracion-home.png`) solo en Inicio y Perfil; en las listas la ilustración aparece únicamente en el estado vacío.
+- Secciones por pestaña: **Biblioteca** → Mis lecturas (`read`/`reading`/`abandoned`) · Pendientes (`to_read`+`owned`) · Quiero (`to_read`+`not_owned`), con `?estado=`. **Perfil** → Mi perfil · Mi cuenta (incluye el email y cerrar sesión) · Contactos · Estadísticas. **Actividad** (antes `/feed`) tiene una sola pestaña por ahora.
+- Listas (`/listas`) sigue existiendo y funcionando, pero ya no se enlaza desde la navegación: decisión pendiente de si se borra.
 - Ilustraciones reales en `public/img/` (no generadas por nosotros, con fondo transparente): `logo-libro.png` e `ilustracion-home.png`, usadas en la home sin sesión.
 - Aplicado a toda la app (biblioteca, buscar, alta, listas, estadísticas, contactos, perfil, cuenta, home).

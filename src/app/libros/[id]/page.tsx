@@ -12,8 +12,8 @@ import {
 } from "@/lib/libros-actions";
 import { anadirALista } from "@/lib/listas-actions";
 import { describeEstado } from "@/lib/estado-lectura";
-import { NavInterna } from "@/components/nav-interna";
 import { VistaPreviaGoogleBooks } from "./vista-previa-google-books";
+import { BarraInferior } from "@/components/barra-inferior";
 
 // La ficha muestra siempre el estado del usuario que la ve: nunca es estática.
 export const instant = false;
@@ -58,10 +58,8 @@ export default async function LibroPage({ params }: Props) {
     .filter((nombre): nombre is string => Boolean(nombre));
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
-      <NavInterna />
-
-      <h1 className="text-2xl font-semibold text-gray-900">
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-4 px-5 pb-28 pt-6">
+      <h1 className="text-2xl font-semibold text-[#2B2440]">
         {work.title_es || work.original_title}
       </h1>
       {work.title_es && work.title_es !== work.original_title && (
@@ -77,6 +75,8 @@ export default async function LibroPage({ params }: Props) {
       <Suspense fallback={<p className="text-gray-500">Cargando tu biblioteca…</p>}>
         <MiEstado workId={work.id} creadoPor={work.created_by} verificado={work.verified} />
       </Suspense>
+
+      <BarraInferior />
     </main>
   );
 }

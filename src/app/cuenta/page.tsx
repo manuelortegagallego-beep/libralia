@@ -3,22 +3,17 @@ import { connection } from 'next/server'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { CuentaForm } from './cuenta-form'
-import { NavInterna } from '@/components/nav-interna'
-import { BarraInferior } from '@/components/barra-inferior'
+import { Pantalla, tabsPerfil } from '@/components/pantalla'
 
 export const instant = false
 
 export default function CuentaPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-6 pb-28">
-      <NavInterna />
-
-      <h1 className="text-2xl font-semibold text-[#2B2440]">Mi cuenta</h1>
+    <Pantalla titulo="Perfil" tabs={tabsPerfil('cuenta')}>
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Contenido />
       </Suspense>
-      <BarraInferior />
-    </main>
+    </Pantalla>
   )
 }
 
@@ -40,5 +35,5 @@ async function Contenido() {
     .eq('id', user.id)
     .single()
 
-  return <CuentaForm username={profile?.username ?? ''} />
+  return <CuentaForm username={profile?.username ?? ''} email={user.email ?? ''} />
 }

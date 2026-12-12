@@ -4,7 +4,6 @@ import { useActionState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { crearLibro } from '@/lib/libros-actions'
-import { NavInterna } from '@/components/nav-interna'
 import { BarraInferior } from '@/components/barra-inferior'
 
 type Genero = { id: number; slug: string; name_es: string }
@@ -16,8 +15,7 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
   const isbnInicial = searchParams.get('isbn') ?? ''
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-6 pb-28">
-      <NavInterna />
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 px-5 pb-28 pt-6">
 
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold text-[#2B2440]">Añadir un libro a mano</h1>

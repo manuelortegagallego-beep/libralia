@@ -66,7 +66,7 @@ export default async function CompartirPage({ params, searchParams }: Props) {
           <input type="hidden" name="compartir" value="si" />
           <button
             type="submit"
-            className="w-full rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
+            className="w-full rounded-full bg-[#5B3FE0] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#4B32C4]"
           >
             Sí, compartir
           </button>

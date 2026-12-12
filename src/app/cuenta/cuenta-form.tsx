@@ -2,13 +2,29 @@
 
 import { useActionState } from 'react'
 import { borrarCuenta } from '@/lib/cuenta-actions'
+import { logout } from '@/lib/auth-actions'
 
-export function CuentaForm({ username }: { username: string }) {
+export function CuentaForm({ username, email }: { username: string; email: string }) {
   const [state, action, pending] = useActionState(borrarCuenta, undefined)
 
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-2">
+        <h2 className="text-lg font-medium text-[#2B2440]">Sesión</h2>
+        <p className="text-sm text-gray-600">
+          Has iniciado sesión como <strong className="font-medium text-[#2B2440]">{email}</strong>.
+        </p>
+        <form action={logout}>
+          <button
+            type="submit"
+            className="self-start rounded-full border border-gray-200 px-4 py-2 font-medium text-[#2B2440] hover:bg-gray-50"
+          >
+            Cerrar sesión
+          </button>
+        </form>
+      </section>
+
+      <section className="flex flex-col gap-2 border-t border-gray-100 pt-6">
         <h2 className="text-lg font-medium text-[#2B2440]">Exportar mis datos</h2>
         <p className="text-sm text-gray-600">
           Descarga en un archivo todo lo que hemos guardado de ti: tu perfil, tu

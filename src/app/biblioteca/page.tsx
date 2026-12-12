@@ -4,69 +4,73 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { describeEstado, clasesEstado } from "@/lib/estado-lectura";
-import { NavInterna } from "@/components/nav-interna";
-import { BarraInferior } from "@/components/barra-inferior";
+import { EstadoVacio, Pantalla, type Tab } from "@/components/pantalla";
 
 // La biblioteca es siempre la del usuario que la ve: nunca es estática.
 export const instant = false;
 
 type Props = { searchParams: Promise<{ estado?: string }> };
 
-const FILTROS = [
-  { valor: "", etiqueta: "Todos" },
-  { valor: "leido", etiqueta: "Leídos" },
-  { valor: "pendiente", etiqueta: "Pendientes" },
-  { valor: "quiero", etiqueta: "Quiero" },
+// Las tres pestañas parten la biblioteca entera sin solaparse: "Mis lecturas"
+// recoge también los que estás leyendo y los abandonados (todo lo que has
+// llegado a empezar), y los otros dos reparten lo pendiente según si ya lo
+// tienes o no.
+const TABS = [
+  {
+    valor: "lecturas",
+    etiqueta: "Mis lecturas",
+    estadoAlta: "leido",
+    vacio: "Aquí irán los libros que hayas empezado, terminado o abandonado.",
+  },
+  {
+    valor: "pendientes",
+    etiqueta: "Pendientes",
+    estadoAlta: "pendiente",
+    vacio: "Aquí irán los libros que ya tienes pero todavía no has empezado.",
+  },
+  {
+    valor: "quiero",
+    etiqueta: "Quiero",
+    estadoAlta: "lo_quiero",
+    vacio: "Aquí irán los libros que quieres leer y todavía no tienes.",
+  },
 ] as const;
 
-export default function BibliotecaPage({ searchParams }: Props) {
-  return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6 pb-28">
-      <NavInterna />
+type ValorTab = (typeof TABS)[number]["valor"];
 
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-[#2B2440]">Mi biblioteca</h1>
+function tabActual(estado: string | undefined): ValorTab {
+  const encontrado = TABS.find((t) => t.valor === estado);
+  return encontrado ? encontrado.valor : "lecturas";
+}
+
+export default async function BibliotecaPage({ searchParams }: Props) {
+  const { estado } = await searchParams;
+  const actual = tabActual(estado);
+  const estadoAlta = TABS.find((t) => t.valor === actual)!.estadoAlta;
+
+  const tabs: Tab[] = TABS.map((t) => ({
+    href: `/biblioteca?estado=${t.valor}`,
+    etiqueta: t.etiqueta,
+    activa: t.valor === actual,
+  }));
+
+  return (
+    <Pantalla
+      titulo="Mi biblioteca"
+      tabs={tabs}
+      accion={
         <Link
-          href="/libros/nuevo"
-          className="rounded-full bg-[#5B3FE0] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#4B32C4]"
+          href={`/buscar?estado=${estadoAlta}`}
+          className="flex-none rounded-full bg-[#5B3FE0] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#4B32C4]"
         >
           + Añadir
         </Link>
-      </div>
-
+      }
+    >
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
-        <Filtros searchParams={searchParams} />
         <Lista searchParams={searchParams} />
       </Suspense>
-
-      <BarraInferior />
-    </main>
-  );
-}
-
-async function Filtros({ searchParams }: Props) {
-  const { estado } = await searchParams;
-  const actual = estado ?? "";
-
-  return (
-    <div className="flex gap-2 overflow-x-auto">
-      {FILTROS.map((filtro) => {
-        const activo = filtro.valor === actual;
-        return (
-          <Link
-            key={filtro.valor}
-            href={filtro.valor ? `/biblioteca?estado=${filtro.valor}` : "/biblioteca"}
-            className={`flex-none rounded-full px-4 py-1.5 text-sm font-medium transition ${
-              activo
-                ? "bg-[#5B3FE0] text-white"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-            }`}
-          >
-            {filtro.etiqueta}
-          </Link>
-        );
-      })}
-    </div>
+    </Pantalla>
   );
 }
 
@@ -112,31 +116,31 @@ async function Lista({ searchParams }: Props) {
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
 
-  if (estado === "leido") {
-    query = query.eq("reading_status", "read");
-  } else if (estado === "pendiente") {
+  const actual = tabActual(estado);
+  if (actual === "lecturas") {
+    query = query.in("reading_status", ["read", "reading", "abandoned"]);
+  } else if (actual === "pendientes") {
     query = query.eq("reading_status", "to_read").eq("ownership", "owned");
-  } else if (estado === "quiero") {
+  } else {
     query = query.eq("reading_status", "to_read").eq("ownership", "not_owned");
   }
 
   const { data: libros } = await query.returns<Fila[]>();
 
   if (!libros || libros.length === 0) {
+    const pestana = TABS.find((t) => t.valor === actual)!;
     return (
-      <p className="text-gray-600">
-        {estado
-          ? "No hay ningún libro con este filtro."
-          : (
-            <>
-              Todavía no has añadido ningún libro.{" "}
-              <Link href="/libros/nuevo" className="underline">
-                Añade el primero
-              </Link>
-              .
-            </>
-          )}
-      </p>
+      <EstadoVacio
+        texto={pestana.vacio}
+        accion={
+          <Link
+            href={`/buscar?estado=${pestana.estadoAlta}`}
+            className="rounded-full bg-[#5B3FE0] px-5 py-2.5 font-medium text-white transition hover:bg-[#4B32C4]"
+          >
+            Buscar un libro
+          </Link>
+        }
+      />
     );
   }
 

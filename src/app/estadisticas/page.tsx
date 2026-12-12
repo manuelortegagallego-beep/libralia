@@ -2,22 +2,18 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { NavInterna } from "@/components/nav-interna";
-import { BarraInferior } from "@/components/barra-inferior";
+import { EstadoVacio, Pantalla, tabsPerfil } from "@/components/pantalla";
 
 // Las estadísticas son siempre las del usuario que las ve: nunca son estáticas.
 export const instant = false;
 
 export default function EstadisticasPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6 pb-28">
-      <NavInterna />
-      <h1 className="text-2xl font-semibold text-[#2B2440]">Estadísticas</h1>
+    <Pantalla titulo="Perfil" tabs={tabsPerfil("estadisticas")}>
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Contenido />
       </Suspense>
-      <BarraInferior />
-    </main>
+    </Pantalla>
   );
 }
 
@@ -73,10 +69,7 @@ async function Contenido() {
 
   if (sesiones.length === 0) {
     return (
-      <p className="text-gray-600">
-        Todavía no has terminado ningún libro. En cuanto marques uno como
-        «leído», aquí verás tus estadísticas.
-      </p>
+      <EstadoVacio texto="Todavía no has terminado ningún libro. En cuanto marques uno como «leído», aquí verás tus estadísticas." />
     );
   }
 

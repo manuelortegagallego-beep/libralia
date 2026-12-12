@@ -3,18 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+// Toda la navegación de la app vive aquí: no hay menú superior. Perfil
+// agrupa mi perfil, mi cuenta y contactos (ver tabsPerfil en pantalla.tsx);
+// añadir un libro se hace desde Buscar o desde cada pestaña de Biblioteca,
+// porque buscar y dar de alta son el mismo flujo (CLAUDE.md §5).
 const PESTANAS = [
-  { href: "/", icono: "inicio", etiqueta: "Inicio" },
-  { href: "/biblioteca", icono: "biblioteca", etiqueta: "Biblioteca" },
-  { href: "/libros/nuevo", icono: "anadir", etiqueta: "Añadir" },
-  { href: "/buscar", icono: "buscar", etiqueta: "Buscar" },
-  { href: "/feed", icono: "feed", etiqueta: "Feed" },
+  { href: "/", icono: "inicio", etiqueta: "Inicio", prefijos: [] as string[] },
+  { href: "/biblioteca", icono: "biblioteca", etiqueta: "Biblioteca", prefijos: ["/biblioteca"] },
+  { href: "/buscar", icono: "buscar", etiqueta: "Buscar", prefijos: ["/buscar", "/libros"] },
+  { href: "/actividad", icono: "actividad", etiqueta: "Actividad", prefijos: ["/actividad"] },
+  { href: "/perfil", icono: "perfil", etiqueta: "Perfil", prefijos: ["/perfil", "/cuenta", "/contactos", "/estadisticas"] },
 ] as const;
 
-// Navegación inferior fija para las pantallas internas (móvil primero). No
-// sustituye a NavInterna: Listas, Estadísticas, Contactos, Mi perfil y Mi
-// cuenta siguen accesibles desde ahí; esta barra solo cubre los cuatro
-// destinos del flujo principal (ver CLAUDE.md §5) más el feed.
 export function BarraInferior() {
   const pathname = usePathname();
 
@@ -23,25 +23,12 @@ export function BarraInferior() {
       aria-label="Navegación principal"
       className="fixed inset-x-0 bottom-0 z-20 border-t border-gray-100 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="mx-auto flex max-w-2xl items-end justify-between px-4 pb-2 pt-2">
+      <div className="mx-auto flex max-w-2xl items-end justify-between px-2 pb-2 pt-2">
         {PESTANAS.map((pestana) => {
           const activa =
             pestana.href === "/"
               ? pathname === "/"
-              : pathname.startsWith(pestana.href);
-
-          if (pestana.icono === "anadir") {
-            return (
-              <Link
-                key={pestana.href}
-                href={pestana.href}
-                aria-label={pestana.etiqueta}
-                className="-mt-6 flex h-12 w-12 flex-none items-center justify-center rounded-full bg-[#5B3FE0] text-white shadow-md shadow-[#5B3FE0]/30 transition hover:bg-[#4B32C4]"
-              >
-                <IconoMas />
-              </Link>
-            );
-          }
+              : pestana.prefijos.some((p) => pathname.startsWith(p));
 
           return (
             <Link
@@ -100,23 +87,18 @@ function Icono({ nombre, activa }: { nombre: string; activa: boolean }) {
       </svg>
     );
   }
-  // feed (actividad)
+  if (nombre === "actividad") {
+    return (
+      <svg {...comun}>
+        <path d="M4 13.5h3.5l2-4.5 3 9 2-6.5 1.5 2h4" />
+      </svg>
+    );
+  }
+  // perfil
   return (
     <svg {...comun}>
-      <path d="M4 13.5h3.5l2-4.5 3 9 2-6.5 1.5 2h4" />
-    </svg>
-  );
-}
-
-function IconoMas() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" aria-hidden="true">
-      <path
-        d="M12 5v14M5 12h14"
-        stroke="#F6EDE0"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
+      <circle cx="12" cy="8.5" r="3.75" />
+      <path d="M4.75 19.5a7.25 7.25 0 0 1 14.5 0" />
     </svg>
   );
 }

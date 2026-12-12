@@ -3,20 +3,18 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { NavInterna } from "@/components/nav-interna";
+import { EstadoVacio, Pantalla } from "@/components/pantalla";
 
-// El feed depende de quién ha iniciado sesión y de sus contactos: nunca es estático.
+// La actividad depende de quién ha iniciado sesión y de sus contactos: nunca es estática.
 export const instant = false;
 
-export default function FeedPage() {
+export default function ActividadPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6">
-      <NavInterna />
-      <h1 className="text-2xl font-semibold text-gray-900">Feed</h1>
+    <Pantalla titulo="Actividad">
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Lista />
       </Suspense>
-    </main>
+    </Pantalla>
   );
 }
 
@@ -84,23 +82,38 @@ async function Lista() {
 
   if (eventos.length === 0) {
     return (
-      <p className="text-gray-600">
-        Todavía no hay nada aquí: aparecerá la actividad de tus contactos que
-        hayan activado &quot;compartir actividad&quot; en su perfil.
-      </p>
+      <EstadoVacio
+        texto={
+          <>
+            Todavía no hay nada aquí: aparecerá la actividad de tus contactos
+            que hayan activado &quot;compartir actividad&quot; en su perfil.
+          </>
+        }
+        accion={
+          <Link
+            href="/contactos"
+            className="rounded-full bg-[#5B3FE0] px-5 py-2.5 font-medium text-white transition hover:bg-[#4B32C4]"
+          >
+            Buscar contactos
+          </Link>
+        }
+      />
     );
   }
 
   return (
-    <ul className="flex flex-col divide-y divide-gray-200">
+    <ul className="flex flex-col gap-3">
       {eventos.map((ev) => (
-        <li key={`${ev.kind}-${ev.event_id}`} className="flex flex-col gap-1 py-3 text-sm">
+        <li
+          key={`${ev.kind}-${ev.event_id}`}
+          className="flex flex-col gap-1 rounded-2xl border border-gray-100 p-3 text-sm"
+        >
           <div>
-            <Link href={`/perfil/${ev.actor_username}`} className="font-medium text-gray-900 hover:underline">
+            <Link href={`/perfil/${ev.actor_username}`} className="font-medium text-[#2B2440] hover:underline">
               {ev.actor_display_name || `@${ev.actor_username}`}
             </Link>{" "}
             <span className="text-gray-700">{describir(ev)}</span>{" "}
-            <Link href={`/libros/${ev.work_id}`} className="text-gray-900 hover:underline">
+            <Link href={`/libros/${ev.work_id}`} className="font-medium text-[#5B3FE0] hover:underline">
               {ev.titulo}
             </Link>
           </div>

@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { NavInterna } from "@/components/nav-interna";
 import { BarraInferior } from "@/components/barra-inferior";
 import type { Visibilidad } from "@/lib/visibilidad";
 import { EditarListaForm } from "./editar-lista-form";
@@ -17,8 +16,7 @@ export default function ListaDetallePage({
   params: Promise<{ id: string }>;
 }) {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6 pb-28">
-      <NavInterna />
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 px-5 pb-28 pt-6">
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Contenido paramsPromise={params} />
       </Suspense>

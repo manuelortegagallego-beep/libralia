@@ -18,7 +18,7 @@ export function PorIsbnForm({ generos }: { generos: Genero[] }) {
         <p className="text-gray-700">Ese libro ya está en nuestro catálogo.</p>
         <Link
           href={`/libros/${state.existente.workId}`}
-          className="rounded-md bg-gray-900 px-4 py-2 text-center font-medium text-white"
+          className="rounded-full bg-[#5B3FE0] px-4 py-2 text-center font-medium text-white transition hover:bg-[#4B32C4]"
         >
           Ver la ficha
         </Link>
@@ -38,7 +38,7 @@ export function PorIsbnForm({ generos }: { generos: Genero[] }) {
         </p>
         <Link
           href={`/libros/nuevo?isbn=${state.sinResultado.isbn13}`}
-          className="rounded-md bg-gray-900 px-4 py-2 text-center font-medium text-white"
+          className="rounded-full bg-[#5B3FE0] px-4 py-2 text-center font-medium text-white transition hover:bg-[#4B32C4]"
         >
           Añadirlo a mano
         </Link>
@@ -79,7 +79,7 @@ export function PorIsbnForm({ generos }: { generos: Genero[] }) {
       <button
         type="submit"
         disabled={pending}
-        className="rounded-md bg-gray-900 px-4 py-2 font-medium text-white disabled:opacity-50"
+        className="rounded-full bg-[#5B3FE0] px-4 py-2 font-medium text-white transition hover:bg-[#4B32C4] disabled:opacity-50"
       >
         {pending ? 'Buscando…' : 'Buscar'}
       </button>
@@ -246,7 +246,7 @@ function ConfirmarForm({ libro, generos }: { libro: LibroCatalogo; generos: Gene
       <button
         type="submit"
         disabled={pending}
-        className="rounded-md bg-gray-900 px-4 py-2 font-medium text-white disabled:opacity-50"
+        className="rounded-full bg-[#5B3FE0] px-4 py-2 font-medium text-white transition hover:bg-[#4B32C4] disabled:opacity-50"
       >
         {pending ? 'Guardando…' : 'Guardar'}
       </button>

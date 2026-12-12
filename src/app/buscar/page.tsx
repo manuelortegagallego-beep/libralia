@@ -2,8 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { NavInterna } from "@/components/nav-interna";
-import { BarraInferior } from "@/components/barra-inferior";
+import { Pantalla } from "@/components/pantalla";
 
 export const instant = false;
 
@@ -18,17 +17,11 @@ type Resultado = {
 
 export default function BuscarPage({ searchParams }: Props) {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6 pb-28">
-      <NavInterna />
-
-      <h1 className="text-2xl font-semibold text-[#2B2440]">Buscar</h1>
-
+    <Pantalla titulo="Buscar">
       <Suspense fallback={<p className="text-gray-500">Buscando…</p>}>
         <Resultados searchParams={searchParams} />
       </Suspense>
-
-      <BarraInferior />
-    </main>
+    </Pantalla>
   );
 }
 

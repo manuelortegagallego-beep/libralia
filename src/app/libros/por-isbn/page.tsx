@@ -1,17 +1,14 @@
 import { Suspense } from 'react'
 import { connection } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { NavInterna } from '@/components/nav-interna'
 import { PorIsbnForm } from './por-isbn-form'
+import { Pantalla } from '@/components/pantalla'
 
 export const instant = false
 
 export default function PorIsbnPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-6">
-      <NavInterna />
-
-      <h1 className="text-2xl font-semibold text-gray-900">Buscar por ISBN</h1>
+    <Pantalla titulo="Buscar por ISBN">
       <p className="text-sm text-gray-600">
         Escribe el ISBN o escanea el código de barras de la contraportada.
       </p>
@@ -19,7 +16,7 @@ export default function PorIsbnPage() {
       <Suspense fallback={null}>
         <Cargado />
       </Suspense>
-    </main>
+    </Pantalla>
   )
 }
 

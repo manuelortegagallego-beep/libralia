@@ -3,8 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { NavInterna } from "@/components/nav-interna";
-import { BarraInferior } from "@/components/barra-inferior";
+import { Pantalla, tabsPerfil } from "@/components/pantalla";
 import { BuscarUsuarioForm } from "./buscar-usuario-form";
 
 // La lista de contactos depende de quién ha iniciado sesión: nunca es estática.
@@ -12,15 +11,12 @@ export const instant = false;
 
 export default function ContactosPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6 pb-28">
-      <NavInterna />
-      <h1 className="text-2xl font-semibold text-[#2B2440]">Contactos</h1>
+    <Pantalla titulo="Perfil" tabs={tabsPerfil("contactos")}>
       <BuscarUsuarioForm />
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Listas />
       </Suspense>
-      <BarraInferior />
-    </main>
+    </Pantalla>
   );
 }
 

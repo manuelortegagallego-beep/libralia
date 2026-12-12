@@ -3,7 +3,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { NavInterna } from "@/components/nav-interna";
 import { BarraInferior } from "@/components/barra-inferior";
 import { ETIQUETA_VISIBILIDAD, clasesVisibilidad, type Visibilidad } from "@/lib/visibilidad";
 import { NuevaListaForm } from "./nueva-lista-form";
@@ -13,8 +12,7 @@ export const instant = false;
 
 export default function ListasPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6 pb-28">
-      <NavInterna />
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 px-5 pb-28 pt-6">
       <h1 className="text-2xl font-semibold text-[#2B2440]">Mis listas</h1>
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Contenido />
