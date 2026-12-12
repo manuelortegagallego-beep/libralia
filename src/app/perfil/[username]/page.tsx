@@ -11,6 +11,7 @@ import {
   eliminarContacto,
   enviarSolicitud,
 } from "@/lib/contactos-actions";
+import { ReportarForm } from "./reportar-form";
 
 // Perfil ajeno: lo que se ve depende de quién lo mira (RLS), nunca es estático.
 export const instant = false;
@@ -163,6 +164,7 @@ async function Contenido({ username }: { username: string }) {
                 </form>
               </>
             )}
+            <ReportarForm targetId={target.id} targetUsername={target.username} />
           </div>
         )
       )}

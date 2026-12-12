@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(22);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -224,6 +224,59 @@ do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000
 do $$ begin perform set_config('test.n', (select count(*) from public.user_books where id = 'b0000000-0000-0000-0000-000000000004')::text, true); end $$;
 reset role;
 select is(current_setting('test.n')::int, 0, '18. Al hacer privada la wishlist, Carol deja de verla');
+
+-- ---------------------------------------------------------------- reportes
+-- 19. Carol puede reportar a Alice (insert permitido)
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.reports (reporter_id, target_user_id, reason)
+    values ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000a', 'motivo de prueba');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), 'none', '19. Carol puede reportar a Alice');
+
+-- 20. Ni siquiera Carol puede ver los reportes que ella misma ha mandado (sin política de SELECT)
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.reports)::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '20. Nadie puede leer reportes por la API (solo Studio, sin RLS)');
+
+-- 21. Un anónimo no puede reportar (no hay política de insert para anon)
+set local role anon;
+do $$ begin perform set_config('request.jwt.claims', '{"role":"anon"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.reports (reporter_id, target_user_id, reason)
+    values ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000a', 'motivo');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select isnt(current_setting('test.err'), 'none', '21. Un anónimo no puede reportar');
+
+-- 22. Nadie puede reportarse a sí mismo (check constraint)
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.reports (reporter_id, target_user_id, reason)
+    values ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'motivo');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '23514', '22. Nadie puede reportarse a sí mismo');
 
 select * from finish();
 rollback;

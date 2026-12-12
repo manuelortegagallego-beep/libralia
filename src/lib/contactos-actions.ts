@@ -105,3 +105,26 @@ export async function desbloquearUsuario(otherId: string, otherUsername: string)
   await supabase.from('blocks').delete().eq('blocker_id', myId).eq('blocked_id', otherId)
   redirect(`/perfil/${otherUsername}`)
 }
+
+// Sin confirmación por email ni panel de moderación (decisión del usuario):
+// se repasa a mano en Supabase Studio, que no pasa por RLS.
+export async function reportarUsuario(
+  targetId: string,
+  targetUsername: string,
+  _prevState: ContactoState,
+  formData: FormData
+): Promise<ContactoState> {
+  const reason = String(formData.get('reason') ?? '').trim()
+  if (reason.length < 1 || reason.length > 1000) {
+    return { error: 'Explica brevemente el motivo (máximo 1000 caracteres).' }
+  }
+  const supabase = await createClient()
+  const myId = await uidActual()
+  const { error } = await supabase
+    .from('reports')
+    .insert({ reporter_id: myId, target_user_id: targetId, reason })
+  if (error) {
+    return { error: 'No se ha podido enviar el reporte. Inténtalo de nuevo.' }
+  }
+  redirect(`/perfil/${targetUsername}`)
+}
