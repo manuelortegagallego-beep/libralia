@@ -10,6 +10,7 @@ import {
   anadirGeneros,
   cambiarEstadoLectura,
 } from "@/lib/libros-actions";
+import { anadirALista } from "@/lib/listas-actions";
 import { describeEstado } from "@/lib/estado-lectura";
 import { NavInterna } from "@/components/nav-interna";
 
@@ -154,6 +155,24 @@ async function MiEstado({
     ? await supabase.from("genres").select("id, slug, name_es").order("name_es")
     : { data: null }
 
+  const { data: misListas } = await supabase
+    .from("lists")
+    .select("id, name")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false });
+
+  const idsMisListas = (misListas ?? []).map((l) => l.id);
+  const { data: listasConEsteLibro } =
+    idsMisListas.length > 0
+      ? await supabase
+          .from("list_items")
+          .select("list_id")
+          .eq("work_id", workId)
+          .in("list_id", idsMisListas)
+      : { data: [] };
+  const idsConEsteLibro = new Set((listasConEsteLibro ?? []).map((li) => li.list_id));
+  const listasPendientes = (misListas ?? []).filter((l) => !idsConEsteLibro.has(l.id));
+
   return (
     <div className="flex flex-col gap-4">
       {etiquetasGeneros}
@@ -228,6 +247,12 @@ async function MiEstado({
           )}
         />
       )}
+
+      <AnadirAListaForm
+        workId={workId}
+        pendientes={listasPendientes}
+        tieneListas={idsMisListas.length > 0}
+      />
     </div>
   );
 }
@@ -367,6 +392,52 @@ function LecturaForm({
         className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50"
       >
         {etiqueta}
+      </button>
+    </form>
+  );
+}
+
+function AnadirAListaForm({
+  workId,
+  pendientes,
+  tieneListas,
+}: {
+  workId: string;
+  pendientes: { id: string; name: string }[];
+  tieneListas: boolean;
+}) {
+  if (!tieneListas) {
+    return (
+      <p className="border-t border-gray-200 pt-3 text-sm text-gray-600">
+        <Link href="/listas" className="underline">
+          Crea una lista
+        </Link>{" "}
+        para poder añadir este libro.
+      </p>
+    );
+  }
+  if (pendientes.length === 0) {
+    return null;
+  }
+  return (
+    <form
+      action={anadirALista.bind(null, workId)}
+      className="flex flex-col gap-2 border-t border-gray-200 pt-3"
+    >
+      <h2 className="text-sm font-medium text-gray-700">Añadir a lista</h2>
+      <div className="flex flex-wrap gap-x-4 gap-y-2">
+        {pendientes.map((lista) => (
+          <label key={lista.id} className="flex items-center gap-2 text-sm text-gray-700">
+            <input type="checkbox" name="listas" value={lista.id} />
+            {lista.name}
+          </label>
+        ))}
+      </div>
+      <button
+        type="submit"
+        className="self-start rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50"
+      >
+        Añadir
       </button>
     </form>
   );

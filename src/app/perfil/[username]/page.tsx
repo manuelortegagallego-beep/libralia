@@ -100,6 +100,12 @@ async function Contenido({ username }: { username: string }) {
     .order("created_at", { ascending: false })
     .returns<Fila[]>();
 
+  const { data: listas } = await supabase
+    .from("lists")
+    .select("id, name")
+    .eq("user_id", target.id)
+    .order("created_at", { ascending: false });
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -167,6 +173,23 @@ async function Contenido({ username }: { username: string }) {
             <ReportarForm targetId={target.id} targetUsername={target.username} />
           </div>
         )
+      )}
+
+      {listas && listas.length > 0 && (
+        <div className="flex flex-col gap-2 border-t border-gray-200 pt-4">
+          <h2 className="text-sm font-medium text-gray-700">Listas</h2>
+          <div className="flex flex-wrap gap-2">
+            {listas.map((lista) => (
+              <Link
+                key={lista.id}
+                href={`/listas/${lista.id}`}
+                className="rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-700 hover:bg-gray-200"
+              >
+                {lista.name}
+              </Link>
+            ))}
+          </div>
+        </div>
       )}
 
       <div className="flex flex-col gap-2 border-t border-gray-200 pt-4">

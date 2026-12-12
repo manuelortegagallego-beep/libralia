@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(33);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -320,6 +320,82 @@ do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000
 do $$ begin perform set_config('test.n', (select count(*) from public.feed_altas where actor_id = '00000000-0000-0000-0000-00000000000b')::text, true); end $$;
 reset role;
 select is(current_setting('test.n')::int, 0, '26. Carol, que no es contacto de Bob, no ve su actividad');
+
+-- ---------------------------------------------------------------- listas
+-- Alice crea 3 listas (privada, contactos, pública), cada una con 1 libro.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+insert into public.lists (id, user_id, name, visibility) values
+  ('d0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'Lista privada', 'private'),
+  ('d0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000a', 'Lista contactos', 'contacts'),
+  ('d0000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000a', 'Lista publica', 'public');
+insert into public.list_items (list_id, work_id) values
+  ('d0000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001'),
+  ('d0000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001'),
+  ('d0000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001');
+reset role;
+
+-- 27. Alice ve sus 3 listas
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.lists where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 3, '27. Alice ve sus 3 listas');
+
+-- 28. Bob (contacto) ve 2 listas: contactos y pública
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.lists where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 2, '28. Bob (contacto) ve 2 listas: contactos y pública');
+
+-- 29. Carol (desconocida) solo ve la lista pública
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.lists where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '29. Carol solo ve la lista pública');
+
+-- 30. Dave, bloqueado, no ve ninguna lista (ni la pública)
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.lists where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '30. Dave (bloqueado) no ve ninguna lista');
+
+-- 31. Carol ve los items de la lista pública (vía su policy, no la de lists)
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.list_items
+  where list_id = 'd0000000-0000-0000-0000-000000000003')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '31. Carol ve el libro de la lista pública de Alice');
+
+-- 32. Carol no puede añadir un libro a una lista de Alice (RLS: 42501)
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.list_items (list_id, work_id)
+    values ('d0000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000004');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '42501', '32. Carol no puede añadir libros a la lista de Alice');
+
+-- 33. Al hacer privada la lista pública, Carol deja de verla
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+update public.lists set visibility = 'private' where id = 'd0000000-0000-0000-0000-000000000003';
+reset role;
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.lists where id = 'd0000000-0000-0000-0000-000000000003')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '33. Al hacer privada la lista pública, Carol deja de verla');
 
 select * from finish();
 rollback;
