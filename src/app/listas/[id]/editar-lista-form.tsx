@@ -1,24 +1,20 @@
 "use client";
 
 import { actualizarLista } from "@/lib/listas-actions";
+import { ETIQUETA_VISIBILIDAD, type Visibilidad } from "@/lib/visibilidad";
 
-const NIVELES_VISIBILIDAD = ["private", "contacts", "public"] as const;
-const ETIQUETA: Record<(typeof NIVELES_VISIBILIDAD)[number], string> = {
-  private: "Privada",
-  contacts: "Solo contactos",
-  public: "Pública",
-};
+const NIVELES_VISIBILIDAD: Visibilidad[] = ["private", "contacts", "public"];
 
 export function EditarListaForm({
   lista,
 }: {
-  lista: { id: string; name: string; description: string | null; visibility: (typeof NIVELES_VISIBILIDAD)[number] };
+  lista: { id: string; name: string; description: string | null; visibility: Visibilidad };
 }) {
   const action = actualizarLista.bind(null, lista.id);
 
   return (
-    <details className="rounded-md border border-gray-200 p-3">
-      <summary className="cursor-pointer text-sm font-medium text-gray-900">
+    <details className="rounded-2xl border border-gray-100 p-4">
+      <summary className="cursor-pointer text-sm font-medium text-[#2B2440]">
         Editar lista
       </summary>
       <form action={action} className="mt-3 flex flex-col gap-3">
@@ -32,7 +28,7 @@ export function EditarListaForm({
             required
             maxLength={100}
             defaultValue={lista.name}
-            className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+            className="mt-1 w-full rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 focus:border-[#5B3FE0] focus:outline-none"
           />
         </div>
         <div>
@@ -45,7 +41,7 @@ export function EditarListaForm({
             rows={2}
             maxLength={500}
             defaultValue={lista.description ?? ""}
-            className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+            className="mt-1 w-full rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 focus:border-[#5B3FE0] focus:outline-none"
           />
         </div>
         <fieldset>
@@ -53,15 +49,21 @@ export function EditarListaForm({
           <div className="mt-1 flex gap-4">
             {NIVELES_VISIBILIDAD.map((v) => (
               <label key={v} className="flex items-center gap-1.5 text-sm text-gray-700">
-                <input type="radio" name="visibility" value={v} defaultChecked={v === lista.visibility} />
-                {ETIQUETA[v]}
+                <input
+                  type="radio"
+                  name="visibility"
+                  value={v}
+                  defaultChecked={v === lista.visibility}
+                  className="accent-[#5B3FE0]"
+                />
+                {ETIQUETA_VISIBILIDAD[v]}
               </label>
             ))}
           </div>
         </fieldset>
         <button
           type="submit"
-          className="self-start rounded-md bg-gray-900 px-3 py-2 text-sm font-medium text-white"
+          className="self-start rounded-full bg-[#5B3FE0] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#4B32C4]"
         >
           Guardar
         </button>

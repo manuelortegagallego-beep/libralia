@@ -19,7 +19,7 @@ export function BorrarListaBoton({ listId }: { listId: string }) {
     <form action={action}>
       <button
         type="submit"
-        className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50"
+        className="rounded-full border border-gray-200 px-3 py-2 text-sm font-medium text-[#2B2440] hover:bg-gray-50"
       >
         Borrar lista
       </button>

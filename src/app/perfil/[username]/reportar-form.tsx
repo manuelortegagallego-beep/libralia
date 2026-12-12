@@ -19,7 +19,7 @@ export function ReportarForm({
       <button
         type="button"
         onClick={() => setAbierto(true)}
-        className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50"
+        className="rounded-full border border-gray-200 px-3 py-2 text-sm font-medium text-[#2B2440] hover:bg-gray-50"
       >
         Reportar
       </button>
@@ -27,7 +27,7 @@ export function ReportarForm({
   }
 
   return (
-    <form action={formAction} className="flex w-full flex-col gap-2 rounded-md border border-gray-200 p-3">
+    <form action={formAction} className="flex w-full flex-col gap-2 rounded-2xl border border-gray-100 p-3">
       <label htmlFor="reason" className="text-sm font-medium text-gray-700">
         Motivo del reporte
       </label>
@@ -37,7 +37,7 @@ export function ReportarForm({
         rows={3}
         maxLength={1000}
         required
-        className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+        className="rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 focus:border-[#5B3FE0] focus:outline-none"
       />
       {state?.error && (
         <p role="alert" className="text-sm text-red-600">
@@ -48,14 +48,14 @@ export function ReportarForm({
         <button
           type="submit"
           disabled={pending}
-          className="rounded-md bg-gray-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+          className="rounded-full bg-[#5B3FE0] px-3 py-2 text-sm font-medium text-white transition hover:bg-[#4B32C4] disabled:opacity-50"
         >
           {pending ? "Enviando…" : "Enviar reporte"}
         </button>
         <button
           type="button"
           onClick={() => setAbierto(false)}
-          className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50"
+          className="rounded-full border border-gray-200 px-3 py-2 text-sm font-medium text-[#2B2440] hover:bg-gray-50"
         >
           Cancelar
         </button>

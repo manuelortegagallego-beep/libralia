@@ -3,7 +3,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { NavInterna } from "@/components/nav-interna";
-import { describeEstado } from "@/lib/estado-lectura";
+import { BarraInferior } from "@/components/barra-inferior";
+import { describeEstado, clasesEstado } from "@/lib/estado-lectura";
 import {
   aceptarSolicitud,
   bloquearUsuario,
@@ -23,11 +24,12 @@ type Props = {
 export default async function PerfilPublicoPage({ params }: Props) {
   const { username } = await params;
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6">
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6 pb-28">
       <NavInterna />
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Contenido username={username} />
       </Suspense>
+      <BarraInferior />
     </main>
   );
 }
@@ -63,7 +65,7 @@ async function Contenido({ username }: { username: string }) {
     if (!user) {
       return (
         <p className="text-gray-600">
-          <Link href="/login" className="underline">
+          <Link href="/login" className="font-medium text-[#5B3FE0] hover:underline">
             Inicia sesión
           </Link>{" "}
           para ver si puedes conectar con este perfil.
@@ -90,7 +92,7 @@ async function Contenido({ username }: { username: string }) {
 
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-semibold text-gray-900">
+        <h1 className="text-2xl font-semibold text-[#2B2440]">
           {tarjeta.display_name || `@${tarjeta.username}`}
         </h1>
         <p className="text-sm text-gray-500">@{tarjeta.username}</p>
@@ -146,7 +148,7 @@ async function Contenido({ username }: { username: string }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold text-gray-900">
+        <h1 className="text-2xl font-semibold text-[#2B2440]">
           {target.display_name || `@${target.username}`}
         </h1>
         <p className="text-sm text-gray-500">@{target.username}</p>
@@ -156,7 +158,7 @@ async function Contenido({ username }: { username: string }) {
       {esYoMismo ? (
         <p className="text-sm text-gray-500">
           Este es tu perfil público.{" "}
-          <Link href="/perfil" className="underline">
+          <Link href="/perfil" className="font-medium text-[#5B3FE0] hover:underline">
             Editarlo
           </Link>
           .
@@ -213,14 +215,14 @@ async function Contenido({ username }: { username: string }) {
       )}
 
       {listas && listas.length > 0 && (
-        <div className="flex flex-col gap-2 border-t border-gray-200 pt-4">
+        <div className="flex flex-col gap-2 border-t border-gray-100 pt-4">
           <h2 className="text-sm font-medium text-gray-700">Listas</h2>
           <div className="flex flex-wrap gap-2">
             {listas.map((lista) => (
               <Link
                 key={lista.id}
                 href={`/listas/${lista.id}`}
-                className="rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-700 hover:bg-gray-200"
+                className="rounded-full bg-[#EDE7FB] px-3 py-1 text-sm text-[#5B3FE0] hover:bg-[#E0D6FA]"
               >
                 {lista.name}
               </Link>
@@ -229,39 +231,46 @@ async function Contenido({ username }: { username: string }) {
         </div>
       )}
 
-      <div className="flex flex-col gap-2 border-t border-gray-200 pt-4">
+      <div className="flex flex-col gap-3 border-t border-gray-100 pt-4">
         <h2 className="text-sm font-medium text-gray-700">Biblioteca</h2>
         {!libros || libros.length === 0 ? (
           <p className="text-gray-500">No hay nada que ver aquí.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-gray-200">
-            {libros.map((libro) => (
-              <li key={libro.id} className="flex flex-col gap-1 py-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-900">
-                    {libro.works?.title_es || libro.works?.original_title}
-                    {libro.works?.first_year ? ` (${libro.works.first_year})` : ""}
-                  </span>
-                  <span className="text-sm text-gray-500">{describeEstado(libro)}</span>
-                </div>
-                {libro.reading_sessions.map((s) => (
-                  <div key={s.id} className="text-sm text-gray-600">
-                    {s.rating && <span>{describeRating(s.rating)} </span>}
-                    {s.review &&
-                      (s.contains_spoilers ? (
-                        <details className="inline">
-                          <summary className="inline cursor-pointer text-gray-500">
-                            Contiene spoilers · mostrar reseña
-                          </summary>
-                          <p className="mt-1 whitespace-pre-wrap text-gray-700">{s.review}</p>
-                        </details>
-                      ) : (
-                        <p className="mt-1 whitespace-pre-wrap text-gray-700">{s.review}</p>
-                      ))}
+          <ul className="flex flex-col gap-3">
+            {libros.map((libro) => {
+              const estadoLabel = describeEstado(libro);
+              return (
+                <li key={libro.id} className="flex flex-col gap-1.5 rounded-2xl border border-gray-100 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-[#2B2440]">
+                      {libro.works?.title_es || libro.works?.original_title}
+                      {libro.works?.first_year ? ` (${libro.works.first_year})` : ""}
+                    </span>
+                    <span
+                      className={`w-fit flex-none rounded-full px-2 py-0.5 text-xs font-medium ${clasesEstado(estadoLabel)}`}
+                    >
+                      {estadoLabel}
+                    </span>
                   </div>
-                ))}
-              </li>
-            ))}
+                  {libro.reading_sessions.map((s) => (
+                    <div key={s.id} className="text-sm text-gray-600">
+                      {s.rating && <span>{describeRating(s.rating)} </span>}
+                      {s.review &&
+                        (s.contains_spoilers ? (
+                          <details className="inline">
+                            <summary className="inline cursor-pointer text-gray-500">
+                              Contiene spoilers · mostrar reseña
+                            </summary>
+                            <p className="mt-1 whitespace-pre-wrap text-gray-700">{s.review}</p>
+                          </details>
+                        ) : (
+                          <p className="mt-1 whitespace-pre-wrap text-gray-700">{s.review}</p>
+                        ))}
+                    </div>
+                  ))}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
@@ -279,7 +288,7 @@ function BotonPrimario({ children }: { children: React.ReactNode }) {
   return (
     <button
       type="submit"
-      className="rounded-md bg-gray-900 px-3 py-2 text-sm font-medium text-white"
+      className="rounded-full bg-[#5B3FE0] px-3 py-2 text-sm font-medium text-white transition hover:bg-[#4B32C4]"
     >
       {children}
     </button>
@@ -290,7 +299,7 @@ function BotonSecundario({ children }: { children: React.ReactNode }) {
   return (
     <button
       type="submit"
-      className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-900 hover:bg-gray-50"
+      className="rounded-full border border-gray-200 px-3 py-2 text-sm font-medium text-[#2B2440] hover:bg-gray-50"
     >
       {children}
     </button>

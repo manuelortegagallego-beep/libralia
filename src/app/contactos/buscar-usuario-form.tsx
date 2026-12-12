@@ -18,13 +18,13 @@ export function BuscarUsuarioForm() {
             name="username"
             type="text"
             placeholder="nombre_de_usuario"
-            className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+            className="rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 focus:border-[#5B3FE0] focus:outline-none"
           />
         </div>
         <button
           type="submit"
           disabled={pending}
-          className="rounded-md bg-gray-900 px-4 py-2 font-medium text-white disabled:opacity-50"
+          className="rounded-full bg-[#5B3FE0] px-4 py-2 font-medium text-white transition hover:bg-[#4B32C4] disabled:opacity-50"
         >
           {pending ? "Buscando…" : "Buscar"}
         </button>
@@ -35,8 +35,8 @@ export function BuscarUsuarioForm() {
         </p>
       )}
       {state?.resultado && (
-        <div className="flex items-center justify-between rounded-md border border-gray-200 px-3 py-2">
-          <span className="text-gray-900">
+        <div className="flex items-center justify-between rounded-2xl border border-gray-100 px-3 py-2">
+          <span className="text-[#2B2440]">
             {state.resultado.display_name || `@${state.resultado.username}`}
           </span>
           <form
@@ -44,7 +44,7 @@ export function BuscarUsuarioForm() {
           >
             <button
               type="submit"
-              className="rounded-md bg-gray-900 px-3 py-2 text-sm font-medium text-white"
+              className="rounded-full bg-[#5B3FE0] px-3 py-2 text-sm font-medium text-white transition hover:bg-[#4B32C4]"
             >
               Enviar solicitud
             </button>

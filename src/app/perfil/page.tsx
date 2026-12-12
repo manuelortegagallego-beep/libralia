@@ -4,18 +4,20 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { PerfilForm } from './perfil-form'
 import { NavInterna } from '@/components/nav-interna'
+import { BarraInferior } from '@/components/barra-inferior'
 
 export const instant = false
 
 export default function PerfilPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-6">
+    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-6 pb-28">
       <NavInterna />
 
-      <h1 className="text-2xl font-semibold text-gray-900">Mi perfil</h1>
+      <h1 className="text-2xl font-semibold text-[#2B2440]">Mi perfil</h1>
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Contenido />
       </Suspense>
+      <BarraInferior />
     </main>
   )
 }

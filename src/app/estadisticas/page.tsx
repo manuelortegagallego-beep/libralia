@@ -3,18 +3,20 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { NavInterna } from "@/components/nav-interna";
+import { BarraInferior } from "@/components/barra-inferior";
 
 // Las estadísticas son siempre las del usuario que las ve: nunca son estáticas.
 export const instant = false;
 
 export default function EstadisticasPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6">
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6 pb-28">
       <NavInterna />
-      <h1 className="text-2xl font-semibold text-gray-900">Estadísticas</h1>
+      <h1 className="text-2xl font-semibold text-[#2B2440]">Estadísticas</h1>
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Contenido />
       </Suspense>
+      <BarraInferior />
     </main>
   );
 }
@@ -170,8 +172,8 @@ function Tarjeta({
   nota?: string;
 }) {
   return (
-    <div className="rounded-lg border border-gray-200 p-4">
-      <p className="text-2xl font-semibold text-gray-900">{valor}</p>
+    <div className="rounded-2xl border border-gray-100 p-4">
+      <p className="text-2xl font-semibold text-[#2B2440]">{valor}</p>
       <p className="text-sm text-gray-500">{etiqueta}</p>
       {nota && <p className="mt-1 text-xs text-gray-400">{nota}</p>}
     </div>
@@ -191,7 +193,7 @@ function Ranking({
   const max = Math.max(...datos.map(([, v]) => v));
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-lg font-medium text-gray-900">{titulo}</h2>
+      <h2 className="text-lg font-medium text-[#2B2440]">{titulo}</h2>
       <ul className="flex flex-col gap-1.5">
         {datos.slice(0, 10).map(([clave, valor]) => (
           <li key={clave} className="flex items-center gap-2 text-sm">
@@ -200,7 +202,7 @@ function Ranking({
             </span>
             <div className="h-2 flex-1 rounded-full bg-gray-100">
               <div
-                className="h-2 rounded-full bg-gray-900"
+                className="h-2 rounded-full bg-[#5B3FE0]"
                 style={{ width: `${(valor / max) * 100}%` }}
               />
             </div>

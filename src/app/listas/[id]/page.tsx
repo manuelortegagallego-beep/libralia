@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { NavInterna } from "@/components/nav-interna";
+import { BarraInferior } from "@/components/barra-inferior";
+import type { Visibilidad } from "@/lib/visibilidad";
 import { EditarListaForm } from "./editar-lista-form";
 import { QuitarDeListaBoton, BorrarListaBoton } from "./acciones-lista";
 
@@ -15,11 +17,12 @@ export default function ListaDetallePage({
   params: Promise<{ id: string }>;
 }) {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6">
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6 pb-28">
       <NavInterna />
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Contenido paramsPromise={params} />
       </Suspense>
+      <BarraInferior />
     </main>
   );
 }
@@ -29,7 +32,7 @@ type Lista = {
   user_id: string;
   name: string;
   description: string | null;
-  visibility: "private" | "contacts" | "public";
+  visibility: Visibilidad;
 };
 
 type Item = {
@@ -73,7 +76,7 @@ async function Contenido({
     <div className="flex flex-col gap-6">
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900">{lista.name}</h1>
+          <h1 className="text-2xl font-semibold text-[#2B2440]">{lista.name}</h1>
           {lista.description && <p className="mt-1 text-gray-600">{lista.description}</p>}
         </div>
         {esDueno && <BorrarListaBoton listId={lista.id} />}
@@ -84,10 +87,13 @@ async function Contenido({
       {!items || items.length === 0 ? (
         <p className="text-gray-600">Esta lista todavía no tiene libros.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-gray-200">
+        <ul className="flex flex-col gap-3">
           {items.map((item) => (
-            <li key={item.work_id} className="flex items-center justify-between py-3">
-              <Link href={`/libros/${item.work_id}`} className="text-gray-900 hover:underline">
+            <li
+              key={item.work_id}
+              className="flex items-center justify-between gap-3 rounded-2xl border border-gray-100 p-3"
+            >
+              <Link href={`/libros/${item.work_id}`} className="font-medium text-[#2B2440] hover:underline">
                 {item.works?.title_es || item.works?.original_title}
                 {item.works?.first_year ? ` (${item.works.first_year})` : ""}
               </Link>

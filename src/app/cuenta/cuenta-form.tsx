@@ -9,7 +9,7 @@ export function CuentaForm({ username }: { username: string }) {
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-medium text-gray-900">Exportar mis datos</h2>
+        <h2 className="text-lg font-medium text-[#2B2440]">Exportar mis datos</h2>
         <p className="text-sm text-gray-600">
           Descarga en un archivo todo lo que hemos guardado de ti: tu perfil, tu
           biblioteca y tus lecturas (valoraciones y reseñas incluidas).
@@ -17,13 +17,13 @@ export function CuentaForm({ username }: { username: string }) {
         <a
           href="/cuenta/exportar"
           download
-          className="self-start rounded-md border border-gray-300 px-4 py-2 font-medium text-gray-900 hover:bg-gray-50"
+          className="self-start rounded-full border border-gray-200 px-4 py-2 font-medium text-[#2B2440] hover:bg-gray-50"
         >
           Descargar mis datos
         </a>
       </section>
 
-      <section className="flex flex-col gap-2 border-t border-gray-200 pt-6">
+      <section className="flex flex-col gap-2 border-t border-gray-100 pt-6">
         <h2 className="text-lg font-medium text-red-700">Borrar mi cuenta</h2>
         <p className="text-sm text-gray-600">
           Se borrará tu perfil, tu biblioteca y todas tus lecturas. Esta acción no
@@ -41,7 +41,7 @@ export function CuentaForm({ username }: { username: string }) {
               type="text"
               autoComplete="off"
               required
-              className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+              className="rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 focus:border-[#5B3FE0] focus:outline-none"
             />
           </div>
 
@@ -54,7 +54,7 @@ export function CuentaForm({ username }: { username: string }) {
           <button
             type="submit"
             disabled={pending}
-            className="self-start rounded-md bg-red-700 px-4 py-2 font-medium text-white disabled:opacity-50"
+            className="self-start rounded-full bg-red-700 px-4 py-2 font-medium text-white transition hover:bg-red-800 disabled:opacity-50"
           >
             {pending ? 'Borrando…' : 'Borrar mi cuenta definitivamente'}
           </button>

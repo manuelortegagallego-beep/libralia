@@ -31,7 +31,7 @@ export function PerfilForm({ profile }: { profile: Profile }) {
           title="Minúsculas, números o guion bajo (3 a 30 caracteres)"
           defaultValue={profile.username}
           required
-          className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+          className="rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 focus:border-[#5B3FE0] focus:outline-none"
         />
         <p className="text-xs text-gray-500">
           Minúsculas, números o &quot;_&quot;. Entre 3 y 30 caracteres. Es tu enlace público:
@@ -49,7 +49,7 @@ export function PerfilForm({ profile }: { profile: Profile }) {
           type="text"
           maxLength={80}
           defaultValue={profile.display_name}
-          className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+          className="rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 focus:border-[#5B3FE0] focus:outline-none"
         />
       </div>
 
@@ -63,7 +63,7 @@ export function PerfilForm({ profile }: { profile: Profile }) {
           rows={4}
           maxLength={500}
           defaultValue={profile.bio ?? ''}
-          className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+          className="rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 focus:border-[#5B3FE0] focus:outline-none"
         />
       </div>
 
@@ -75,7 +75,7 @@ export function PerfilForm({ profile }: { profile: Profile }) {
           id="default_visibility"
           name="default_visibility"
           defaultValue={profile.default_visibility}
-          className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+          className="rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 focus:border-[#5B3FE0] focus:outline-none"
         >
           <option value="private">Privada</option>
           <option value="contacts">Solo contactos</option>
@@ -88,7 +88,12 @@ export function PerfilForm({ profile }: { profile: Profile }) {
       </div>
 
       <label className="flex items-center gap-2 text-sm text-gray-700">
-        <input type="checkbox" name="share_activity" defaultChecked={profile.share_activity} />
+        <input
+          type="checkbox"
+          name="share_activity"
+          defaultChecked={profile.share_activity}
+          className="accent-[#5B3FE0]"
+        />
         Compartir mi actividad en el feed de mis contactos
       </label>
       <p className="-mt-3 text-xs text-gray-500">
@@ -110,7 +115,7 @@ export function PerfilForm({ profile }: { profile: Profile }) {
       <button
         type="submit"
         disabled={pending}
-        className="self-start rounded-md bg-gray-900 px-4 py-2 font-medium text-white disabled:opacity-50"
+        className="self-start rounded-full bg-[#5B3FE0] px-4 py-2 font-medium text-white transition hover:bg-[#4B32C4] disabled:opacity-50"
       >
         {pending ? 'Guardando…' : 'Guardar cambios'}
       </button>
