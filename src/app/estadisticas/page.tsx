@@ -1,0 +1,237 @@
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { NavInterna } from "@/components/nav-interna";
+
+// Las estadísticas son siempre las del usuario que las ve: nunca son estáticas.
+export const instant = false;
+
+export default function EstadisticasPage() {
+  return (
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6">
+      <NavInterna />
+      <h1 className="text-2xl font-semibold text-gray-900">Estadísticas</h1>
+      <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
+        <Contenido />
+      </Suspense>
+    </main>
+  );
+}
+
+type Sesion = {
+  id: string;
+  finished_on: string | null;
+  rating: number | null;
+  editions: { pages: number | null } | null;
+  user_books: {
+    work_id: string;
+    works: {
+      id: string;
+      original_title: string;
+      title_es: string | null;
+      century: number | null;
+      work_genres: { genres: { slug: string; name_es: string } | null }[];
+      work_contributors: {
+        role: string;
+        persons: { name: string; country: string | null } | null;
+      }[];
+    } | null;
+  } | null;
+};
+
+async function Contenido() {
+  await connection();
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    redirect("/login");
+  }
+
+  const { data } = await supabase
+    .from("reading_sessions")
+    .select(
+      `id, finished_on, rating,
+       editions ( pages ),
+       user_books!inner ( work_id,
+         works (
+           id, original_title, title_es, century,
+           work_genres ( genres ( slug, name_es ) ),
+           work_contributors ( role, persons ( name, country ) )
+         )
+       )`
+    )
+    .eq("user_id", user.id)
+    .eq("outcome", "finished")
+    .returns<Sesion[]>();
+
+  const sesiones = data ?? [];
+
+  if (sesiones.length === 0) {
+    return (
+      <p className="text-gray-600">
+        Todavía no has terminado ningún libro. En cuanto marques uno como
+        «leído», aquí verás tus estadísticas.
+      </p>
+    );
+  }
+
+  const librosPorWork = new Map<string, number>();
+  const generos = new Map<string, number>();
+  const autores = new Map<string, number>();
+  const paises = new Map<string, number>();
+  const siglos = new Map<string, number>();
+  const porAnio = new Map<string, number>();
+  let paginas = 0;
+  let paginasConocidas = 0;
+
+  for (const s of sesiones) {
+    const workId = s.user_books?.work_id;
+    if (workId) {
+      librosPorWork.set(workId, (librosPorWork.get(workId) ?? 0) + 1);
+    }
+
+    const anio = s.finished_on ? s.finished_on.slice(0, 4) : "sin fecha";
+    porAnio.set(anio, (porAnio.get(anio) ?? 0) + 1);
+
+    if (s.editions?.pages) {
+      paginas += s.editions.pages;
+      paginasConocidas += 1;
+    }
+
+    const obra = s.user_books?.works;
+    if (obra) {
+      if (obra.century) {
+        const clave = String(obra.century);
+        siglos.set(clave, (siglos.get(clave) ?? 0) + 1);
+      }
+      for (const wg of obra.work_genres) {
+        if (wg.genres) {
+          generos.set(wg.genres.name_es, (generos.get(wg.genres.name_es) ?? 0) + 1);
+        }
+      }
+      for (const wc of obra.work_contributors) {
+        if (wc.role === "author" && wc.persons) {
+          autores.set(wc.persons.name, (autores.get(wc.persons.name) ?? 0) + 1);
+          if (wc.persons.country) {
+            paises.set(wc.persons.country, (paises.get(wc.persons.country) ?? 0) + 1);
+          }
+        }
+      }
+    }
+  }
+
+  const totalLecturas = sesiones.length;
+  const librosDistintos = librosPorWork.size;
+  const relecturas = [...librosPorWork.values()].filter((n) => n > 1).length;
+
+  return (
+    <div className="flex flex-col gap-8">
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Tarjeta etiqueta="Libros leídos" valor={librosDistintos} />
+        <Tarjeta etiqueta="Lecturas totales" valor={totalLecturas} />
+        <Tarjeta etiqueta="Relecturas" valor={relecturas} />
+        <Tarjeta
+          etiqueta="Páginas leídas"
+          valor={paginasConocidas > 0 ? paginas.toLocaleString("es-ES") : "—"}
+          nota={
+            paginasConocidas < totalLecturas
+              ? `${paginasConocidas} de ${totalLecturas} lecturas con páginas conocidas`
+              : undefined
+          }
+        />
+      </section>
+
+      <Ranking titulo="Libros leídos por año" datos={ordenarPorClave(porAnio)} />
+      <Ranking titulo="Géneros más leídos" datos={ordenarPorValor(generos)} />
+      <Ranking titulo="Autores más leídos" datos={ordenarPorValor(autores)} />
+      <Ranking
+        titulo="País del autor"
+        datos={ordenarPorValor(paises)}
+        formatearClave={formatearPais}
+      />
+      <Ranking
+        titulo="Siglo de la obra"
+        datos={ordenarPorValor(siglos).map(([k, v]) => [formatearSiglo(Number(k)), v] as [string, number])}
+      />
+    </div>
+  );
+}
+
+function Tarjeta({
+  etiqueta,
+  valor,
+  nota,
+}: {
+  etiqueta: string;
+  valor: string | number;
+  nota?: string;
+}) {
+  return (
+    <div className="rounded-lg border border-gray-200 p-4">
+      <p className="text-2xl font-semibold text-gray-900">{valor}</p>
+      <p className="text-sm text-gray-500">{etiqueta}</p>
+      {nota && <p className="mt-1 text-xs text-gray-400">{nota}</p>}
+    </div>
+  );
+}
+
+function Ranking({
+  titulo,
+  datos,
+  formatearClave,
+}: {
+  titulo: string;
+  datos: [string, number][];
+  formatearClave?: (clave: string) => string;
+}) {
+  if (datos.length === 0) return null;
+  const max = Math.max(...datos.map(([, v]) => v));
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-lg font-medium text-gray-900">{titulo}</h2>
+      <ul className="flex flex-col gap-1.5">
+        {datos.slice(0, 10).map(([clave, valor]) => (
+          <li key={clave} className="flex items-center gap-2 text-sm">
+            <span className="w-32 shrink-0 truncate text-gray-700">
+              {formatearClave ? formatearClave(clave) : clave}
+            </span>
+            <div className="h-2 flex-1 rounded-full bg-gray-100">
+              <div
+                className="h-2 rounded-full bg-gray-900"
+                style={{ width: `${(valor / max) * 100}%` }}
+              />
+            </div>
+            <span className="w-6 shrink-0 text-right text-gray-500">{valor}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ordenarPorValor(mapa: Map<string, number>): [string, number][] {
+  return [...mapa.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+function ordenarPorClave(mapa: Map<string, number>): [string, number][] {
+  return [...mapa.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+}
+
+function formatearSiglo(siglo: number): string {
+  const romanos = [
+    "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X",
+    "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI",
+  ];
+  return `Siglo ${romanos[siglo - 1] ?? siglo}`;
+}
+
+function formatearPais(codigo: string): string {
+  try {
+    return new Intl.DisplayNames(["es"], { type: "region" }).of(codigo) ?? codigo;
+  } catch {
+    return codigo;
+  }
+}
