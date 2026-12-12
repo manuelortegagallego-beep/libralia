@@ -67,9 +67,10 @@ export async function buscarPorTituloEnGoogleBooks(
   const url =
     'https://www.googleapis.com/books/v1/volumes' +
     `?q=${encodeURIComponent(q)}` +
-    // Se piden más de los que se enseñan: luego se quitan duplicados y se
-    // suben los libros en español, así que hace falta margen.
-    `&maxResults=${Math.min(Math.max(limite * 3, 10), 40)}` +
+    // Un poco más de los que se enseñan, solo para compensar los duplicados
+    // que se quitan después. Pedir muchos más empeora: Google devuelve cosas
+    // cada vez menos relacionadas.
+    `&maxResults=${Math.min(limite + 4, 40)}` +
     '&printType=books' +
     '&orderBy=relevance' +
     // Fija el mercado; el idioma no se restringe, solo se prioriza después.
@@ -105,18 +106,18 @@ export async function buscarPorTituloEnGoogleBooks(
   }
 
   // Google ordena según dónde esté el servidor, y desde Vercel colaba
-  // ediciones en inglés por delante del original español. En vez de
-  // restringir el idioma (dejaría fuera lo que se lee en inglés), se suben
-  // los libros en español conservando el orden de relevancia dentro de cada
-  // grupo.
+  // ediciones en inglés por delante del original español. Se reordena
+  // *después* de recortar, para no cambiar qué libros salen (subir españoles
+  // de más abajo del ranking metía resultados sin relación): solo suben los
+  // que ya estaban, conservando su orden dentro de cada grupo.
   return resultados
+    .slice(0, limite)
     .map((libro, orden) => ({ libro, orden }))
     .sort((a, b) => {
       const esA = a.libro.language === 'es' ? 0 : 1
       const esB = b.libro.language === 'es' ? 0 : 1
       return esA - esB || a.orden - b.orden
     })
-    .slice(0, limite)
     .map(({ libro }) => libro)
 }
 
