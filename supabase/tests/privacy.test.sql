@@ -70,9 +70,12 @@ reset role;
 select is(current_setting('test.n')::int, 1, '3. Carol solo ve el libro público');
 
 -- 4. Anónimo (perfil público sin sesión) solo ve el público
+-- Contamos solo los libros de Alice (no la tabla entera): en una base de
+-- datos compartida con otros datos de prueba, un conteo global sería frágil.
 set local role anon;
 do $$ begin perform set_config('request.jwt.claims', '{"role":"anon"}', true); end $$;
-do $$ begin perform set_config('test.n', (select count(*) from public.user_books)::text, true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.user_books
+  where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
 reset role;
 select is(current_setting('test.n')::int, 1, '4. Un anónimo solo ve el libro público');
 

@@ -1,0 +1,107 @@
+'use server'
+
+import { redirect } from 'next/navigation'
+import { createClient } from '@/lib/supabase/server'
+
+export type ResultadoBusqueda = { id: string; username: string; display_name: string }
+export type ContactoState = { error?: string; resultado?: ResultadoBusqueda } | undefined
+
+const USERNAME_RE = /^[a-z0-9_]{3,30}$/
+
+// Búsqueda exacta por username: no hay autocompletado (ver find_user_by_username
+// en el esquema), así evitamos enumerar usuarios del sistema.
+//
+// No redirige a /perfil/{username}: esa página depende de la política RLS de
+// profiles, que para un perfil con profile_visibility='contacts' (el valor por
+// defecto) solo deja verlo al dueño, a sus contactos o a quien ya tenga una
+// solicitud (en cualquier estado) con él. Antes de enviar la primera solicitud
+// no hay tal vínculo, así que la ficha completa no sería visible todavía; el
+// resultado de esta búsqueda (con datos mínimos, vía una función que sí puede
+// saltarse esa visibilidad para permitir encontrar a alguien) se muestra aquí
+// mismo con el botón para enviarla.
+export async function buscarUsuario(
+  _prevState: ContactoState,
+  formData: FormData
+): Promise<ContactoState> {
+  const username = String(formData.get('username') ?? '')
+    .trim()
+    .toLowerCase()
+
+  if (!USERNAME_RE.test(username)) {
+    return { error: 'Nombre de usuario no válido.' }
+  }
+
+  const supabase = await createClient()
+  const { data } = await supabase.rpc('find_user_by_username', { p_username: username })
+  const encontrado = (data as ResultadoBusqueda[] | null)?.[0]
+
+  if (!encontrado) {
+    return { error: 'No se ha encontrado ese usuario.' }
+  }
+
+  return { resultado: encontrado }
+}
+
+async function uidActual() {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    redirect('/login')
+  }
+  return user.id
+}
+
+export async function enviarSolicitud(targetId: string, targetUsername: string) {
+  const supabase = await createClient()
+  const myId = await uidActual()
+  await supabase
+    .from('contacts')
+    .insert({ requester_id: myId, addressee_id: targetId, status: 'pending' })
+  redirect(`/perfil/${targetUsername}`)
+}
+
+export async function aceptarSolicitud(requesterId: string, requesterUsername: string) {
+  const supabase = await createClient()
+  const myId = await uidActual()
+  await supabase
+    .from('contacts')
+    .update({ status: 'accepted' })
+    .eq('requester_id', requesterId)
+    .eq('addressee_id', myId)
+  redirect(`/perfil/${requesterUsername}`)
+}
+
+// Sirve tanto para rechazar una solicitud pendiente como para eliminar un
+// contacto ya aceptado: cualquiera de las dos partes puede borrar el vínculo.
+export async function eliminarContacto(otherId: string, otherUsername: string) {
+  const supabase = await createClient()
+  const myId = await uidActual()
+  await supabase
+    .from('contacts')
+    .delete()
+    .or(
+      `and(requester_id.eq.${myId},addressee_id.eq.${otherId}),and(requester_id.eq.${otherId},addressee_id.eq.${myId})`
+    )
+  redirect(`/perfil/${otherUsername}`)
+}
+
+export async function bloquearUsuario(otherId: string, otherUsername: string) {
+  const supabase = await createClient()
+  const myId = await uidActual()
+  await supabase
+    .from('blocks')
+    .upsert(
+      { blocker_id: myId, blocked_id: otherId },
+      { onConflict: 'blocker_id,blocked_id', ignoreDuplicates: true }
+    )
+  redirect(`/perfil/${otherUsername}`)
+}
+
+export async function desbloquearUsuario(otherId: string, otherUsername: string) {
+  const supabase = await createClient()
+  const myId = await uidActual()
+  await supabase.from('blocks').delete().eq('blocker_id', myId).eq('blocked_id', otherId)
+  redirect(`/perfil/${otherUsername}`)
+}

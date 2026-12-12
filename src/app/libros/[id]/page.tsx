@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import {
   actualizarEstado,
+  actualizarVisibilidadLibro,
   actualizarVisibilidadWishlist,
   anadirGeneros,
   cambiarEstadoLectura,
@@ -131,7 +132,7 @@ async function MiEstado({
 
   const { data: userBook } = await supabase
     .from("user_books")
-    .select("id, reading_status, ownership, wishlist_visibility")
+    .select("id, reading_status, ownership, visibility, wishlist_visibility")
     .eq("work_id", workId)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -177,6 +178,9 @@ async function MiEstado({
             workId={workId}
             visibilidad={userBook.wishlist_visibility}
           />
+        )}
+        {userBook && userBook.reading_status !== "to_read" && (
+          <VisibilidadLibroForm workId={workId} visibilidad={userBook.visibility} />
         )}
       </div>
 
@@ -266,6 +270,46 @@ function EstadoForm({
       >
         {etiqueta}
       </button>
+    </form>
+  );
+}
+
+const NIVELES_VISIBILIDAD = ["private", "contacts", "public"] as const;
+
+function VisibilidadLibroForm({
+  workId,
+  visibilidad,
+}: {
+  workId: string;
+  visibilidad: string;
+}) {
+  return (
+    <form
+      action={actualizarVisibilidadLibro.bind(null, workId)}
+      className="flex items-center gap-2 text-sm text-gray-600"
+    >
+      <label htmlFor="visibility">Visibilidad del libro</label>
+      <select
+        id="visibility"
+        name="visibility"
+        defaultValue={visibilidad}
+        className="rounded-md border border-gray-300 px-2 py-1 focus:border-gray-900 focus:outline-none"
+      >
+        {NIVELES_VISIBILIDAD.map((v) => (
+          <option key={v} value={v}>
+            {describeVisibilidad(v)}
+          </option>
+        ))}
+      </select>
+      <button
+        type="submit"
+        className="rounded-md border border-gray-300 px-2 py-1 text-xs font-medium text-gray-900 hover:bg-gray-50"
+      >
+        Guardar
+      </button>
+      <span className="text-xs text-gray-400">
+        Tus lecturas nunca serán más públicas que esto.
+      </span>
     </form>
   );
 }

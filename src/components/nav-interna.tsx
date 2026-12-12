@@ -4,6 +4,7 @@ const ENLACES = [
   { href: '/biblioteca', label: 'Mi biblioteca' },
   { href: '/buscar', label: 'Buscar' },
   { href: '/libros/nuevo', label: 'Añadir libro' },
+  { href: '/contactos', label: 'Contactos' },
   { href: '/perfil', label: 'Mi perfil' },
   { href: '/cuenta', label: 'Mi cuenta' },
 ] as const
