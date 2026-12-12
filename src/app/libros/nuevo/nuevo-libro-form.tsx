@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { crearLibro } from '@/lib/libros-actions'
 import { NavInterna } from '@/components/nav-interna'
+import { BarraInferior } from '@/components/barra-inferior'
 
 type Genero = { id: number; slug: string; name_es: string }
 
@@ -15,13 +16,19 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
   const isbnInicial = searchParams.get('isbn') ?? ''
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-6">
+    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-6 pb-28">
       <NavInterna />
 
-      <h1 className="text-2xl font-semibold text-gray-900">Añadir un libro a mano</h1>
-      <p className="text-sm text-gray-600">
-        ¿Tienes el ISBN? <Link href="/libros/por-isbn" className="underline">Búscalo en el catálogo</Link> primero.
-      </p>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold text-[#2B2440]">Añadir un libro a mano</h1>
+        <p className="text-sm text-gray-500">
+          ¿Tienes el ISBN?{" "}
+          <Link href="/libros/por-isbn" className="font-medium text-[#5B3FE0] hover:underline">
+            Escanéalo o búscalo en el catálogo
+          </Link>{" "}
+          primero: suele ser más rápido.
+        </p>
+      </div>
 
       <form action={action} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
@@ -35,7 +42,7 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
             required
             maxLength={500}
             defaultValue={tituloInicial}
-            className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+            className="rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 focus:border-[#5B3FE0] focus:outline-none"
           />
         </div>
 
@@ -48,7 +55,7 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
             name="title_es"
             type="text"
             maxLength={500}
-            className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+            className="rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 focus:border-[#5B3FE0] focus:outline-none"
           />
         </div>
 
@@ -60,7 +67,7 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
             id="autor"
             name="autor"
             type="text"
-            className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+            className="rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 focus:border-[#5B3FE0] focus:outline-none"
           />
         </div>
 
@@ -74,7 +81,7 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
             type="text"
             inputMode="numeric"
             defaultValue={isbnInicial}
-            className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+            className="rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 focus:border-[#5B3FE0] focus:outline-none"
           />
         </div>
 
@@ -87,7 +94,7 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
               id="first_year"
               name="first_year"
               type="number"
-              className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+              className="rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 focus:border-[#5B3FE0] focus:outline-none"
             />
           </div>
           <div className="flex flex-1 flex-col gap-1">
@@ -100,7 +107,7 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
               type="text"
               placeholder="es"
               maxLength={3}
-              className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+              className="rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 focus:border-[#5B3FE0] focus:outline-none"
             />
           </div>
         </div>
@@ -149,11 +156,13 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
         <button
           type="submit"
           disabled={pending}
-          className="rounded-md bg-gray-900 px-4 py-2 font-medium text-white disabled:opacity-50"
+          className="rounded-full bg-[#5B3FE0] px-4 py-3 font-medium text-white transition hover:bg-[#4B32C4] disabled:opacity-50"
         >
           {pending ? 'Guardando…' : 'Guardar'}
         </button>
       </form>
+
+      <BarraInferior />
     </main>
   )
 }
