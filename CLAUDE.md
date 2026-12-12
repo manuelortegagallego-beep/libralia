@@ -1,6 +1,6 @@
 # CLAUDE.md — Contexto del proyecto
 
-> Nombre provisional: **Anaquel** (dominio y marca SIN verificar). Idioma de la interfaz: español (España). Código y comentarios: español o inglés, pero coherente.
+> Nombre: **Libralia** (coincide con el repositorio; dominio y registro de marca SIN verificar). Idioma de la interfaz: español (España). Código y comentarios: español o inglés, pero coherente.
 
 ## 1. Qué es
 
@@ -105,6 +105,6 @@ Región UE, exportar y borrar datos desde el inicio, política de privacidad, co
 
 ## 11. Decisiones pendientes (no asumir)
 
-- Nombre definitivo, dominio y registro de marca.
+- Dominio y registro de marca para "Libralia" (el nombre de interfaz ya está decidido; falta verificarlo legalmente).
 - Comentarios: de momento solo la reseña propia de cada lectura; si otros pueden comentar, se decide más adelante (resuelto para la Fase 3: no, por ahora).
 - Proveedor principal del catálogo tras la prueba de ISBN.

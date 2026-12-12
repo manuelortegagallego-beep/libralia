@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Anaquel",
+  title: "Libralia",
   description: "Tu biblioteca personal de lecturas",
 };
 

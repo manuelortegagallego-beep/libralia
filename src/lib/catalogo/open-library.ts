@@ -1,7 +1,7 @@
 import type { LibroCatalogo } from './tipos'
 
 // Open Library pide identificarse con un User-Agent descriptivo (ver CLAUDE.md §6).
-const USER_AGENT = 'Anaquel/0.1 (+https://github.com/manuelortegagallego-beep/libralia)'
+const USER_AGENT = 'Libralia/0.1 (+https://github.com/manuelortegagallego-beep/libralia)'
 
 type RespuestaOpenLibrary = Record<
   string,

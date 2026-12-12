@@ -32,7 +32,7 @@ async function Saludo() {
   if (!user) {
     return (
       <>
-        <h1 className="text-3xl font-semibold text-gray-900">Anaquel</h1>
+        <h1 className="text-3xl font-semibold text-gray-900">Libralia</h1>
         <p className="text-gray-600">Tu biblioteca personal de lecturas.</p>
         <div className="flex gap-3">
           <Link
