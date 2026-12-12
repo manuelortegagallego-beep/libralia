@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useActionState } from 'react'
 import { signup } from '@/lib/auth-actions'
+import { BotonGoogle } from '@/components/boton-google'
 
 export default function RegistroPage() {
   const [state, action, pending] = useActionState(signup, undefined)
@@ -10,6 +11,14 @@ export default function RegistroPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 p-6">
       <h1 className="text-2xl font-semibold text-gray-900">Crear cuenta</h1>
+
+      <BotonGoogle />
+
+      <div className="flex items-center gap-3 text-xs text-gray-400">
+        <div className="h-px flex-1 bg-gray-200" />
+        o con tu email
+        <div className="h-px flex-1 bg-gray-200" />
+      </div>
 
       <form action={action} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">

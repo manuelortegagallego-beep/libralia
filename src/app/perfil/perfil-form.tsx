@@ -17,8 +17,26 @@ export function PerfilForm({ profile }: { profile: Profile }) {
   return (
     <form action={action} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <span className="text-sm font-medium text-gray-700">Nombre de usuario</span>
-        <p className="text-gray-600">@{profile.username}</p>
+        <label htmlFor="username" className="text-sm font-medium text-gray-700">
+          Nombre de usuario
+        </label>
+        <input
+          id="username"
+          name="username"
+          type="text"
+          autoComplete="username"
+          minLength={3}
+          maxLength={30}
+          pattern="[a-z0-9_]{3,30}"
+          title="Minúsculas, números o guion bajo (3 a 30 caracteres)"
+          defaultValue={profile.username}
+          required
+          className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+        />
+        <p className="text-xs text-gray-500">
+          Minúsculas, números o &quot;_&quot;. Entre 3 y 30 caracteres. Es tu enlace público:
+          /perfil/{profile.username}
+        </p>
       </div>
 
       <div className="flex flex-col gap-1">

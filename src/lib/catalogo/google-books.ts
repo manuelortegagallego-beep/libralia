@@ -53,3 +53,31 @@ function extraerAnio(publishedDate: string | undefined): number | null {
   const m = publishedDate.match(/\d{4}/)
   return m ? Number(m[0]) : null
 }
+
+type RespuestaPreview = {
+  items?: { id: string; accessInfo?: { embeddable?: boolean } }[]
+}
+
+// Para la vista previa incrustada: solo vale un volumen que Google marque
+// como "embeddable" (si no, el iframe solo muestra la ficha de compra, sin
+// páginas que leer).
+export async function buscarIdPreviable(isbn13: string): Promise<string | null> {
+  const apiKey = process.env.GOOGLE_BOOKS_API_KEY
+  if (!apiKey) return null
+
+  const url = `https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn13}&key=${apiKey}`
+
+  let data: RespuestaPreview
+  try {
+    const res = await fetch(url)
+    if (!res.ok) return null
+    data = await res.json()
+  } catch {
+    return null
+  }
+
+  const item = data.items?.[0]
+  if (!item || !item.accessInfo?.embeddable) return null
+
+  return item.id
+}

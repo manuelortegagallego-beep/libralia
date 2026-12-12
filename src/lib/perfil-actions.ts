@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 export type PerfilState = { error?: string; ok?: boolean } | undefined
 
 const VISIBILIDADES = ['private', 'contacts', 'public'] as const
+const USERNAME_RE = /^[a-z0-9_]{3,30}$/
 
 function esVisibilidad(valor: string): valor is (typeof VISIBILIDADES)[number] {
   return (VISIBILIDADES as readonly string[]).includes(valor)
@@ -15,11 +16,18 @@ export async function actualizarPerfil(
   _prevState: PerfilState,
   formData: FormData
 ): Promise<PerfilState> {
+  const username = String(formData.get('username') ?? '').trim().toLowerCase()
   const displayName = String(formData.get('display_name') ?? '').trim()
   const bio = String(formData.get('bio') ?? '').trim()
   const defaultVisibility = String(formData.get('default_visibility') ?? '')
   const shareActivity = formData.get('share_activity') === 'on'
 
+  if (!USERNAME_RE.test(username)) {
+    return {
+      error:
+        'El nombre de usuario debe tener entre 3 y 30 caracteres: solo minúsculas, números o "_".',
+    }
+  }
   if (displayName.length > 80) {
     return { error: 'El nombre mostrado es demasiado largo (máximo 80 caracteres).' }
   }
@@ -41,6 +49,7 @@ export async function actualizarPerfil(
   const { error } = await supabase
     .from('profiles')
     .update({
+      username,
       display_name: displayName,
       bio: bio || null,
       default_visibility: defaultVisibility,
@@ -49,6 +58,9 @@ export async function actualizarPerfil(
     .eq('id', user.id)
 
   if (error) {
+    if (error.code === '23505') {
+      return { error: 'Ese nombre de usuario ya está en uso.' }
+    }
     return { error: 'No se ha podido guardar el perfil. Inténtalo de nuevo.' }
   }
 

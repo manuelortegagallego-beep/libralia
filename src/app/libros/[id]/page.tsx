@@ -13,6 +13,7 @@ import {
 import { anadirALista } from "@/lib/listas-actions";
 import { describeEstado } from "@/lib/estado-lectura";
 import { NavInterna } from "@/components/nav-interna";
+import { VistaPreviaGoogleBooks } from "./vista-previa-google-books";
 
 // La ficha muestra siempre el estado del usuario que la ve: nunca es estática.
 export const instant = false;
@@ -70,6 +71,8 @@ export default async function LibroPage({ params }: Props) {
         {autores.length ? autores.join(", ") : "Autor desconocido"}
         {work.first_year ? ` · ${work.first_year}` : ""}
       </p>
+
+      <VistaPreviaGoogleBooks workId={work.id} />
 
       <Suspense fallback={<p className="text-gray-500">Cargando tu biblioteca…</p>}>
         <MiEstado workId={work.id} creadoPor={work.created_by} verificado={work.verified} />
