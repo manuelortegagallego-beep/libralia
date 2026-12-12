@@ -18,6 +18,7 @@ export async function actualizarPerfil(
   const displayName = String(formData.get('display_name') ?? '').trim()
   const bio = String(formData.get('bio') ?? '').trim()
   const defaultVisibility = String(formData.get('default_visibility') ?? '')
+  const shareActivity = formData.get('share_activity') === 'on'
 
   if (displayName.length > 80) {
     return { error: 'El nombre mostrado es demasiado largo (máximo 80 caracteres).' }
@@ -43,6 +44,7 @@ export async function actualizarPerfil(
       display_name: displayName,
       bio: bio || null,
       default_visibility: defaultVisibility,
+      share_activity: shareActivity,
     })
     .eq('id', user.id)
 

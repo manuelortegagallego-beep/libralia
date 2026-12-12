@@ -34,7 +34,7 @@ async function Contenido() {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('username, display_name, bio, default_visibility')
+    .select('username, display_name, bio, default_visibility, share_activity')
     .eq('id', user.id)
     .single()
 

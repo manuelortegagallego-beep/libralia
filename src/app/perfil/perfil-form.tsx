@@ -8,6 +8,7 @@ type Profile = {
   display_name: string
   bio: string | null
   default_visibility: 'private' | 'contacts' | 'public'
+  share_activity: boolean
 }
 
 export function PerfilForm({ profile }: { profile: Profile }) {
@@ -67,6 +68,15 @@ export function PerfilForm({ profile }: { profile: Profile }) {
           no cambian.
         </p>
       </div>
+
+      <label className="flex items-center gap-2 text-sm text-gray-700">
+        <input type="checkbox" name="share_activity" defaultChecked={profile.share_activity} />
+        Compartir mi actividad en el feed de mis contactos
+      </label>
+      <p className="-mt-3 text-xs text-gray-500">
+        Si lo activas, tus contactos verán en su feed lo que añades y terminas
+        de leer (respetando siempre la visibilidad de cada libro y lectura).
+      </p>
 
       {state?.error && (
         <p role="alert" className="text-sm text-red-600">

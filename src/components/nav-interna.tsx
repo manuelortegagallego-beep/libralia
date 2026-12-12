@@ -2,6 +2,7 @@ import Link from 'next/link'
 
 const ENLACES = [
   { href: '/biblioteca', label: 'Mi biblioteca' },
+  { href: '/feed', label: 'Feed' },
   { href: '/buscar', label: 'Buscar' },
   { href: '/libros/nuevo', label: 'Añadir libro' },
   { href: '/contactos', label: 'Contactos' },

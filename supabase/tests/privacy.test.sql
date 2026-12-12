@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(26);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -277,6 +277,49 @@ do $$ begin
 end $$;
 reset role;
 select is(current_setting('test.err'), '23514', '22. Nadie puede reportarse a sí mismo');
+
+-- ---------------------------------------------------------------- feed de contactos
+-- Bob (contacto de Alice) activa "compartir actividad", añade un libro y lo
+-- termina con valoración, visible para contactos.
+update public.profiles set share_activity = true where id = '00000000-0000-0000-0000-00000000000b';
+insert into public.works (id, original_title) values
+  ('10000000-0000-0000-0000-000000000005', 'Libro de Bob');
+insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility) values
+  ('b0000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-00000000000b',
+   '10000000-0000-0000-0000-000000000005', 'read', 'owned', 'contacts');
+insert into public.reading_sessions (id, user_book_id, user_id, finished_on, outcome, rating, visibility) values
+  ('c0000000-0000-0000-0000-000000000004', 'b0000000-0000-0000-0000-000000000005',
+   '00000000-0000-0000-0000-00000000000b', '2026-05-01', 'finished', 4, 'contacts');
+
+-- 23. Alice ve la alta de Bob en su feed
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.feed_altas where actor_id = '00000000-0000-0000-0000-00000000000b')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '23. Alice ve la alta de Bob en el feed');
+
+-- 24. Alice ve la lectura de Bob en su feed
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.feed_lecturas where actor_id = '00000000-0000-0000-0000-00000000000b')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '24. Alice ve la lectura de Bob en el feed');
+
+-- 25. Si Bob desactiva "compartir actividad", desaparece del feed de Alice
+update public.profiles set share_activity = false where id = '00000000-0000-0000-0000-00000000000b';
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.feed_altas where actor_id = '00000000-0000-0000-0000-00000000000b')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '25. Bob sin "compartir actividad" no aparece en el feed');
+
+-- 26. Carol (no es contacto de Bob) no ve su actividad aunque la comparta
+update public.profiles set share_activity = true where id = '00000000-0000-0000-0000-00000000000b';
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.feed_altas where actor_id = '00000000-0000-0000-0000-00000000000b')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '26. Carol, que no es contacto de Bob, no ve su actividad');
 
 select * from finish();
 rollback;
