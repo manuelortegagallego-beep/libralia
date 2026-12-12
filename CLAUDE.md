@@ -23,7 +23,7 @@ Estructura prevista: la app Next.js en la raíz del repo y `supabase/` (migracio
 
 ## 3. Fuente de verdad del esquema
 
-El esquema vive en `supabase/migrations/` (varios archivos, el inicial más los añadidos por fases), con sus pruebas en `supabase/tests/privacy.test.sql` (26 casos, permitido y denegado) y géneros en `supabase/seed.sql`. Validado con `supabase db reset` + `supabase test db`; deben seguir en verde siempre.
+El esquema vive en `supabase/migrations/` (varios archivos, el inicial más los añadidos por fases), con sus pruebas en `supabase/tests/privacy.test.sql` (37 casos, permitido y denegado) y géneros en `supabase/seed.sql`. Validado con `supabase db reset` + `supabase test db` si hay Docker local; si no, `supabase db push --remote` y `supabase db query --remote -f supabase/tests/privacy.test.sql` contra Supabase Cloud. Deben seguir en verde siempre.
 
 Resumen del modelo:
 - `works` (obra, obligatoria) · `editions` (edición, opcional, con ISBN) · `persons` + `work_contributors` (autores con rol) · `genres` + `work_genres` · `external_identifiers` (varios proveedores por entidad).
@@ -51,13 +51,14 @@ Resumen del modelo:
 
 ## 5. Flujo principal de usuario
 
-1. Barra de búsqueda (título, autor o ISBN).
-2. Sugerencias: primero la base propia (`search_works`), luego catálogos externos. Agrupadas por obra, no por edición (una obra por fila).
-3. Sin resultados: alta por ISBN o manual (la foto de portada con IA es fase 4).
-4. Ficha del libro: datos, portada, autor.
-5. Tres CTA: **Lo quiero** (wishlist), **Pendiente** (comprado sin leer) y **Leído**.
-6. Solo con "Leído": valoración (medias estrellas) y reseña, **opcionales**, con fecha de fin por defecto hoy y selector de visibilidad (pública / contactos / privada). Se hace con la RPC `mark_as_read`.
-7. El estado es un ciclo, no un botón único: la ficha muestra el estado actual y permite cambiarlo. Existen también "Leyendo" y "Abandonado". Relectura = nueva `reading_session`.
+1. Barra de búsqueda (título, autor o ISBN): buscar y dar de alta son el mismo flujo, no dos pantallas separadas.
+2. Primero la base propia (`search_works`); si no hay resultado, catálogo externo por título (hoy solo Google Books, varias opciones para elegir); si tampoco hay nada, formulario manual completo. **Pendiente de construir**: hoy `/buscar` solo mira la base propia y `/libros/nuevo` es un formulario aparte; la búsqueda por título contra Google Books todavía no existe (ver §6).
+3. El escaneo de ISBN con cámara (`/libros/por-isbn`) sigue siendo una entrada rápida aparte, con su propio alta por catálogo; no se fusiona con la búsqueda por título.
+4. Agrupadas por obra, no por edición (una obra por fila).
+5. Ficha del libro: datos, portada, autor.
+6. Tres CTA: **Lo quiero** (wishlist), **Pendiente** (comprado sin leer) y **Leído**.
+7. Solo con "Leído": valoración (medias estrellas) y reseña, **opcionales**, con fecha de fin por defecto hoy y selector de visibilidad (pública / contactos / privada). Se hace con la RPC `mark_as_read`.
+8. El estado es un ciclo, no un botón único: la ficha muestra el estado actual y permite cambiarlo. Existen también "Leyendo" y "Abandonado". Relectura = nueva `reading_session`.
 
 ## 6. Catálogo externo
 
@@ -67,6 +68,8 @@ Resumen del modelo:
 - Guardar siempre procedencia (proveedor, id externo). Las portadas: guardar `cover_provider` y `cover_url`, **no descargar en masa**.
 - Un LLM NO es fuente de datos bibliográficos. Solo en fase 4: leer fotos de portada, normalizar géneros a la lista cerrada, detectar duplicados difíciles. Lo que genere un LLM se marca `data_source = 'llm'` y `verified = false`. Con límite diario por usuario.
 - Antes de elegir proveedor principal: prueba con ~200 ISBN reales (50 españoles contemporáneos, 50 clásicos, 50 infantil/juvenil, 50 traducidos) midiendo título, autor, editorial, idioma y portada.
+- Búsqueda por título contra catálogo externo (para el flujo unificado de §5): hoy `src/lib/catalogo/` (Google Books, Open Library) solo busca por ISBN, siempre con un único resultado. Falta la búsqueda por título, devolviendo varias opciones para elegir; decidido usar solo Google Books para eso, no Open Library.
+- Altas manuales (`data_source = 'user'`): nacen con `verified = false` y `search_works` no las devuelve a nadie salvo a quien las creó, hasta que se marquen `verified = true` a mano en Supabase Studio (mismo patrón que los `reports`). Las altas por catálogo (ISBN) no se ocultan aunque también nazcan sin verificar: solo se oculta `data_source = 'user'`. Si crece el volumen, valorar un panel de administración dentro de la app en vez de Supabase Studio.
 
 ## 7. Wishlist y enlaces de compra
 
@@ -108,3 +111,12 @@ Región UE, exportar y borrar datos desde el inicio, política de privacidad, co
 - Dominio y registro de marca para "Libralia" (el nombre de interfaz ya está decidido; falta verificarlo legalmente).
 - Comentarios: de momento solo la reseña propia de cada lectura; si otros pueden comentar, se decide más adelante (resuelto para la Fase 3: no, por ahora).
 - Proveedor principal del catálogo tras la prueba de ISBN.
+
+## 12. Identidad visual (decidida)
+
+- Paleta: degradado melocotón/crema (`from-[#FDEFE2] via-[#FAE0C7] to-[#F6D4AE]`) solo en la bienvenida (login, registro, home sin sesión); el resto de pantallas van en blanco. Acento morado `#5B3FE0` (hover `#4B32C4`), texto principal `#2B2440`.
+- Tipografía: Fraunces (serif, `next/font/google`, en `src/lib/fuentes.ts`) solo para el nombre de marca; el resto en la fuente del sistema (Geist).
+- Componentes: inputs `rounded-xl`, botones principales en píldora (`rounded-full`) morados, filas de lista en tarjetas `rounded-2xl border-gray-100` (sin fondos grises). Iconos: SVG de línea dibujados a mano, sin librería de iconos.
+- Barra de navegación inferior fija (`src/components/barra-inferior.tsx`): Inicio / Biblioteca / Añadir (botón central) / Buscar / Feed. Convive con la barra de texto antigua (`NavInterna`) en las páginas donde ya existía.
+- Ilustraciones reales en `public/img/` (no generadas por nosotros, con fondo transparente): `logo-libro.png` e `ilustracion-home.png`, usadas en la home sin sesión.
+- Aplicado a toda la app (biblioteca, buscar, alta, listas, estadísticas, contactos, perfil, cuenta, home).
