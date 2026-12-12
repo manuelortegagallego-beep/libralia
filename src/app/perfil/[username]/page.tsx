@@ -60,10 +60,47 @@ async function Contenido({ username }: { username: string }) {
     .maybeSingle();
 
   if (!target) {
+    if (!user) {
+      return (
+        <p className="text-gray-600">
+          <Link href="/login" className="underline">
+            Inicia sesión
+          </Link>{" "}
+          para ver si puedes conectar con este perfil.
+        </p>
+      );
+    }
+
+    // El perfil completo no es visible (es privado/contactos y aún no sois
+    // contactos), pero el enlace sigue sirviendo como invitación: la misma
+    // tarjeta mínima que ya usa el buscador de "Contactos", nunca datos
+    // sensibles (ni biblioteca, ni bio, ni listas).
+    const { data: minimo } = await supabase.rpc("find_user_by_username", {
+      p_username: username.toLowerCase(),
+    });
+    const tarjeta = minimo?.[0];
+
+    if (!tarjeta) {
+      return (
+        <p className="text-gray-600">
+          No se ha encontrado ese perfil, o no tienes acceso a él.
+        </p>
+      );
+    }
+
     return (
-      <p className="text-gray-600">
-        No se ha encontrado ese perfil, o no tienes acceso a él.
-      </p>
+      <div className="flex flex-col gap-4">
+        <h1 className="text-2xl font-semibold text-gray-900">
+          {tarjeta.display_name || `@${tarjeta.username}`}
+        </h1>
+        <p className="text-sm text-gray-500">@{tarjeta.username}</p>
+        <p className="text-sm text-gray-600">
+          Este perfil es privado. Puedes enviarle una solicitud de contacto.
+        </p>
+        <form action={enviarSolicitud.bind(null, tarjeta.id, tarjeta.username)}>
+          <BotonPrimario>Añadir contacto</BotonPrimario>
+        </form>
+      </div>
     );
   }
 

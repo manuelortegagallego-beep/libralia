@@ -11,14 +11,10 @@ const USERNAME_RE = /^[a-z0-9_]{3,30}$/
 // Búsqueda exacta por username: no hay autocompletado (ver find_user_by_username
 // en el esquema), así evitamos enumerar usuarios del sistema.
 //
-// No redirige a /perfil/{username}: esa página depende de la política RLS de
-// profiles, que para un perfil con profile_visibility='contacts' (el valor por
-// defecto) solo deja verlo al dueño, a sus contactos o a quien ya tenga una
-// solicitud (en cualquier estado) con él. Antes de enviar la primera solicitud
-// no hay tal vínculo, así que la ficha completa no sería visible todavía; el
-// resultado de esta búsqueda (con datos mínimos, vía una función que sí puede
-// saltarse esa visibilidad para permitir encontrar a alguien) se muestra aquí
-// mismo con el botón para enviarla.
+// /perfil/{username} usa esta misma función como reserva cuando la ficha
+// completa no es visible todavía (perfil con profile_visibility='contacts',
+// el valor por defecto, y sin ningún vínculo previo): así un enlace al perfil
+// de alguien sirve también de invitación, con los mismos datos mínimos.
 export async function buscarUsuario(
   _prevState: ContactoState,
   formData: FormData
