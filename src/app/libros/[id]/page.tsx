@@ -28,6 +28,8 @@ type Contribuidor = {
   persons: { name: string } | null;
 };
 
+type Edicion = { cover_url: string | null; publisher: string | null };
+
 type Genero = { id: number; slug: string; name_es: string };
 
 type GeneroAsignado = {
@@ -41,7 +43,7 @@ export default async function LibroPage({ params }: Props) {
   const { data: work } = await supabase
     .from("works")
     .select(
-      "id, original_title, title_es, first_year, original_language, created_by, verified, work_contributors ( role, position, persons ( name ) )"
+      "id, original_title, title_es, first_year, original_language, created_by, verified, editions ( cover_url, publisher ), work_contributors ( role, position, persons ( name ) )"
     )
     .eq("id", id)
     .is("merged_into", null)
@@ -57,18 +59,37 @@ export default async function LibroPage({ params }: Props) {
     .map((c) => c.persons?.name)
     .filter((nombre): nombre is string => Boolean(nombre));
 
+  const ediciones = (work.editions ?? []) as unknown as Edicion[];
+  const portada = ediciones.find((e) => e.cover_url)?.cover_url ?? null;
+  const editorial = ediciones.find((e) => e.publisher)?.publisher ?? null;
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-4 px-5 pb-28 pt-6">
-      <h1 className="text-2xl font-semibold text-[#2B2440]">
-        {work.title_es || work.original_title}
-      </h1>
-      {work.title_es && work.title_es !== work.original_title && (
-        <p className="text-sm text-gray-500">Título original: {work.original_title}</p>
-      )}
-      <p className="text-gray-600">
-        {autores.length ? autores.join(", ") : "Autor desconocido"}
-        {work.first_year ? ` · ${work.first_year}` : ""}
-      </p>
+    <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-4 px-5 pb-28 pt-6">
+      <div className="flex gap-4">
+        {portada ? (
+          // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
+          <img
+            src={portada}
+            alt=""
+            className="h-36 w-24 flex-none rounded-xl object-cover"
+          />
+        ) : (
+          <div className="h-36 w-24 flex-none rounded-xl bg-[#EDE7FB]" />
+        )}
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="text-2xl font-semibold text-[#2B2440]">
+            {work.title_es || work.original_title}
+          </h1>
+          {work.title_es && work.title_es !== work.original_title && (
+            <p className="text-sm text-gray-500">Título original: {work.original_title}</p>
+          )}
+          <p className="text-gray-600">
+            {autores.length ? autores.join(", ") : "Autor desconocido"}
+            {work.first_year ? ` · ${work.first_year}` : ""}
+          </p>
+          {editorial && <p className="text-sm text-gray-500">{editorial}</p>}
+        </div>
+      </div>
 
       <VistaPreviaGoogleBooks workId={work.id} />
 

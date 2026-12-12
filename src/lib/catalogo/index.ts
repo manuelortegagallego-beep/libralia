@@ -4,6 +4,7 @@ import type { LibroCatalogo } from './tipos'
 
 export type { LibroCatalogo }
 export { normalizarIsbn } from './isbn'
+export { buscarPorTituloEnGoogleBooks } from './google-books'
 
 // Primero Open Library (sin clave); si no da nada útil, Google Books (si hay
 // clave configurada). Decidir un proveedor "principal" queda pendiente de la

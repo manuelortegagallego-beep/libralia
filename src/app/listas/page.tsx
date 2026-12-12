@@ -12,7 +12,7 @@ export const instant = false;
 
 export default function ListasPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 px-5 pb-28 pt-6">
+    <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-5 px-5 pb-28 pt-6">
       <h1 className="text-2xl font-semibold text-[#2B2440]">Mis listas</h1>
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Contenido />

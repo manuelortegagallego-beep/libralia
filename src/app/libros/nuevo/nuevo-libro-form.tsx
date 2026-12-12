@@ -13,9 +13,12 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
   const searchParams = useSearchParams()
   const tituloInicial = searchParams.get('titulo') ?? ''
   const isbnInicial = searchParams.get('isbn') ?? ''
+  // Si venimos de una pestaña concreta de la biblioteca, ese es el estado
+  // que el usuario ya ha elegido: se respeta en vez de volver a preguntar.
+  const estadoInicial = searchParams.get('estado') ?? 'lo_quiero'
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 px-5 pb-28 pt-6">
+    <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-5 px-5 pb-28 pt-6">
 
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold text-[#2B2440]">Añadir un libro a mano</h1>
@@ -132,15 +135,30 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
         <fieldset className="flex flex-col gap-2">
           <legend className="text-sm font-medium text-gray-700">Añadir a mi biblioteca como</legend>
           <label className="flex items-center gap-2 text-sm text-gray-700">
-            <input type="radio" name="estado" value="lo_quiero" defaultChecked />
+            <input
+              type="radio"
+              name="estado"
+              value="lo_quiero"
+              defaultChecked={estadoInicial === 'lo_quiero'}
+            />
             Lo quiero
           </label>
           <label className="flex items-center gap-2 text-sm text-gray-700">
-            <input type="radio" name="estado" value="pendiente" />
+            <input
+              type="radio"
+              name="estado"
+              value="pendiente"
+              defaultChecked={estadoInicial === 'pendiente'}
+            />
             Pendiente (ya lo tengo, no lo he leído)
           </label>
           <label className="flex items-center gap-2 text-sm text-gray-700">
-            <input type="radio" name="estado" value="leido" />
+            <input
+              type="radio"
+              name="estado"
+              value="leido"
+              defaultChecked={estadoInicial === 'leido'}
+            />
             Ya lo he leído
           </label>
         </fieldset>

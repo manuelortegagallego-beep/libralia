@@ -23,7 +23,7 @@ type Props = {
 export default async function PerfilPublicoPage({ params }: Props) {
   const { username } = await params;
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 px-5 pb-28 pt-6">
+    <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-5 px-5 pb-28 pt-6">
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Contenido username={username} />
       </Suspense>

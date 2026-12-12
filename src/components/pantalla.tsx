@@ -23,7 +23,7 @@ export function Pantalla({
   children: ReactNode;
 }) {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 px-5 pb-28 pt-6">
+    <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-5 px-5 pb-28 pt-6">
       {cabecera && <CabeceraIlustrada />}
 
       <div className="flex items-center justify-between gap-3">

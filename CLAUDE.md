@@ -52,7 +52,10 @@ Resumen del modelo:
 ## 5. Flujo principal de usuario
 
 1. Barra de búsqueda (título, autor o ISBN): buscar y dar de alta son el mismo flujo, no dos pantallas separadas.
-2. Primero la base propia (`search_works`); si no hay resultado, catálogo externo por título (hoy solo Google Books, varias opciones para elegir); si tampoco hay nada, formulario manual completo. **Pendiente de construir**: hoy `/buscar` solo mira la base propia y `/libros/nuevo` es un formulario aparte; la búsqueda por título contra Google Books todavía no existe (ver §6).
+2. **Hecho.** `/buscar` mira primero la base propia (`search_works`, o la edición exacta si lo escrito es un ISBN válido); si no hay resultado, consulta el catálogo externo por título (solo Google Books, hasta 8 opciones para elegir); si tampoco hay nada, ofrece el formulario manual con el título ya puesto. Con resultados propios no se consulta fuera salvo que el usuario pulse "Buscar también en Google Books" (`?externo=1`), para no gastar cuota.
+   - Elegir un resultado externo lo guarda en nuestra base (`data_source = 'catalog'`) y lo añade a la biblioteca: `src/lib/busqueda-actions.ts` + `src/lib/catalogo-alta.ts`, que es el único sitio donde se escriben altas de catálogo con `service_role`.
+   - No se duplica: antes de insertar se busca la obra por ISBN-13 y, si no lo hay, por `external_identifiers` (proveedor + id del volumen).
+   - `/buscar?estado=lo_quiero|pendiente|leido` fija a qué pestaña de la biblioteca va lo que se elija; sin `estado` se va a la ficha para elegir allí. Los botones "+ Añadir" de Biblioteca ya lo pasan.
 3. El escaneo de ISBN con cámara (`/libros/por-isbn`) sigue siendo una entrada rápida aparte, con su propio alta por catálogo; no se fusiona con la búsqueda por título.
 4. Agrupadas por obra, no por edición (una obra por fila).
 5. Ficha del libro: datos, portada, autor.
@@ -68,7 +71,9 @@ Resumen del modelo:
 - Guardar siempre procedencia (proveedor, id externo). Las portadas: guardar `cover_provider` y `cover_url`, **no descargar en masa**.
 - Un LLM NO es fuente de datos bibliográficos. Solo en fase 4: leer fotos de portada, normalizar géneros a la lista cerrada, detectar duplicados difíciles. Lo que genere un LLM se marca `data_source = 'llm'` y `verified = false`. Con límite diario por usuario.
 - Antes de elegir proveedor principal: prueba con ~200 ISBN reales (50 españoles contemporáneos, 50 clásicos, 50 infantil/juvenil, 50 traducidos) midiendo título, autor, editorial, idioma y portada.
-- Búsqueda por título contra catálogo externo (para el flujo unificado de §5): hoy `src/lib/catalogo/` (Google Books, Open Library) solo busca por ISBN, siempre con un único resultado. Falta la búsqueda por título, devolviendo varias opciones para elegir; decidido usar solo Google Books para eso, no Open Library.
+- Búsqueda por título: `buscarPorTituloEnGoogleBooks` en `src/lib/catalogo/google-books.ts`, solo Google Books (no Open Library), varias opciones para elegir. Por ISBN sigue siendo Open Library primero y Google Books de reserva.
+- Muchos volúmenes de Google Books **no traen ISBN-13** (comprobado: "La sombra del viento", "Harry Potter y la piedra filosofal"). Se guardan igual: `editions.isbn13` es nullable y la obra queda identificada por `external_identifiers`. No se descarta un resultado por no tener ISBN.
+- Las portadas se muestran desde `books.google.com` con la URL guardada (no se descargan, CLAUDE.md §6). Efecto secundario a tener en cuenta: en la pantalla de resultados el navegador del usuario pide esas imágenes a Google.
 - Altas manuales (`data_source = 'user'`): nacen con `verified = false` y `search_works` no las devuelve a nadie salvo a quien las creó, hasta que se marquen `verified = true` a mano en Supabase Studio (mismo patrón que los `reports`). Las altas por catálogo (ISBN) no se ocultan aunque también nazcan sin verificar: solo se oculta `data_source = 'user'`. Si crece el volumen, valorar un panel de administración dentro de la app en vez de Supabase Studio.
 
 ## 7. Wishlist y enlaces de compra

@@ -105,7 +105,7 @@ function ConfirmarForm({ libro, generos }: { libro: LibroCatalogo; generos: Gene
         />
       )}
 
-      <input type="hidden" name="isbn13" value={libro.isbn13} />
+      <input type="hidden" name="isbn13" value={libro.isbn13 ?? ''} />
       <input type="hidden" name="provider" value={libro.provider} />
       <input type="hidden" name="external_id" value={libro.externalId} />
       <input type="hidden" name="cover_url" value={libro.coverUrl ?? ''} />

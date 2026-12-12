@@ -1,0 +1,133 @@
+import { createAdminClient } from '@/lib/supabase/admin'
+import type { LibroCatalogo } from '@/lib/catalogo'
+
+// Altas con procedencia de catálogo (data_source = 'catalog'). RLS se las
+// prohíbe a propósito a los usuarios normales (la política works_insert exige
+// data_source = 'user'), así que solo el servidor, con la clave de servicio,
+// puede escribirlas. Este módulo es el único sitio donde se hace, y lo usan
+// tanto el alta por ISBN como el alta desde la búsqueda por título.
+
+// Si ya tenemos el libro, devuelve su obra en vez de duplicarla: por ISBN-13
+// cuando lo hay y, si no, por el id del proveedor externo.
+export async function buscarObraExistente(libro: LibroCatalogo): Promise<string | null> {
+  const admin = createAdminClient()
+
+  if (libro.isbn13) {
+    const { data } = await admin
+      .from('editions')
+      .select('work_id')
+      .eq('isbn13', libro.isbn13)
+      .maybeSingle()
+    if (data) return resolverFusion(data.work_id)
+  }
+
+  const { data: externo } = await admin
+    .from('external_identifiers')
+    .select('entity_id')
+    .eq('entity_type', 'work')
+    .eq('provider', libro.provider)
+    .eq('identifier', libro.externalId)
+    .maybeSingle()
+
+  return externo ? resolverFusion(externo.entity_id) : null
+}
+
+// Una obra puede haberse fusionado en otra: la ficha de la fusionada ya no
+// existe, así que se devuelve siempre la que queda.
+async function resolverFusion(workId: string): Promise<string | null> {
+  const admin = createAdminClient()
+  let actual = workId
+
+  for (let saltos = 0; saltos < 5; saltos++) {
+    const { data } = await admin
+      .from('works')
+      .select('merged_into')
+      .eq('id', actual)
+      .maybeSingle()
+    if (!data) return null
+    if (!data.merged_into) return actual
+    actual = data.merged_into
+  }
+
+  return null
+}
+
+export async function guardarLibroDeCatalogo(
+  userId: string,
+  libro: LibroCatalogo,
+  generoIds: number[] = []
+): Promise<string | null> {
+  const admin = createAdminClient()
+
+  const { data: work, error: workError } = await admin
+    .from('works')
+    .insert({
+      original_title: libro.title,
+      first_year: libro.year,
+      original_language: libro.language,
+      data_source: 'catalog',
+      created_by: userId,
+    })
+    .select('id')
+    .single()
+
+  if (workError || !work) return null
+
+  for (const [index, nombre] of libro.authors.entries()) {
+    // Reutiliza a la persona si ya existe con ese nombre exacto (sin
+    // distinguir mayúsculas); la deduplicación más fina queda para la fase
+    // con ayuda de IA.
+    const { data: personaExistente } = await admin
+      .from('persons')
+      .select('id')
+      .ilike('name', nombre)
+      .maybeSingle()
+
+    const personId =
+      personaExistente?.id ??
+      (
+        await admin
+          .from('persons')
+          .insert({ name: nombre, created_by: userId })
+          .select('id')
+          .single()
+      ).data?.id
+
+    if (personId) {
+      await admin
+        .from('work_contributors')
+        .insert({ work_id: work.id, person_id: personId, role: 'author', position: index })
+    }
+  }
+
+  if (generoIds.length > 0) {
+    await admin
+      .from('work_genres')
+      .insert(generoIds.map((genre_id) => ({ work_id: work.id, genre_id })))
+  }
+
+  // La edición guarda el ISBN cuando lo hay; sin él sigue siendo útil como
+  // contexto (editorial, año, portada) y es lo que la ficha enseña.
+  await admin.from('editions').insert({
+    work_id: work.id,
+    isbn13: libro.isbn13,
+    publisher: libro.publisher,
+    language: libro.language,
+    year: libro.year,
+    pages: libro.pages,
+    cover_provider: libro.coverUrl ? libro.provider : null,
+    cover_url: libro.coverUrl,
+    cover_fetched_at: libro.coverUrl ? new Date().toISOString() : null,
+    created_by: userId,
+  })
+
+  // Procedencia siempre (CLAUDE.md §6): proveedor + id externo.
+  await admin.from('external_identifiers').insert({
+    entity_type: 'work',
+    entity_id: work.id,
+    provider: libro.provider,
+    identifier: libro.externalId,
+  })
+
+  return work.id
+}

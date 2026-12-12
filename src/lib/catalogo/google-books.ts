@@ -1,18 +1,22 @@
 import type { LibroCatalogo } from './tipos'
 
+type VolumenGoogleBooks = {
+  id: string
+  volumeInfo?: {
+    title?: string
+    subtitle?: string
+    authors?: string[]
+    publisher?: string
+    publishedDate?: string
+    pageCount?: number
+    language?: string
+    industryIdentifiers?: { type?: string; identifier?: string }[]
+    imageLinks?: { thumbnail?: string; smallThumbnail?: string }
+  }
+}
+
 type RespuestaGoogleBooks = {
-  items?: {
-    id: string
-    volumeInfo?: {
-      title?: string
-      authors?: string[]
-      publisher?: string
-      publishedDate?: string
-      pageCount?: number
-      language?: string
-      imageLinks?: { thumbnail?: string; smallThumbnail?: string }
-    }
-  }[]
+  items?: VolumenGoogleBooks[]
 }
 
 export async function buscarEnGoogleBooks(isbn13: string): Promise<LibroCatalogo | null> {
@@ -46,6 +50,89 @@ export async function buscarEnGoogleBooks(isbn13: string): Promise<LibroCatalogo
     pages: info.pageCount ?? null,
     coverUrl: info.imageLinks?.thumbnail?.replace('http://', 'https://') ?? null,
   }
+}
+
+// Búsqueda por título (CLAUDE.md §6: para esto usamos solo Google Books, no
+// Open Library). Devuelve varias opciones para que el usuario elija; el
+// navegador nunca llama a Google directamente, siempre pasa por aquí.
+export async function buscarPorTituloEnGoogleBooks(
+  texto: string,
+  limite = 10
+): Promise<LibroCatalogo[]> {
+  const apiKey = process.env.GOOGLE_BOOKS_API_KEY
+  const q = texto.trim()
+  if (!apiKey || q.length < 2) return []
+
+  const url =
+    'https://www.googleapis.com/books/v1/volumes' +
+    `?q=${encodeURIComponent(q)}` +
+    `&maxResults=${Math.min(Math.max(limite, 1), 40)}` +
+    '&printType=books' +
+    '&orderBy=relevance' +
+    `&key=${apiKey}`
+
+  let data: RespuestaGoogleBooks
+  try {
+    // Se cachea un día: la respuesta es la misma para todo el mundo (es
+    // catálogo público, no datos de nadie), así que no choca con la regla de
+    // no cachear respuestas dependientes del usuario, y ahorra cuota.
+    const res = await fetch(url, { next: { revalidate: 86400 } })
+    if (!res.ok) return []
+    data = await res.json()
+  } catch {
+    return []
+  }
+
+  const vistos = new Set<string>()
+  const resultados: LibroCatalogo[] = []
+
+  for (const item of data.items ?? []) {
+    const libro = aLibroCatalogo(item)
+    if (!libro) continue
+
+    // Google devuelve el mismo libro varias veces (una por edición): nos
+    // quedamos con la primera de cada título+autor, que es la más relevante.
+    const clave = `${libro.title.toLowerCase()}|${libro.authors.join(',').toLowerCase()}`
+    if (vistos.has(clave)) continue
+    vistos.add(clave)
+
+    resultados.push(libro)
+    if (resultados.length >= limite) break
+  }
+
+  return resultados
+}
+
+function aLibroCatalogo(item: VolumenGoogleBooks): LibroCatalogo | null {
+  const info = item.volumeInfo
+  if (!info?.title) return null
+
+  const titulo = info.subtitle ? `${info.title}: ${info.subtitle}` : info.title
+
+  return {
+    provider: 'google_books',
+    externalId: item.id,
+    isbn13: extraerIsbn13(info.industryIdentifiers),
+    title: titulo,
+    authors: info.authors ?? [],
+    publisher: info.publisher ?? null,
+    year: extraerAnio(info.publishedDate),
+    language: info.language ?? null,
+    pages: info.pageCount ?? null,
+    coverUrl: info.imageLinks?.thumbnail?.replace('http://', 'https://') ?? null,
+  }
+}
+
+const ISBN13_RE = /^97[89]\d{10}$/
+
+function extraerIsbn13(
+  ids: { type?: string; identifier?: string }[] | undefined
+): string | null {
+  for (const id of ids ?? []) {
+    const valor = (id.identifier ?? '').replace(/[^0-9Xx]/g, '')
+    if (id.type === 'ISBN_13' && ISBN13_RE.test(valor)) return valor
+  }
+  return null
 }
 
 function extraerAnio(publishedDate: string | undefined): number | null {
