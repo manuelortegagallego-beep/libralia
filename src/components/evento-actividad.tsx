@@ -1,0 +1,86 @@
+import Link from "next/link";
+import { describir, hace, inicial, type Evento } from "@/lib/actividad";
+import { Estrellas, IconoLibro } from "./iconos";
+
+// Una sola tarjeta de evento para /actividad y para el resumen de la portada.
+// `compacta` esconde la reseña: en la portada solo caben tres o cuatro y la
+// reseña larga se come la sección entera.
+export function EventoActividad({
+  evento,
+  portada,
+  compacta = false,
+}: {
+  evento: Evento;
+  portada: string | null;
+  compacta?: boolean;
+}) {
+  const nombre = evento.actor_display_name || `@${evento.actor_username}`;
+
+  return (
+    <li className="flex flex-col gap-[9px] rounded-2xl border border-[#F3F4F6] px-[11px] py-[10px]">
+      <div className="flex items-center gap-2">
+        <span
+          aria-hidden
+          className="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-full bg-[#EDE7FB] text-xs font-bold leading-[15px] text-[#5B3FE0]"
+        >
+          {inicial(nombre)}
+        </span>
+        <Link
+          href={`/perfil/${evento.actor_username}`}
+          className="min-w-0 flex-1 truncate text-[13px] font-bold leading-4 text-[#2B2440] hover:underline"
+        >
+          {nombre}
+        </Link>
+        <time
+          dateTime={evento.event_at}
+          title={new Date(evento.event_at).toLocaleString("es-ES")}
+          className="flex-none text-[11px] leading-[14px] text-[#6B7280]"
+        >
+          {hace(evento.event_at)}
+        </time>
+      </div>
+
+      <div className="flex items-start gap-[9px]">
+        <Link href={`/libros/${evento.work_id}`} className="flex-none" aria-hidden tabIndex={-1}>
+          {portada ? (
+            // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
+            <img src={portada} alt="" className="h-[58px] w-[41px] rounded-[5px] object-cover" />
+          ) : (
+            <div className="flex h-[58px] w-[41px] items-center justify-center rounded-[5px] bg-[#EDE7FB] text-[#5B3FE0]">
+              <IconoLibro className="h-4 w-4" />
+            </div>
+          )}
+        </Link>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+          <p className="text-[11px] font-medium leading-[14px] text-[#6B7280]">
+            {describir(evento)}
+          </p>
+          <Link
+            href={`/libros/${evento.work_id}`}
+            className="text-[13px] font-bold leading-4 text-[#2B2440] hover:underline"
+          >
+            {evento.titulo}
+          </Link>
+
+          {evento.kind === "lectura" && evento.rating && <Estrellas valor={evento.rating} />}
+
+          {!compacta && evento.kind === "lectura" && evento.review && (
+            <div className="text-[11px] leading-[14px] text-[#555064]">
+              {evento.contains_spoilers ? (
+                <details>
+                  <summary className="cursor-pointer text-[#6B7280]">
+                    Contiene spoilers · mostrar reseña
+                  </summary>
+                  <p className="mt-1 whitespace-pre-wrap">«{evento.review}»</p>
+                </details>
+              ) : (
+                <p className="whitespace-pre-wrap">«{evento.review}»</p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}

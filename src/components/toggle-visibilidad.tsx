@@ -46,7 +46,9 @@ export function ToggleVisibilidad({
     nivel === "public" ? [...permitidos, "public"] : permitidos;
 
   return (
-    <div className="flex flex-wrap gap-[5px]">
+    // El margen va aquí y no en cada formulario: así los chips respiran
+    // siempre lo mismo bajo su etiqueta, se use donde se use.
+    <div className="mt-[5px] flex flex-wrap gap-[7px]">
       {opciones.map((v) => {
         const Icono = ICONO[v];
         const activa = nivel === v;

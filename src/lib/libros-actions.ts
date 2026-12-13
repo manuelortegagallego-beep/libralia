@@ -194,27 +194,11 @@ export async function actualizarEstado(workId: string, formData: FormData) {
   await redirigirSegunCompartir(supabase, user.id, workId, 'alta', esPrimeraAlta)
 }
 
-// Visibilidad del libro (se usa mientras reading_status != 'to_read'; también
-// clampa las reading_sessions más públicas, por trigger ya existente).
-export async function actualizarVisibilidadLibro(workId: string, formData: FormData) {
-  const visibilidad = String(formData.get('visibility') ?? '')
-  if (!esVisibilidad(visibilidad)) {
-    return
-  }
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) {
-    redirect('/login')
-  }
-  await supabase
-    .from('user_books')
-    .update({ visibility: visibilidad })
-    .eq('work_id', workId)
-    .eq('user_id', user.id)
-  redirect(`/libros/${workId}`)
-}
+// Se ha quitado `actualizarVisibilidadLibro` (13-12-2026): la ficha ya no
+// enseña "Visibilidad del libro", así que la acción quedaba sin usar y una
+// acción de servidor exportada sigue siendo un endpoint aunque nadie la
+// llame. El libro nace con `profiles.default_visibility` y la privacidad de
+// lo que escribes la manda el selector de la lectura.
 
 // Visibilidad de la wishlist/pendiente: independiente de la del libro (ver
 // CLAUDE.md §11, resuelto). Solo se aplica mientras reading_status = 'to_read'.

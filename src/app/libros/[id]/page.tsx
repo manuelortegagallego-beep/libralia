@@ -5,7 +5,6 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import {
   actualizarEstado,
-  actualizarVisibilidadLibro,
   actualizarVisibilidadWishlist,
   anadirGeneros,
   cambiarEstadoLectura,
@@ -263,16 +262,16 @@ async function MiEstado({
         </div>
       </div>
 
-      {/* El diseño no enseña estos dos controles, pero son los que deciden
-          quién ve el libro: quitarlos dejaría la privacidad sin mando. */}
+      {/* Un libro que todavía no has empezado no tiene lectura, así que este
+          es su único mando de privacidad: sin él, la wishlist se quedaría sin
+          forma de hacerse privada. En cuanto hay lectura, manda el selector
+          de la lectura (decidido el 13-12-2026: fuera "Visibilidad del
+          libro", que repetía la misma idea dos veces en la misma pantalla). */}
       {userBook?.reading_status === "to_read" && (
         <WishlistVisibilidadForm
           workId={workId}
           visibilidad={userBook.wishlist_visibility}
         />
-      )}
-      {userBook && userBook.reading_status !== "to_read" && (
-        <VisibilidadLibroForm workId={workId} visibilidad={userBook.visibility} />
       )}
 
       {userBook && ultima && (
@@ -406,35 +405,6 @@ function EstadoForm({
 
 const BOTON_SECUNDARIO =
   "rounded-full border border-[#DAD2F8] px-3 py-1 text-[11px] font-semibold text-[#5B3FE0] transition hover:bg-[#EDE7FB]";
-
-function VisibilidadLibroForm({
-  workId,
-  visibilidad,
-}: {
-  workId: string;
-  visibilidad: string;
-}) {
-  return (
-    <form
-      action={actualizarVisibilidadLibro.bind(null, workId)}
-      className="flex flex-col gap-[5px] text-xs text-[#6B7280]"
-    >
-      <fieldset className="flex flex-col gap-[5px]">
-        <legend className="text-xs font-semibold leading-4 text-[#2B2440]">
-          Quién ve este libro
-        </legend>
-        <ToggleVisibilidad
-          name="visibility"
-          valor={visibilidad as Visibilidad}
-          autoEnviar
-        />
-      </fieldset>
-      <span className="text-[11px] leading-[14px]">
-        Tus lecturas nunca serán más públicas que esto.
-      </span>
-    </form>
-  );
-}
 
 function WishlistVisibilidadForm({
   workId,

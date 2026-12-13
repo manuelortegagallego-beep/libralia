@@ -13,6 +13,8 @@ import {
   IconoReloj,
 } from "@/components/iconos";
 import { BotonGoogle } from "@/components/boton-google";
+import { EventoActividad } from "@/components/evento-actividad";
+import { buscarPortadas, cargarEventos } from "@/lib/actividad";
 import {
   BOTON_ACCESO,
   IlustracionAcceso,
@@ -33,16 +35,31 @@ export default function Home() {
   );
 }
 
+type Obra = {
+  id: string;
+  original_title: string;
+  title_es: string | null;
+  editions: { cover_url: string | null }[];
+  work_contributors: { role: string; position: number; persons: { name: string } | null }[];
+};
+
 type EnCurso = {
   id: string;
-  works: {
-    id: string;
-    original_title: string;
-    title_es: string | null;
-    editions: { cover_url: string | null }[];
-    work_contributors: { role: string; position: number; persons: { name: string } | null }[];
-  } | null;
+  works: Obra | null;
 };
+
+type Terminada = {
+  id: string;
+  finished_on: string | null;
+  rating: number | null;
+  user_books: { works: Obra | null } | null;
+};
+
+// Cuántos libros y eventos caben en la portada sin que haya que hacer scroll
+// para llegar a los accesos rápidos.
+const EN_CURSO = 2;
+const TERMINADOS = 2;
+const EVENTOS = 3;
 
 async function Contenido() {
   // Supabase comprueba la caducidad del token con el reloj: hay que forzar
@@ -57,22 +74,40 @@ async function Contenido() {
     return <Bienvenida />;
   }
 
-  const [{ data: profile }, { data: enCurso }] = await Promise.all([
-    supabase.from("profiles").select("username, display_name").eq("id", user.id).single(),
-    supabase
-      .from("user_books")
-      .select(
-        "id, updated_at, works ( id, original_title, title_es, editions ( cover_url ), work_contributors ( role, position, persons ( name ) ) )"
-      )
-      .eq("user_id", user.id)
-      .eq("reading_status", "reading")
-      .order("updated_at", { ascending: false })
-      .limit(5)
-      .returns<EnCurso[]>(),
-  ]);
+  const OBRA =
+    "id, original_title, title_es, editions ( cover_url ), work_contributors ( role, position, persons ( name ) )";
+
+  const [{ data: profile }, { data: enCurso }, { data: terminadas }, eventos] =
+    await Promise.all([
+      supabase.from("profiles").select("username, display_name").eq("id", user.id).single(),
+      supabase
+        .from("user_books")
+        .select(`id, updated_at, works ( ${OBRA} )`)
+        .eq("user_id", user.id)
+        .eq("reading_status", "reading")
+        .order("updated_at", { ascending: false })
+        .limit(EN_CURSO)
+        .returns<EnCurso[]>(),
+      // Las últimas lecturas salen de reading_sessions, no de user_books: así
+      // una relectura cuenta como lectura reciente, que es lo que es.
+      supabase
+        .from("reading_sessions")
+        .select(`id, finished_on, rating, user_books!inner ( works ( ${OBRA} ) )`)
+        .eq("user_id", user.id)
+        .eq("outcome", "finished")
+        .order("finished_on", { ascending: false, nullsFirst: false })
+        .limit(TERMINADOS)
+        .returns<Terminada[]>(),
+      cargarEventos(supabase, EVENTOS),
+    ]);
 
   const nombre = profile?.display_name || profile?.username;
   const libros = enCurso ?? [];
+  const leidos = terminadas ?? [];
+  const portadasFeed = await buscarPortadas(
+    supabase,
+    eventos.map((ev) => ev.work_id)
+  );
 
   return (
     <Pantalla>
@@ -109,15 +144,7 @@ async function Contenido() {
         </section>
 
         <section className="flex flex-col gap-[11px]">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[21px] font-bold leading-[26px] text-[#2B2440]">Seguir leyendo</h2>
-            <Link
-              href="/biblioteca"
-              className="flex-none text-xs font-semibold leading-[15px] text-[#5B3FE0] hover:underline"
-            >
-              Ver biblioteca
-            </Link>
-          </div>
+          <Titulo texto="Estás leyendo" href="/biblioteca" enlace="Ver biblioteca" />
           {libros.length === 0 ? (
             <p className="text-[13px] leading-[18px] text-[#6B7280]">
               No tienes ningún libro empezado.{" "}
@@ -128,45 +155,55 @@ async function Contenido() {
             </p>
           ) : (
             <ul className="flex flex-col gap-[10px]">
-              {libros.map((libro) => {
-                const autor = (libro.works?.work_contributors ?? [])
-                  .filter((c) => c.role === "author")
-                  .sort((a, b) => a.position - b.position)[0]?.persons?.name;
-                const portada = libro.works?.editions?.find((e) => e.cover_url)?.cover_url;
-
-                return (
-                  <li key={libro.id}>
-                    <Link
-                      href={`/libros/${libro.works?.id}`}
-                      className="flex items-center gap-3 rounded-2xl border border-[#F3F4F6] px-[11px] py-3 transition hover:bg-gray-50"
-                    >
-                      {portada ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
-                        <img
-                          src={portada}
-                          alt=""
-                          className="h-[70px] w-[50px] flex-none rounded-[6px] object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-[70px] w-[50px] flex-none items-center justify-center rounded-[6px] bg-[#EDE7FB] text-[#5B3FE0]">
-                          <IconoLibro />
-                        </div>
-                      )}
-                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                        <p className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
-                          {libro.works?.title_es || libro.works?.original_title}
-                        </p>
-                        <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">
-                          {autor || "Autor desconocido"}
-                        </p>
-                      </div>
-                    </Link>
-                  </li>
-                );
-              })}
+              {libros.map((libro) => (
+                <FilaLibro key={libro.id} obra={libro.works} />
+              ))}
             </ul>
           )}
         </section>
+
+        {leidos.length > 0 && (
+          <section className="flex flex-col gap-[11px]">
+            <Titulo
+              texto="Últimos leídos"
+              href="/biblioteca?estado=lecturas"
+              enlace="Ver mis lecturas"
+            />
+            <ul className="flex flex-col gap-[10px]">
+              {leidos.map((sesion) => (
+                <FilaLibro
+                  key={sesion.id}
+                  obra={sesion.user_books?.works ?? null}
+                  pie={pieDeLectura(sesion)}
+                />
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* La actividad es de los contactos que han activado "compartir
+            actividad": si no hay nada, la sección entera no se pinta, para no
+            dejar un titular sobre un hueco. /actividad ya tiene su propio
+            estado vacío. */}
+        {eventos.length > 0 && (
+          <section className="flex flex-col gap-[11px]">
+            <Titulo
+              texto="Lo último de tu círculo"
+              href="/actividad"
+              enlace="Ver toda la actividad"
+            />
+            <ul className="flex flex-col gap-[10px]">
+              {eventos.map((ev) => (
+                <EventoActividad
+                  key={`${ev.kind}-${ev.event_id}`}
+                  evento={ev}
+                  portada={portadasFeed.get(ev.work_id) ?? null}
+                  compacta
+                />
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className="flex flex-col gap-3">
           <h2 className="text-[20px] font-bold leading-6 text-[#2B2440]">Accesos rápidos</h2>
@@ -188,6 +225,77 @@ async function Contenido() {
       </div>
     </Pantalla>
   );
+}
+
+function Titulo({ texto, href, enlace }: { texto: string; href: string; enlace: string }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <h2 className="text-[21px] font-bold leading-[26px] text-[#2B2440]">{texto}</h2>
+      <Link
+        href={href}
+        className="flex-none text-xs font-semibold leading-[15px] text-[#5B3FE0] hover:underline"
+      >
+        {enlace}
+      </Link>
+    </div>
+  );
+}
+
+function FilaLibro({ obra, pie }: { obra: Obra | null; pie?: string }) {
+  const autor = (obra?.work_contributors ?? [])
+    .filter((c) => c.role === "author")
+    .sort((a, b) => a.position - b.position)[0]?.persons?.name;
+  const portada = obra?.editions?.find((e) => e.cover_url)?.cover_url;
+
+  return (
+    <li>
+      <Link
+        href={`/libros/${obra?.id}`}
+        className="flex items-center gap-3 rounded-2xl border border-[#F3F4F6] px-[11px] py-3 transition hover:bg-gray-50"
+      >
+        {portada ? (
+          // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
+          <img
+            src={portada}
+            alt=""
+            className="h-[70px] w-[50px] flex-none rounded-[6px] object-cover"
+          />
+        ) : (
+          <div className="flex h-[70px] w-[50px] flex-none items-center justify-center rounded-[6px] bg-[#EDE7FB] text-[#5B3FE0]">
+            <IconoLibro />
+          </div>
+        )}
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <p className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
+            {obra?.title_es || obra?.original_title}
+          </p>
+          <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">
+            {autor || "Autor desconocido"}
+          </p>
+          {pie && <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">{pie}</p>}
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+// Pie de "Últimos leídos": cuándo se terminó y, si la hay, la valoración.
+// No se usa el componente de estrellas porque aquí la fila ya va apretada.
+function pieDeLectura(sesion: Terminada): string {
+  const partes: string[] = [];
+  if (sesion.finished_on) {
+    partes.push(
+      new Date(`${sesion.finished_on}T00:00:00`).toLocaleDateString("es-ES", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    );
+  }
+  if (sesion.rating) {
+    partes.push(`${sesion.rating.toFixed(1).replace(".", ",")} / 5`);
+  }
+  return partes.join(" · ");
 }
 
 function Acceso({ href, children }: { href: string; children: React.ReactNode }) {
