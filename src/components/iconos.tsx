@@ -1,0 +1,237 @@
+// Iconos de línea tomados del diseño de Figma. Se guardan como trazos
+// inline, no como archivos .svg, por dos motivos: el mismo icono se pinta
+// en dos colores según el estado (activo / apagado) y así hereda
+// `currentColor`, y la app ya usaba iconos inline (CLAUDE.md §12). La
+// geometría es la del diseño, sin retocar.
+
+type Props = { className?: string };
+
+function Trazo({
+  d,
+  tam,
+  grosor,
+  className,
+}: {
+  d: string;
+  tam: number;
+  grosor: number;
+  className: string;
+}) {
+  return (
+    <svg
+      viewBox={`0 0 ${tam} ${tam}`}
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={grosor}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+
+// 15×15, grosor 1.0625
+export function IconoMas({ className = "h-[15px] w-[15px]" }: Props) {
+  return (
+    <Trazo
+      tam={15}
+      grosor={1.0625}
+      className={className}
+      d="M7.5 3.125V11.875M3.125 7.5H11.875"
+    />
+  );
+}
+
+export function IconoReloj({ className = "h-[15px] w-[15px]" }: Props) {
+  return (
+    <Trazo
+      tam={15}
+      grosor={1.0625}
+      className={className}
+      d="M7.5 5V7.5L9.375 8.75M13.125 7.5C13.125 8.23869 12.9795 8.97014 12.6968 9.65259C12.4141 10.3351 11.9998 10.9551 11.4775 11.4775C10.9551 11.9998 10.3351 12.4141 9.65259 12.6968C8.97014 12.9795 8.23869 13.125 7.5 13.125C6.76131 13.125 6.02986 12.9795 5.34741 12.6968C4.66495 12.4141 4.04485 11.9998 3.52252 11.4775C3.00019 10.9551 2.58586 10.3351 2.30318 9.65259C2.02049 8.97014 1.875 8.23869 1.875 7.5C1.875 6.00816 2.46763 4.57742 3.52252 3.52252C4.57742 2.46763 6.00816 1.875 7.5 1.875C8.99184 1.875 10.4226 2.46763 11.4775 3.52252C12.5324 4.57742 13.125 6.00816 13.125 7.5Z"
+    />
+  );
+}
+
+export function IconoCorazon({ className = "h-[15px] w-[15px]" }: Props) {
+  return (
+    <Trazo
+      tam={15}
+      grosor={1.0625}
+      className={className}
+      d="M13 5.375C13 8.25 7.5 11.4375 7.5 11.4375C7.5 11.4375 2 8.25 2 5.375C1.91712 4.64565 2.12737 3.91326 2.58449 3.33893C3.04161 2.7646 3.70815 2.39538 4.4375 2.3125C5.16685 2.22962 5.89924 2.43987 6.47357 2.89699C7.0479 3.35411 7.41712 4.02065 7.5 4.75C7.58288 4.02065 7.9521 3.35411 8.52643 2.89699C9.10076 2.43987 9.83315 2.22962 10.5625 2.3125C11.2918 2.39538 11.9584 2.7646 12.4155 3.33893C12.8726 3.91326 13.0829 4.64565 13 5.375Z"
+    />
+  );
+}
+
+// Lupa del campo de búsqueda: el mismo trazo que el de la barra inferior.
+export function IconoBuscar({ className = "h-[15px] w-[15px]" }: Props) {
+  return (
+    <Trazo
+      tam={21}
+      grosor={1.4875}
+      className={className}
+      d="M14.4375 14.4375L18.375 18.375M16.625 9.625C16.625 11.4815 15.8875 13.262 14.5747 14.5747C13.262 15.8875 11.4815 16.625 9.625 16.625C7.76848 16.625 5.98801 15.8875 4.67525 14.5747C3.3625 13.262 2.625 11.4815 2.625 9.625C2.625 7.76848 3.3625 5.98801 4.67525 4.67525C5.98801 3.3625 7.76848 2.625 9.625 2.625C11.4815 2.625 13.262 3.3625 14.5747 4.67525C15.8875 5.98801 16.625 7.76848 16.625 9.625Z"
+    />
+  );
+}
+
+// Flecha de "entrar en la ficha". No venía como recurso en el Figma: se
+// dibuja con la misma geometría que el resto del juego de iconos.
+export function IconoChevron({ className = "h-4 w-4" }: Props) {
+  return (
+    <Trazo tam={24} grosor={1.7} className={className} d="m9 18 6-6-6-6" />
+  );
+}
+
+// 18×18, grosor 1.2375. Vuelta atrás en la ficha de libro.
+export function IconoAtras({ className = "h-[18px] w-[18px]" }: Props) {
+  return (
+    <Trazo tam={18} grosor={1.2375} className={className} d="M11.25 13.5L6.75 9L11.25 4.5" />
+  );
+}
+
+// 14×14, grosor 0.9625. Botón "Editar" del perfil.
+export function IconoLapiz({ className = "h-[14px] w-[14px]" }: Props) {
+  return (
+    <Trazo
+      tam={14}
+      grosor={0.9625}
+      className={className}
+      d="M7.58333 3.5L10.5 6.41667M2.33333 11.6667L4.66667 11.0833L12.25 3.5L9.91667 1.16667L2.33333 8.75V11.6667Z"
+    />
+  );
+}
+
+// 13×13, grosor 0.89375. Los tres niveles de visibilidad de una lectura.
+export function IconoGlobo({ className = "h-[13px] w-[13px]" }: Props) {
+  return (
+    <Trazo
+      tam={13}
+      grosor={0.89375}
+      className={className}
+      d="M11.375 6.5C11.375 7.14019 11.2489 7.77412 11.0039 8.36558C10.7589 8.95704 10.3998 9.49446 9.94715 9.94715C9.49446 10.3998 8.95704 10.7589 8.36558 11.0039C7.77412 11.2489 7.14019 11.375 6.5 11.375M11.375 6.5C11.375 5.20707 10.8614 3.96709 9.94715 3.05285C9.03291 2.13861 7.79293 1.625 6.5 1.625M11.375 6.5H8.125M6.5 11.375C5.85981 11.375 5.22588 11.2489 4.63442 11.0039C4.04296 10.7589 3.50554 10.3998 3.05285 9.94715C2.60017 9.49446 2.24108 8.95704 1.99609 8.36558C1.7511 7.77412 1.625 7.14019 1.625 6.5M6.5 11.375C7.58333 10.0208 8.125 8.26042 8.125 6.5M6.5 11.375C5.41667 10.0208 4.875 8.26042 4.875 6.5M1.625 6.5C1.625 5.20707 2.13861 3.96709 3.05285 3.05285C3.96709 2.13861 5.20707 1.625 6.5 1.625M1.625 6.5H4.875M6.5 1.625C7.58333 2.97917 8.125 4.73958 8.125 6.5M6.5 1.625C5.41667 2.97917 4.875 4.73958 4.875 6.5M4.875 6.5H8.125"
+    />
+  );
+}
+
+export function IconoContactos({ className = "h-[13px] w-[13px]" }: Props) {
+  return (
+    <Trazo
+      tam={13}
+      grosor={0.89375}
+      className={className}
+      d="M8.66667 11.375V10.2917C8.66667 9.71703 8.43839 9.16593 8.03206 8.7596C7.62574 8.35327 7.07464 8.125 6.5 8.125H3.25C2.67536 8.125 2.12426 8.35327 1.71794 8.7596C1.31161 9.16593 1.08333 9.71703 1.08333 10.2917V11.375M11.9167 11.375V10.2917C11.9322 9.79963 11.7798 9.31697 11.4844 8.92315C11.1891 8.52932 10.7684 8.24782 10.2917 8.125M9.20833 1.625C9.78297 1.625 10.3341 1.85327 10.7404 2.2596C11.1467 2.66593 11.375 3.21703 11.375 3.79167C11.375 4.3663 11.1467 4.9174 10.7404 5.32373C10.3341 5.73006 9.78297 5.95833 9.20833 5.95833M7.04167 3.79167C7.04167 4.3663 6.81339 4.9174 6.40706 5.32373C6.00074 5.73006 5.44964 5.95833 4.875 5.95833C4.30036 5.95833 3.74926 5.73006 3.34294 5.32373C2.93661 4.9174 2.70833 4.3663 2.70833 3.79167C2.70833 3.21703 2.93661 2.66593 3.34294 2.2596C3.74926 1.85327 4.30036 1.625 4.875 1.625C5.44964 1.625 6.00074 1.85327 6.40706 2.2596C6.81339 2.66593 7.04167 3.21703 7.04167 3.79167Z"
+    />
+  );
+}
+
+export function IconoCandado({ className = "h-[13px] w-[13px]" }: Props) {
+  return (
+    <Trazo
+      tam={13}
+      grosor={0.89375}
+      className={className}
+      d="M4.33333 5.41667V3.79167C4.33333 3.21703 4.56161 2.66593 4.96794 2.2596C5.37426 1.85327 5.92536 1.625 6.5 1.625C7.07464 1.625 7.62574 1.85327 8.03206 2.2596C8.43839 2.66593 8.66667 3.21703 8.66667 3.79167V5.41667M6.5 7.58333V9.20833M3.25 5.41667H9.75C10.0373 5.41667 10.3129 5.5308 10.516 5.73397C10.7192 5.93713 10.8333 6.21268 10.8333 6.5V10.2917C10.8333 10.579 10.7192 10.8545 10.516 11.0577C10.3129 11.2609 10.0373 11.375 9.75 11.375H3.25C2.96268 11.375 2.68713 11.2609 2.48397 11.0577C2.2808 10.8545 2.16667 10.579 2.16667 10.2917V6.5C2.16667 6.21268 2.2808 5.93713 2.48397 5.73397C2.68713 5.5308 2.96268 5.41667 3.25 5.41667Z"
+    />
+  );
+}
+
+// 21×21, grosor 1.4875. El de la marca en la cabecera de Inicio.
+export function IconoLibroAbierto({ className = "h-[21px] w-[21px]" }: Props) {
+  return (
+    <Trazo
+      tam={21}
+      grosor={1.4875}
+      className={className}
+      d="M10.5 17.5C12.25 15.75 14.875 14.875 18.375 15.75V4.375C14.875 3.5 12.25 4.375 10.5 6.125C8.75 4.375 6.125 3.5 2.625 4.375V15.75C6.125 14.875 8.75 15.75 10.5 17.5ZM10.5 6.125V17.5"
+    />
+  );
+}
+
+const ESTRELLA =
+  "M7 1.63333L8.63333 4.92917L12.2675 5.45417L9.63083 8.02083L10.255 11.6375L7 9.93417L3.745 11.6375L4.36917 8.02083L1.7325 5.45417L5.36667 4.92917L7 1.63333Z";
+// Mitad izquierda, para las medias estrellas.
+const MEDIA =
+  "M7 1.63333L5.36667 4.92917L1.7325 5.45417L4.36917 8.02083L3.745 11.6375L7 9.93417V1.63333Z";
+
+export function Estrella({
+  tipo,
+  tam,
+}: {
+  tipo: "llena" | "media" | "vacia";
+  tam: number;
+}) {
+  const borde = tipo === "vacia" ? "#C9BDEB" : "#5B3FE0";
+  return (
+    <svg
+      viewBox="0 0 14 14"
+      width={tam}
+      height={tam}
+      fill="none"
+      className="flex-none"
+      aria-hidden="true"
+    >
+      <path d={ESTRELLA} fill={tipo === "llena" ? "#5B3FE0" : "#FFFFFF"} />
+      {tipo === "media" && <path d={MEDIA} fill="#5B3FE0" />}
+      <path d={ESTRELLA} stroke={borde} strokeWidth="0.875" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// Valoración en medias estrellas. El texto accesible va aparte, porque las
+// estrellas son decorativas: quien use lector de pantalla oye "4,5 de 5".
+export function Estrellas({
+  valor,
+  etiqueta = true,
+  tam = 14,
+}: {
+  valor: number;
+  etiqueta?: boolean;
+  tam?: number;
+}) {
+  const formateado = valor.toFixed(1).replace(".", ",");
+
+  return (
+    <span className="flex items-center gap-[3px]">
+      {[1, 2, 3, 4, 5].map((posicion) => (
+        <Estrella
+          key={posicion}
+          tam={tam}
+          tipo={
+            valor >= posicion ? "llena" : valor >= posicion - 0.5 ? "media" : "vacia"
+          }
+        />
+      ))}
+      {etiqueta && (
+        <span className="text-[10px] font-semibold leading-[13px] text-[#5B3FE0]">
+          {formateado} / 5
+        </span>
+      )}
+      <span className="sr-only">{formateado} de 5</span>
+    </span>
+  );
+}
+
+// Marcador de portada cuando el libro no tiene imagen.
+export function IconoLibro({ className = "h-5 w-5" }: Props) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 19.25c-1.74-1.23-3.9-1.96-6-1.96-.96 0-1.9.14-2.75.4V5.1A8.8 8.8 0 0 1 6 4.5c2.1 0 4.26.73 6 1.96" />
+      <path d="M12 19.25c1.74-1.23 3.9-1.96 6-1.96.96 0 1.9.14 2.75.4V5.1A8.8 8.8 0 0 0 18 4.5c-2.1 0-4.26.73-6 1.96" />
+      <path d="M12 6.46v12.79" />
+    </svg>
+  );
+}

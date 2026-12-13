@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { BarraInferior } from "./barra-inferior";
+import { IconoMas } from "./iconos";
 
 export type Tab = { href: string; etiqueta: string; activa: boolean };
 
@@ -11,25 +12,38 @@ export type Tab = { href: string; etiqueta: string; activa: boolean };
 // empujaría el contenido fuera de pantalla.
 export function Pantalla({
   titulo,
+  subtitulo,
   cabecera = false,
   tabs,
   accion,
   children,
 }: {
-  titulo: string;
+  // Inicio no lleva título: su saludo vive dentro de la tarjeta de
+  // bienvenida, así que la fila de título no se pinta.
+  titulo?: string;
+  subtitulo?: string;
   cabecera?: boolean;
   tabs?: Tab[];
   accion?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-5 px-5 pb-28 pt-6">
+    <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-[15px] px-[22px] pb-28 pt-4">
       {cabecera && <CabeceraIlustrada />}
 
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-[#2B2440]">{titulo}</h1>
-        {accion}
-      </div>
+      {titulo && (
+        <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
+            <h1 className="text-[31px] font-bold leading-[39px] tracking-[-0.8px] text-[#2B2440]">
+              {titulo}
+            </h1>
+            {subtitulo && (
+              <p className="text-[13px] leading-4 text-[#6B7280]">{subtitulo}</p>
+            )}
+          </div>
+          {accion}
+        </div>
+      )}
 
       {tabs && <Tabs tabs={tabs} />}
 
@@ -42,7 +56,7 @@ export function Pantalla({
 
 function CabeceraIlustrada() {
   return (
-    <div className="-mx-5 -mt-6 flex justify-center bg-gradient-to-b from-[#FDEFE2] to-[#FAE0C7] px-5 pb-5 pt-8">
+    <div className="-mx-[22px] -mt-4 flex justify-center bg-gradient-to-b from-[#FDEFE2] to-[#FAE0C7] px-[22px] pb-5 pt-8">
       <Image
         src="/img/ilustracion-home.png"
         alt=""
@@ -56,41 +70,68 @@ function CabeceraIlustrada() {
 }
 
 // Una pantalla sin contenido no se deja en blanco: la ilustración ocupa el
-// hueco y el texto dice qué hacer para llenarlo.
+// hueco, el titular dice qué va a haber aquí y el texto qué hacer para
+// llenarlo.
 export function EstadoVacio({
+  titulo,
   texto,
   accion,
 }: {
+  titulo?: string;
   texto: ReactNode;
   accion?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-4 py-6 text-center">
+    <div className="flex flex-col items-center gap-3 py-8 text-center">
       <Image
         src="/img/ilustracion-home.png"
         alt=""
         width={1152}
         height={864}
-        className="w-full max-w-[11rem]"
+        className="w-full max-w-[13rem]"
       />
-      <p className="max-w-sm text-gray-600">{texto}</p>
-      {accion}
+      {titulo && (
+        <p className="text-[17px] font-bold leading-[22px] text-[#2B2440]">{titulo}</p>
+      )}
+      <p className="max-w-[260px] text-xs leading-4 text-[#6B7280]">{texto}</p>
+      {accion && <div className="pt-1">{accion}</div>}
     </div>
+  );
+}
+
+// Botón morado en píldora: la acción principal de los estados vacíos.
+export function BotonPrincipal({
+  href,
+  children,
+  icono = false,
+}: {
+  href: string;
+  children: ReactNode;
+  icono?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className="inline-flex items-center justify-center gap-[5px] rounded-full bg-[#5B3FE0] px-4 py-[10px] text-xs font-semibold leading-[15px] text-white transition hover:bg-[#4B32C4]"
+    >
+      {icono && <IconoMas />}
+      {children}
+    </Link>
   );
 }
 
 function Tabs({ tabs }: { tabs: Tab[] }) {
   return (
-    <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="-mx-[22px] flex gap-[7px] overflow-x-auto px-[22px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {tabs.map((tab) => (
         <Link
           key={tab.href}
           href={tab.href}
           aria-current={tab.activa ? "page" : undefined}
-          className={`flex-none rounded-full px-4 py-1.5 text-sm font-medium transition ${
+          className={`flex-none rounded-full px-3 py-2 text-xs font-semibold leading-[15px] transition ${
             tab.activa
-              ? "bg-[#5B3FE0] text-white"
-              : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+              ? "bg-[#EDE7FB] text-[#5B3FE0]"
+              : "border border-[#F3F4F6] text-[#6B7280] hover:bg-gray-50"
           }`}
         >
           {tab.etiqueta}

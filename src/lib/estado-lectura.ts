@@ -16,21 +16,20 @@ export function describeEstado(userBook: UserBookEstado): string {
   return 'Abandonado'
 }
 
-// Clases de Tailwind para la etiqueta de estado, a juego con la paleta de
-// las pantallas de acceso (ver acceso.tsx).
+const CHIP = 'w-fit flex-none rounded-full px-2 py-[5px] text-[10px] font-semibold leading-[13px]'
+
+// Clases completas (tamaño y color) de la etiqueta de estado. El diseño
+// reduce los cinco estados a dos tratamientos: lila para lo que sigue
+// vivo —lo quieres, lo tienes, lo estás leyendo— y contorno gris para lo
+// que ya has cerrado. Antes había un color por estado; eran cinco parejas
+// de color que no decían nada que no dijera ya el texto de la etiqueta.
 export function clasesEstado(estado: string): string {
   switch (estado) {
-    case 'Leído':
-      return 'bg-[#EDE7FB] text-[#5B3FE0]'
-    case 'Pendiente':
-      return 'bg-[#FBE3D8] text-[#C25B35]'
-    case 'Lo quiero':
-      return 'bg-[#E1F0EC] text-[#2F6F63]'
     case 'Leyendo':
-      return 'bg-[#FFF3D6] text-[#92650A]'
-    case 'Abandonado':
-      return 'bg-[#F1F1F1] text-[#6B7280]'
+    case 'Pendiente':
+    case 'Lo quiero':
+      return `${CHIP} bg-[#EDE7FB] text-[#5B3FE0]`
     default:
-      return 'bg-[#F1F1F1] text-[#6B7280]'
+      return `${CHIP} border border-[#F3F4F6] text-[#6B7280]`
   }
 }
