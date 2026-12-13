@@ -9,7 +9,8 @@ import {
   type LibroCatalogo,
 } from "@/lib/catalogo";
 import { anadirDesdeCatalogo } from "@/lib/busqueda-actions";
-import { EstadoVacio, Pantalla } from "@/components/pantalla";
+import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
+import { IconoBuscar, IconoChevron, IconoLibro } from "@/components/iconos";
 
 export const instant = false;
 
@@ -31,7 +32,7 @@ const ESTADOS: Record<string, string> = {
 
 export default function BuscarPage({ searchParams }: Props) {
   return (
-    <Pantalla titulo="Buscar">
+    <Pantalla titulo="Buscar" subtitulo="Descubre tu próxima lectura.">
       <Suspense fallback={<p className="text-gray-500">Buscando…</p>}>
         <Resultados searchParams={searchParams} />
       </Suspense>
@@ -65,26 +66,42 @@ async function Resultados({ searchParams }: Props) {
 
   return (
     <>
-      <form action="/buscar" method="get" className="flex gap-2">
+      <form action="/buscar" method="get" className="flex items-center gap-2">
         {destino && <input type="hidden" name="estado" value={destino} />}
-        <input
-          type="search"
-          name="q"
-          defaultValue={q}
-          placeholder="Título, autor o ISBN…"
-          className="flex-1 rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 focus:border-[#5B3FE0] focus:outline-none"
-        />
+        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-full bg-[#F3F4F6] px-[14px] py-[11px] focus-within:ring-2 focus-within:ring-[#5B3FE0]">
+          <span className="flex-none text-[#9CA3AF]">
+            <IconoBuscar />
+          </span>
+          <input
+            type="search"
+            name="q"
+            defaultValue={q}
+            aria-label="Título, autor o ISBN"
+            placeholder="Título, autor o ISBN…"
+            className="min-w-0 flex-1 bg-transparent text-[13px] leading-4 text-[#2B2440] placeholder:text-[#9CA3AF] focus:outline-none"
+          />
+        </div>
         <button
           type="submit"
-          className="rounded-full bg-[#5B3FE0] px-4 py-2 font-medium text-white transition hover:bg-[#4B32C4]"
+          className="flex-none rounded-full bg-[#5B3FE0] px-4 py-[11px] text-xs font-semibold leading-[15px] text-white transition hover:bg-[#4B32C4]"
         >
           Buscar
         </button>
       </form>
 
+      {q.length > 0 && (
+        <p className="flex flex-wrap items-center gap-2 text-[11px] leading-[14px] text-[#6B7280]">
+          Resultados para
+          <span className="rounded-full bg-[#EDE7FB] px-2 py-1 text-[11px] font-semibold text-[#5B3FE0]">
+            {q}
+          </span>
+        </p>
+      )}
+
       {destino && (
-        <p className="text-sm text-gray-500">
-          Lo que elijas se añadirá a <strong className="font-medium text-[#2B2440]">{ESTADOS[destino]}</strong>.
+        <p className="text-[11px] leading-[14px] text-[#6B7280]">
+          Lo que elijas se añadirá a{" "}
+          <strong className="font-semibold text-[#2B2440]">{ESTADOS[destino]}</strong>.
         </p>
       )}
 
@@ -96,56 +113,65 @@ async function Resultados({ searchParams }: Props) {
         </p>
       )}
 
-      <p className="text-sm text-gray-500">
+      <p className="text-[11px] leading-[14px] text-[#6B7280]">
         ¿Tienes el libro en la mano?{" "}
-        <Link href="/libros/por-isbn" className="font-medium text-[#5B3FE0] hover:underline">
+        <Link href="/libros/por-isbn" className="font-semibold text-[#5B3FE0] hover:underline">
           Busca por ISBN
         </Link>
         .
       </p>
 
       {q.length > 0 && q.length < 2 && (
-        <p className="text-gray-500">Escribe al menos 2 caracteres.</p>
+        <p className="text-[13px] leading-4 text-[#6B7280]">Escribe al menos 2 caracteres.</p>
       )}
 
       {q.length === 0 && (
-        <EstadoVacio texto="Escribe un título o un autor. Buscaremos primero en Libralia y, si no está, en el catálogo de Google Books." />
+        <EstadoVacio
+          titulo="Descubre tu próxima lectura"
+          texto="Escribe un título o un autor. Buscaremos primero en Libralia y, si no está, en el catálogo de Google Books."
+        />
       )}
 
       {propios.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium text-gray-700">En Libralia</h2>
-          <ul className="flex flex-col gap-3">
-            {propios.map((obra) => (
-              <li key={obra.id}>
+          <CabeceraSeccion titulo="En Libralia" total={propios.length} />
+          <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
+            {propios.map((obra, indice) => (
+              <li
+                key={obra.id}
+                className={indice > 0 ? "border-t border-[#F3F4F6]" : undefined}
+              >
                 <Link
                   href={`/libros/${obra.id}`}
-                  className="flex items-center gap-3 rounded-2xl border border-gray-100 p-3 transition hover:border-gray-200 hover:bg-gray-50"
+                  className="flex items-center gap-[10px] py-[9px] transition hover:opacity-80"
                 >
-                  <div className="flex h-14 w-10 flex-none items-center justify-center rounded-lg bg-[#EDE7FB]">
-                    <BookIcon />
+                  <div className="flex h-[63px] w-[45px] flex-none items-center justify-center rounded-[5px] bg-[#EDE7FB] text-[#5B3FE0]">
+                    <IconoLibro />
                   </div>
-                  <div className="flex min-w-0 flex-col">
-                    <span className="truncate font-medium text-[#2B2440]">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
                       {obra.title_es || obra.original_title}
-                      {obra.first_year ? ` (${obra.first_year})` : ""}
+                      {obra.first_year ? ` · ${obra.first_year}` : ""}
                     </span>
                     {obra.title_es && obra.title_es !== obra.original_title && (
-                      <span className="truncate text-sm text-gray-500">
+                      <span className="truncate text-[11px] leading-[14px] text-[#6B7280]">
                         {obra.original_title}
                       </span>
                     )}
                   </div>
+                  <span className="flex-none text-[#9CA3AF]">
+                    <IconoChevron />
+                  </span>
                 </Link>
               </li>
             ))}
           </ul>
           {!consultarFuera && (
-            <p className="text-sm text-gray-500">
+            <p className="text-[11px] leading-[14px] text-[#6B7280]">
               ¿No es ninguno?{" "}
               <Link
                 href={enlaceBuscar(q, destino, true)}
-                className="font-medium text-[#5B3FE0] hover:underline"
+                className="font-semibold text-[#5B3FE0] hover:underline"
               >
                 Buscar también en Google Books
               </Link>
@@ -157,15 +183,18 @@ async function Resultados({ searchParams }: Props) {
 
       {consultarFuera && externos.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium text-gray-700">En el catálogo de Google Books</h2>
-          <ul className="flex flex-col gap-3">
-            {externos.map((libro) => (
-              <li key={`${libro.provider}-${libro.externalId}`}>
+          <CabeceraSeccion titulo="En el catálogo de Google Books" total={externos.length} />
+          <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
+            {externos.map((libro, indice) => (
+              <li
+                key={`${libro.provider}-${libro.externalId}`}
+                className={indice > 0 ? "border-t border-[#F3F4F6]" : undefined}
+              >
                 <FichaExterna libro={libro} estado={destino} />
               </li>
             ))}
           </ul>
-          <p className="text-sm text-gray-500">
+          <p className="text-[11px] leading-[14px] text-[#6B7280]">
             Al añadirlo se guarda en Libralia para todo el mundo, con su procedencia.
           </p>
         </section>
@@ -173,20 +202,21 @@ async function Resultados({ searchParams }: Props) {
 
       {q.length >= 2 && propios.length === 0 && externos.length === 0 && (
         <EstadoVacio
+          titulo="Sin resultados"
           texto={`No hemos encontrado nada para «${q}», ni aquí ni en Google Books.`}
           accion={
-            <Link
+            <BotonPrincipal
               href={`/libros/nuevo?titulo=${encodeURIComponent(q)}${destino ? `&estado=${destino}` : ""}`}
-              className="rounded-full bg-[#5B3FE0] px-5 py-2.5 font-medium text-white transition hover:bg-[#4B32C4]"
+              icono
             >
               Añadirlo a mano
-            </Link>
+            </BotonPrincipal>
           }
         />
       )}
 
       {q.length >= 2 && externos.length > 0 && (
-        <p className="text-sm text-gray-500">
+        <p className="text-[11px] leading-[14px] text-[#6B7280]">
           ¿Sigue sin aparecer?{" "}
           <Link
             href={`/libros/nuevo?titulo=${encodeURIComponent(q)}${destino ? `&estado=${destino}` : ""}`}
@@ -216,10 +246,7 @@ function FichaExterna({
   estado: string | undefined;
 }) {
   return (
-    <form
-      action={anadirDesdeCatalogo}
-      className="flex items-center gap-3 rounded-2xl border border-gray-100 p-3"
-    >
+    <form action={anadirDesdeCatalogo} className="flex items-center gap-[10px] py-[9px]">
       <input type="hidden" name="provider" value={libro.provider} />
       <input type="hidden" name="external_id" value={libro.externalId} />
       <input type="hidden" name="title" value={libro.title} />
@@ -233,31 +260,36 @@ function FichaExterna({
       {estado && <input type="hidden" name="estado" value={estado} />}
 
       {libro.coverUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
+        // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
         <img
           src={libro.coverUrl}
           alt=""
-          className="h-16 w-12 flex-none rounded-lg object-cover"
+          className="h-[63px] w-[45px] flex-none rounded-[5px] object-cover"
         />
       ) : (
-        <div className="flex h-16 w-12 flex-none items-center justify-center rounded-lg bg-[#EDE7FB]">
-          <BookIcon />
+        <div className="flex h-[63px] w-[45px] flex-none items-center justify-center rounded-[5px] bg-[#EDE7FB] text-[#5B3FE0]">
+          <IconoLibro />
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate font-medium text-[#2B2440]">{libro.title}</span>
-        <span className="truncate text-sm text-gray-500">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
+          {libro.title}
+        </span>
+        <span className="truncate text-[11px] leading-[14px] text-[#6B7280]">
           {libro.authors.join(", ") || "Autor desconocido"}
+          {libro.year ? ` · ${libro.year}` : ""}
         </span>
-        <span className="truncate text-xs text-gray-400">
-          {[libro.publisher, libro.year].filter(Boolean).join(" · ") || "Sin más datos"}
-        </span>
+        {libro.publisher && (
+          <span className="truncate text-[10px] leading-[13px] text-[#9CA3AF]">
+            {libro.publisher}
+          </span>
+        )}
       </div>
 
       <button
         type="submit"
-        className="flex-none rounded-full bg-[#5B3FE0] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#4B32C4]"
+        className="flex-none rounded-full border border-[#DAD2F8] px-3 py-2 text-xs font-semibold leading-[15px] text-[#5B3FE0] transition hover:bg-[#F6F0FF]"
       >
         Añadir
       </button>
@@ -265,22 +297,14 @@ function FichaExterna({
   );
 }
 
-function BookIcon() {
+// Cabecera de bloque de resultados: título a la izquierda y cuántos hay a
+// la derecha, para saber de un vistazo si merece la pena mirar fuera.
+function CabeceraSeccion({ titulo, total }: { titulo: string; total: number }) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      className="h-5 w-5"
-      fill="none"
-      stroke="#5B3FE0"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 19.25c-1.74-1.23-3.9-1.96-6-1.96-.96 0-1.9.14-2.75.4V5.1A8.8 8.8 0 0 1 6 4.5c2.1 0 4.26.73 6 1.96" />
-      <path d="M12 19.25c1.74-1.23 3.9-1.96 6-1.96.96 0 1.9.14 2.75.4V5.1A8.8 8.8 0 0 0 18 4.5c-2.1 0-4.26.73-6 1.96" />
-      <path d="M12 6.46v12.79" />
-    </svg>
+    <div className="flex items-baseline justify-between gap-2">
+      <h2 className="text-[17px] font-bold leading-[22px] text-[#2B2440]">{titulo}</h2>
+      <span className="flex-none text-[11px] leading-[14px] text-[#9CA3AF]">{total}</span>
+    </div>
   );
 }
 
