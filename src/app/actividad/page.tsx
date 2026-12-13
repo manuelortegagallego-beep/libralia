@@ -4,14 +4,15 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
-import { EstadoVacio, Pantalla } from "@/components/pantalla";
+import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
+import { Estrellas, IconoLibro } from "@/components/iconos";
 
 // La actividad depende de quién ha iniciado sesión y de sus contactos: nunca es estática.
 export const instant = false;
 
 export default function ActividadPage() {
   return (
-    <Pantalla titulo="Actividad">
+    <Pantalla titulo="Actividad" subtitulo="Lo último de tu círculo lector.">
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Lista />
       </Suspense>
@@ -84,20 +85,14 @@ async function Lista() {
   if (eventos.length === 0) {
     return (
       <EstadoVacio
+        titulo="Aquí leerás a los tuyos"
         texto={
           <>
-            Todavía no hay nada aquí: aparecerá la actividad de tus contactos
-            que hayan activado &quot;compartir actividad&quot; en su perfil.
+            Aparecerá la actividad de tus contactos que hayan activado
+            &quot;compartir actividad&quot; en su perfil.
           </>
         }
-        accion={
-          <Link
-            href="/contactos"
-            className="rounded-full bg-[#5B3FE0] px-5 py-2.5 font-medium text-white transition hover:bg-[#4B32C4]"
-          >
-            Buscar contactos
-          </Link>
-        }
+        accion={<BotonPrincipal href="/contactos">Buscar contactos</BotonPrincipal>}
       />
     );
   }
@@ -111,82 +106,96 @@ async function Lista() {
   );
 
   return (
-    <ul className="flex flex-col gap-3">
-      {eventos.map((ev) => {
-        const portada = portadas.get(ev.work_id) ?? null;
-        const nombre = ev.actor_display_name || `@${ev.actor_username}`;
+    <>
+      <div className="flex items-start justify-between gap-2">
+        <h2 className="text-[15px] font-bold leading-[19px] text-[#2B2440]">De tus contactos</h2>
+        <span className="flex-none text-[11px] font-medium leading-[14px] text-[#6B7280]">
+          Más reciente
+        </span>
+      </div>
 
-        return (
-          <li
-            key={`${ev.kind}-${ev.event_id}`}
-            className="flex gap-3 rounded-2xl border border-gray-100 p-3 text-sm"
-          >
-            <Link href={`/libros/${ev.work_id}`} className="flex-none" aria-hidden tabIndex={-1}>
-              {portada ? (
-                // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
-                <img src={portada} alt="" className="h-20 w-14 rounded-lg object-cover" />
-              ) : (
-                <div className="flex h-20 w-14 items-center justify-center rounded-lg bg-[#EDE7FB]">
-                  <IconoLibro />
-                </div>
-              )}
-            </Link>
+      <ul className="flex flex-col gap-[18px]">
+        {eventos.map((ev) => {
+          const portada = portadas.get(ev.work_id) ?? null;
+          const nombre = ev.actor_display_name || `@${ev.actor_username}`;
 
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
+          return (
+            <li
+              key={`${ev.kind}-${ev.event_id}`}
+              className="flex flex-col gap-[9px] rounded-2xl border border-[#F3F4F6] px-[11px] py-[10px]"
+            >
               <div className="flex items-center gap-2">
                 <span
                   aria-hidden
-                  className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#EDE7FB] text-xs font-medium text-[#5B3FE0]"
+                  className="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-full bg-[#EDE7FB] text-xs font-bold leading-[15px] text-[#5B3FE0]"
                 >
                   {inicial(nombre)}
                 </span>
                 <Link
                   href={`/perfil/${ev.actor_username}`}
-                  className="truncate font-medium text-[#2B2440] hover:underline"
+                  className="min-w-0 flex-1 truncate text-[13px] font-bold leading-4 text-[#2B2440] hover:underline"
                 >
                   {nombre}
                 </Link>
                 <time
                   dateTime={ev.event_at}
                   title={new Date(ev.event_at).toLocaleString("es-ES")}
-                  className="flex-none text-xs text-gray-400"
+                  className="flex-none text-[11px] leading-[14px] text-[#6B7280]"
                 >
                   {hace(ev.event_at)}
                 </time>
               </div>
 
-              <p className="text-gray-700">
-                {describir(ev)}{" "}
-                <Link
-                  href={`/libros/${ev.work_id}`}
-                  className="font-medium text-[#5B3FE0] hover:underline"
-                >
-                  {ev.titulo}
-                </Link>
-              </p>
-
-              {ev.kind === "lectura" && ev.rating && (
-                <span className="text-gray-600">{describeRating(ev.rating)}</span>
-              )}
-              {ev.kind === "lectura" && ev.review && (
-                <div className="text-gray-600">
-                  {ev.contains_spoilers ? (
-                    <details>
-                      <summary className="cursor-pointer text-gray-500">
-                        Contiene spoilers · mostrar reseña
-                      </summary>
-                      <p className="mt-1 whitespace-pre-wrap">{ev.review}</p>
-                    </details>
+              <div className="flex items-start gap-[9px]">
+                <Link href={`/libros/${ev.work_id}`} className="flex-none" aria-hidden tabIndex={-1}>
+                  {portada ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
+                    <img
+                      src={portada}
+                      alt=""
+                      className="h-[58px] w-[41px] rounded-[5px] object-cover"
+                    />
                   ) : (
-                    <p className="whitespace-pre-wrap">{ev.review}</p>
+                    <div className="flex h-[58px] w-[41px] items-center justify-center rounded-[5px] bg-[#EDE7FB] text-[#5B3FE0]">
+                      <IconoLibro className="h-4 w-4" />
+                    </div>
+                  )}
+                </Link>
+
+                <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                  <p className="text-[11px] font-medium leading-[14px] text-[#6B7280]">
+                    {describir(ev)}
+                  </p>
+                  <Link
+                    href={`/libros/${ev.work_id}`}
+                    className="text-[13px] font-bold leading-4 text-[#2B2440] hover:underline"
+                  >
+                    {ev.titulo}
+                  </Link>
+
+                  {ev.kind === "lectura" && ev.rating && <Estrellas valor={ev.rating} />}
+
+                  {ev.kind === "lectura" && ev.review && (
+                    <div className="text-[11px] leading-[14px] text-[#555064]">
+                      {ev.contains_spoilers ? (
+                        <details>
+                          <summary className="cursor-pointer text-[#6B7280]">
+                            Contiene spoilers · mostrar reseña
+                          </summary>
+                          <p className="mt-1 whitespace-pre-wrap">«{ev.review}»</p>
+                        </details>
+                      ) : (
+                        <p className="whitespace-pre-wrap">«{ev.review}»</p>
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
@@ -233,41 +242,18 @@ function hace(iso: string): string {
   return new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
 }
 
-function IconoLibro() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="h-5 w-5"
-      fill="none"
-      stroke="#5B3FE0"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 19.25c-1.74-1.23-3.9-1.96-6-1.96-.96 0-1.9.14-2.75.4V5.1A8.8 8.8 0 0 1 6 4.5c2.1 0 4.26.73 6 1.96" />
-      <path d="M12 19.25c1.74-1.23 3.9-1.96 6-1.96.96 0 1.9.14 2.75.4V5.1A8.8 8.8 0 0 0 18 4.5c-2.1 0-4.26.73-6 1.96" />
-      <path d="M12 6.46v12.79" />
-    </svg>
-  );
-}
-
+// El nombre del contacto ya va en su propia línea, así que la frase empieza
+// por el verbo y en pasado, como en el diseño ("Terminó de leer").
 function describir(ev: Evento): string {
   if (ev.kind === "alta") {
     if (ev.reading_status === "to_read") {
-      return ev.ownership === "owned" ? "tiene pendiente" : "quiere leer";
+      return ev.ownership === "owned" ? "Lo tiene pendiente" : "Quiere leer";
     }
-    if (ev.reading_status === "reading") return "ha añadido a su biblioteca";
-    if (ev.reading_status === "read") return "ha añadido a su biblioteca (ya leído)";
-    return "ha añadido a su biblioteca (abandonado)";
+    if (ev.reading_status === "reading") return "Añadió a su biblioteca";
+    if (ev.reading_status === "read") return "Añadió a su biblioteca (ya leído)";
+    return "Añadió a su biblioteca (abandonado)";
   }
-  if (ev.outcome === "reading") return "ha empezado a leer";
-  if (ev.outcome === "finished") return "ha terminado";
-  return "ha abandonado";
-}
-
-function describeRating(rating: number): string {
-  const llenas = Math.floor(rating);
-  const media = rating % 1 !== 0;
-  return "★".repeat(llenas) + (media ? "½" : "");
+  if (ev.outcome === "reading") return "Empezó a leer";
+  if (ev.outcome === "finished") return "Terminó de leer";
+  return "Abandonó";
 }
