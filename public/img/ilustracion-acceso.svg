@@ -1,0 +1,78 @@
+<svg width="312" height="216" viewBox="0 0 312 216" fill="none" xmlns="http://www.w3.org/2000/svg">
+
+<g id="01 &#194;&#183; Bienvenida">
+
+<g id="Contenido de Bienvenida">
+<g id="Ilustraci&#195;&#179;n &#194;&#183; Rinc&#195;&#179;n de lectura">
+<g id="Generated illustration">
+<g id="Frame">
+<g id="baseline">
+<path id="Vector" opacity="0.25" d="M10 201C77 200 130 202 192 201C254 200 274 201 303 200" stroke-linecap="round" stroke="#2B2440"/>
+</g>
+<g id="plant">
+<g id="plant-stems">
+<path id="Vector_2" d="M49 139C48 111 50 77 60 43M49 117C37 104 29 91 25 75M51 98C65 83 76 76 87 66M54 73C43 62 39 48 38 34" stroke-width="2.4" stroke-linecap="round" stroke="#687E66"/>
+</g>
+<g id="plant-leaves">
+<path id="Vector_3" d="M58 55C44 44 47 23 66 12C75 29 76 44 58 55Z" fill="#93A58A"/>
+<path id="Vector_4" d="M43 58C23 58 12 42 14 25C35 26 47 36 43 58Z" fill="#A4B19A"/>
+<path id="Vector_5" d="M55 82C52 61 70 43 92 45C91 66 77 81 55 82Z" fill="#819779"/>
+<path id="Vector_6" d="M33 96C13 93 6 77 9 61C30 62 41 76 33 96Z" fill="#9EAD93"/>
+<path id="Vector_7" d="M51 114C54 92 77 84 97 91C88 110 72 121 51 114Z" fill="#8EA384"/>
+<path id="Vector_8" d="M59 48L65 23M38 50L22 33M61 75L82 54M29 87L15 70M59 109L86 96" stroke-linecap="round" stroke="#687E66"/>
+</g>
+<g id="terracotta-pot">
+<path id="Vector_9" d="M24 131H77L71 182C70 190 61 194 49 194C37 194 29 189 28 182L24 131Z" fill="#C77E62"/>
+<path id="Vector_10" d="M61 135L77 133L71 182C70 188 65 191 59 193C63 173 63 153 61 135Z" fill="#AD634F"/>
+<path id="Vector_11" d="M22 127C36 125 63 125 78 127L77 138C63 141 36 140 23 138L22 127Z" fill="#D99576"/>
+<path id="Vector_12" d="M25 128C38 126 63 126 75 128C64 132 37 132 25 128Z" fill="#825C4B"/>
+<path id="Vector_13" d="M49 129V119" stroke-width="2.4" stroke-linecap="round" stroke="#687E66"/>
+</g>
+</g>
+<g id="bottom-book">
+<path id="Vector_14" d="M63 172L263 174C268 174 270 178 270 184L269 196C269 199 266 201 262 201L62 199C55 199 52 194 52 186C52 177 56 172 63 172Z" fill="#5B3FE0"/>
+<path id="Vector_15" d="M72 178L264 180L263 195L71 193C67 189 67 182 72 178Z" fill="#FFF6E8"/>
+<path id="Vector_16" d="M77 182L257 184M77 187L259 189M80 190L249 192" stroke-width="0.8" stroke-linecap="round" stroke="#CCBCA9"/>
+<path id="Vector_17" d="M63 178C59 183 59 189 62 193" stroke-width="1.2" stroke-linecap="round" stroke="#AB94EB"/>
+</g>
+<g id="middle-book">
+<path id="Vector_18" d="M78 143L253 141C261 141 264 147 264 155V164C264 170 260 174 254 174L76 176C73 176 71 174 71 171V149C71 145 74 143 78 143Z" fill="#AB94EB"/>
+<path id="Vector_19" d="M77 149L245 147C249 154 249 162 245 168L77 170C79 164 79 155 77 149Z" fill="#FFF6E8"/>
+<path id="Vector_20" d="M84 153L239 151M84 158L241 156M84 163L239 161M83 166L229 164" stroke-width="0.8" stroke-linecap="round" stroke="#D1BDAF"/>
+<path id="Vector_21" d="M247 146C252 152 253 163 248 169H256C260 165 260 151 255 146H247Z" fill="#9276D3"/>
+<path id="Vector_22" d="M112 158H126V184L119 179L112 184V158Z" fill="#C77E62"/>
+<path id="Vector_23" d="M115 162V177" stroke-width="0.8" stroke="#AD634F"/>
+</g>
+<g id="top-book">
+<path id="Vector_24" d="M68 109L245 115C250 115 253 117 253 121L252 141C252 145 249 147 244 147L67 141C60 141 58 135 58 125C58 114 61 109 68 109Z" fill="#5B3FE0"/>
+<path id="Vector_25" d="M75 116L247 122L246 141L74 135C69 130 70 120 75 116Z" fill="#FFF6E8"/>
+<path id="Vector_26" d="M67 109L245 115C249 115 252 117 253 121L73 115C68 115 65 119 65 124V131C62 128 62 113 67 109Z" fill="#AB94EB"/>
+<path id="Vector_27" d="M79 121L241 127M78 126L240 132M80 131L238 137" stroke-width="0.8" stroke-linecap="round" stroke="#CDBCA9"/>
+<path id="Vector_28" d="M64 133C65 136 67 137 71 137" stroke-width="1.1" stroke-linecap="round" stroke="#AB94EB"/>
+</g>
+<g id="espresso">
+<path id="Vector_29" d="M290 166C306 160 307 181 291 182L290 177C300 177 300 168 291 171L290 166Z" fill="#FFF6E8" stroke-width="1.5" stroke="#CDBEAB"/>
+<path id="Vector_30" d="M262 194C270 191 291 191 300 194C298 200 267 202 262 194Z" fill="#FFF6E8" stroke="#CDBEAB"/>
+<path id="Vector_31" d="M267 164H294L292 183C291 189 286 192 280 192C274 192 270 189 269 184L267 164Z" fill="#FFF6E8" stroke="#CDBEAB"/>
+<path id="Vector_32" d="M293 169L291 183C290 188 287 190 283 191C287 186 288 178 288 170L293 169Z" fill="#E9D7BD"/>
+<path id="Vector_33" d="M280.5 168.5C287.956 168.5 294 166.485 294 164C294 161.515 287.956 159.5 280.5 159.5C273.044 159.5 267 161.515 267 164C267 166.485 273.044 168.5 280.5 168.5Z" fill="#E9D7BD" stroke="#CDBEAB"/>
+<path id="Vector_34" d="M280.5 167.5C286.023 167.5 290.5 166.381 290.5 165C290.5 163.619 286.023 162.5 280.5 162.5C274.977 162.5 270.5 163.619 270.5 165C270.5 166.381 274.977 167.5 280.5 167.5Z" fill="#79533F"/>
+<path id="Vector_35" opacity="0.75" d="M278 153C267 143 291 140 285 131C282 126 275 130 277 135C280 141 297 127 287 117" stroke-width="1.6" stroke-linecap="round" stroke="#AB94EB"/>
+</g>
+<g id="sparkles">
+<path id="Vector_36" d="M125 54C126 65 129 69 138 71C128 73 126 77 124 87C123 77 120 73 111 71C121 69 123 64 125 54Z" fill="#9980CD"/>
+<path id="Vector_37" d="M245 76C246 83 249 86 255 87C248 89 246 91 245 99C243 91 241 89 234 87C241 85 243 83 245 76Z" fill="#AB94EB"/>
+</g>
+</g>
+</g>
+</g>
+</g>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_1" x1="67.5812" y1="2.43754" x2="639.008" y2="413.178" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FDEFE2"/>
+<stop offset="0.5" stop-color="#FAE0C7"/>
+<stop offset="1" stop-color="#F6D4AE"/>
+</linearGradient>
+</defs>
+</svg>

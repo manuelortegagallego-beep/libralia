@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { BOTON_ACCESO } from '@/components/acceso'
 
 export function BotonGoogle() {
   const [cargando, setCargando] = useState(false)
@@ -28,15 +29,13 @@ export function BotonGoogle() {
         type="button"
         onClick={entrar}
         disabled={cargando}
-        className="flex w-full items-center justify-center gap-3 rounded-full bg-[#1C1B1F] px-5 py-3 font-medium text-white transition hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B3FE0] disabled:opacity-50"
+        className={`${BOTON_ACCESO} flex items-center justify-center gap-[9px] bg-[#201D25] text-white hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B3FE0]`}
       >
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white">
-          <GoogleG />
-        </span>
+        <GoogleG />
         {cargando ? 'Conectando…' : 'Continuar con Google'}
       </button>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-[11px] leading-[14px] text-red-600">
           {error}
         </p>
       )}
@@ -46,7 +45,7 @@ export function BotonGoogle() {
 
 function GoogleG() {
   return (
-    <svg viewBox="0 0 18 18" className="h-3.5 w-3.5" aria-hidden="true">
+    <svg viewBox="0 0 18 18" className="h-[18px] w-[18px] flex-none" aria-hidden="true">
       <path
         fill="#4285F4"
         d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.9c1.7-1.57 2.7-3.88 2.7-6.62Z"

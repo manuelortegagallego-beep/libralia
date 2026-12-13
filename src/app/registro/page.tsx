@@ -4,29 +4,38 @@ import Link from 'next/link'
 import { useActionState } from 'react'
 import { signup } from '@/lib/auth-actions'
 import { BotonGoogle } from '@/components/boton-google'
-import { IlustracionAcceso, Marca, MarcoAcceso } from '@/components/acceso'
+import {
+  BOTON_ACCESO,
+  BotonVolver,
+  CAMPO_ACCESO,
+  ETIQUETA_ACCESO,
+  Marca,
+  MarcoAcceso,
+  SeparadorAcceso,
+  TarjetaAcceso,
+} from '@/components/acceso'
+
+const AYUDA = 'text-[11px] leading-[14px] text-[#6B7280]'
 
 export default function RegistroPage() {
   const [state, action, pending] = useActionState(signup, undefined)
 
   return (
     <MarcoAcceso>
+      <BotonVolver />
+
+      <div className="flex flex-col pb-5 pt-1">
         <Marca />
-        <IlustracionAcceso />
+      </div>
 
-        <div className="w-full">
-          <BotonGoogle />
-        </div>
+      <TarjetaAcceso titulo="Crear cuenta" subtitulo="Empieza a guardar lo que lees.">
+        <BotonGoogle />
 
-        <div className="flex w-full items-center gap-3 text-sm text-[#2B2440]/50">
-          <div className="h-px flex-1 bg-[#2B2440]/15" />
-          <h1 className="font-medium">Crea tu cuenta con tu email</h1>
-          <div className="h-px flex-1 bg-[#2B2440]/15" />
-        </div>
+        <SeparadorAcceso>Crea tu cuenta con tu email</SeparadorAcceso>
 
-        <form action={action} className="flex w-full flex-col gap-4">
-          <div className="flex flex-col gap-1 text-left">
-            <label htmlFor="username" className="text-sm font-medium text-[#2B2440]">
+        <form action={action} className="flex w-full flex-col gap-[10px]">
+          <div className="flex flex-col gap-[6px]">
+            <label htmlFor="username" className={ETIQUETA_ACCESO}>
               Nombre de usuario
             </label>
             <input
@@ -38,16 +47,17 @@ export default function RegistroPage() {
               maxLength={30}
               pattern="[a-z0-9_]{3,30}"
               title="Minúsculas, números o guion bajo (3 a 30 caracteres)"
+              placeholder="martalee"
               required
-              className="rounded-xl border border-[#E7CDA0] bg-[#FFFBF5] px-3 py-2 text-[#2B2440] focus:border-[#5B3FE0] focus:outline-none"
+              className={CAMPO_ACCESO}
             />
-            <p className="text-xs text-[#2B2440]/50">
+            <p className={AYUDA}>
               Minúsculas, números o &quot;_&quot;. Entre 3 y 30 caracteres.
             </p>
           </div>
 
-          <div className="flex flex-col gap-1 text-left">
-            <label htmlFor="email" className="text-sm font-medium text-[#2B2440]">
+          <div className="flex flex-col gap-[6px]">
+            <label htmlFor="email" className={ETIQUETA_ACCESO}>
               Email
             </label>
             <input
@@ -55,13 +65,14 @@ export default function RegistroPage() {
               name="email"
               type="email"
               autoComplete="email"
+              placeholder="marta@ejemplo.com"
               required
-              className="rounded-xl border border-[#E7CDA0] bg-[#FFFBF5] px-3 py-2 text-[#2B2440] focus:border-[#5B3FE0] focus:outline-none"
+              className={CAMPO_ACCESO}
             />
           </div>
 
-          <div className="flex flex-col gap-1 text-left">
-            <label htmlFor="password" className="text-sm font-medium text-[#2B2440]">
+          <div className="flex flex-col gap-[6px]">
+            <label htmlFor="password" className={ETIQUETA_ACCESO}>
               Contraseña
             </label>
             <input
@@ -70,14 +81,15 @@ export default function RegistroPage() {
               type="password"
               autoComplete="new-password"
               minLength={6}
+              placeholder="Tu contraseña"
               required
-              className="rounded-xl border border-[#E7CDA0] bg-[#FFFBF5] px-3 py-2 text-[#2B2440] focus:border-[#5B3FE0] focus:outline-none"
+              className={CAMPO_ACCESO}
             />
-            <p className="text-xs text-[#2B2440]/50">Al menos 6 caracteres.</p>
+            <p className={AYUDA}>Al menos 6 caracteres.</p>
           </div>
 
           {state?.error && (
-            <p role="alert" className="text-sm text-red-600">
+            <p role="alert" className="text-[11px] leading-[14px] text-red-600">
               {state.error}
             </p>
           )}
@@ -85,18 +97,19 @@ export default function RegistroPage() {
           <button
             type="submit"
             disabled={pending}
-            className="rounded-full bg-[#5B3FE0] px-4 py-3 font-medium text-white transition hover:bg-[#4B32C4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B3FE0] disabled:opacity-50"
+            className={`${BOTON_ACCESO} bg-[#5B3FE0] text-white hover:bg-[#4B32C4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B3FE0]`}
           >
             {pending ? 'Creando cuenta…' : 'Crear cuenta'}
           </button>
         </form>
+      </TarjetaAcceso>
 
-        <p className="text-sm text-[#2B2440]/70">
-          ¿Ya tienes cuenta?{' '}
-          <Link href="/login" className="font-medium text-[#5B3FE0] hover:underline">
-            Inicia sesión
-          </Link>
-        </p>
+      <p className="flex justify-center gap-[5px] pt-[17px] text-[13px] leading-4">
+        <span className="font-medium text-[#2B2440]">¿Ya tienes cuenta?</span>
+        <Link href="/login" className="font-bold text-[#5B3FE0] hover:underline">
+          Iniciar sesión
+        </Link>
+      </p>
     </MarcoAcceso>
   )
 }
