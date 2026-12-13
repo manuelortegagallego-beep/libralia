@@ -1,11 +1,12 @@
 'use server'
 
 import { redirect } from 'next/navigation'
+import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { normalizarIsbn } from '@/lib/catalogo'
 import { esPrimeraSesionDeLectura, redirigirSegunCompartir } from '@/lib/compartir-feed'
 
-export type LibroState = { error?: string } | undefined
+export type LibroState = { error?: string; ok?: boolean } | undefined
 
 const IDIOMA_RE = /^[a-z]{2,3}$/
 const VISIBILIDADES = ['private', 'contacts', 'public'] as const
@@ -412,6 +413,120 @@ export async function registrarLectura(
   }
 
   await redirigirSegunCompartir(supabase, user.id, workId, 'leido', primeraSesion)
+}
+
+// --- Editar la última lectura desde la ficha ---------------------------------
+// La ficha enseña valoración, reseña, nota personal y visibilidad de la lectura
+// más reciente y las deja cambiar de una vez ("Guardar cambios"). No crea
+// lecturas ni toca el estado: para eso están los botones de estado y /leido.
+// Las validaciones son las mismas que en registrarLectura; la fecha no se toca.
+
+const MENSAJE_SOLO_TERMINADA =
+  'Solo se puede valorar, reseñar y anotar una lectura terminada: márcalo antes como leído.'
+
+export async function guardarLectura(
+  workId: string,
+  _prevState: LibroState,
+  formData: FormData
+): Promise<LibroState> {
+  const ratingRaw = String(formData.get('rating') ?? '').trim()
+  const review = String(formData.get('review') ?? '').trim()
+  const personalNote = String(formData.get('personal_note') ?? '').trim()
+  const visibilidadRaw = String(formData.get('visibility') ?? '').trim()
+  const spoilers = formData.get('contains_spoilers') === 'on'
+
+  let rating: number | null = null
+  if (ratingRaw) {
+    const n = Number(ratingRaw)
+    if (!Number.isFinite(n) || n < 0.5 || n > 5 || Math.round(n * 2) !== n * 2) {
+      return { error: 'La valoración debe ser de entre 0,5 y 5 estrellas.' }
+    }
+    rating = n
+  }
+
+  if (review.length > 10000) {
+    return { error: 'La reseña es demasiado larga (máximo 10 000 caracteres).' }
+  }
+  if (personalNote.length > 2000) {
+    return { error: 'La nota personal es demasiado larga (máximo 2000 caracteres).' }
+  }
+
+  let visibilidad: Visibilidad | null = null
+  if (visibilidadRaw) {
+    if (!esVisibilidad(visibilidadRaw)) {
+      return { error: 'Visibilidad no válida.' }
+    }
+    visibilidad = visibilidadRaw
+  }
+
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    redirect('/login')
+  }
+
+  const { data: userBook } = await supabase
+    .from('user_books')
+    .select('id')
+    .eq('work_id', workId)
+    .eq('user_id', user.id)
+    .maybeSingle()
+
+  if (!userBook) {
+    return { error: 'Añade antes el libro a tu biblioteca.' }
+  }
+
+  const { data: ultima } = await supabase
+    .from('reading_sessions')
+    .select('id, outcome')
+    .eq('user_book_id', userBook.id)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (!ultima) {
+    return {
+      error:
+        'Marca antes en qué punto estás (Leyendo, Leído o Abandonado) para poder valorarlo.',
+    }
+  }
+
+  // La base solo deja valorar, reseñar y anotar lecturas terminadas
+  // (reading_sessions_check1: rating, review y personal_note han de ser nulos
+  // salvo que outcome = 'finished'). Lo único que se puede cambiar mientras la
+  // lectura sigue abierta o abandonada es la visibilidad.
+  if (ultima.outcome !== 'finished' && (rating !== null || review || personalNote)) {
+    return { error: MENSAJE_SOLO_TERMINADA }
+  }
+
+  const { error } = await supabase
+    .from('reading_sessions')
+    .update({
+      rating,
+      review: review || null,
+      personal_note: personalNote || null,
+      contains_spoilers: spoilers,
+      visibility: visibilidad,
+    })
+    .eq('id', ultima.id)
+
+  if (error) {
+    // 23514 lo lanzan dos cosas distintas: el trigger de visibilidad (con su
+    // propio mensaje) y el check de "solo se valora lo terminado".
+    if (error.code === '23514') {
+      return {
+        error: /visibilidad/i.test(error.message)
+          ? 'Esa visibilidad no es posible: no puede ser más pública que la del libro.'
+          : MENSAJE_SOLO_TERMINADA,
+      }
+    }
+    return { error: 'No se han podido guardar los cambios. Inténtalo de nuevo.' }
+  }
+
+  revalidatePath(`/libros/${workId}`)
+  return { ok: true }
 }
 
 // --- Géneros -----------------------------------------------------------------

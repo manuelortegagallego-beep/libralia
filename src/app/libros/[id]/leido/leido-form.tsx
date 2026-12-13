@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import Link from "next/link";
 import { registrarLectura } from "@/lib/libros-actions";
+import { SelectorEstrellas } from "@/components/selector-estrellas";
 
 const NIVELES = ["private", "contacts", "public"] as const;
 type Visibilidad = (typeof NIVELES)[number];
@@ -13,20 +14,20 @@ const ETIQUETAS: Record<Visibilidad, string> = {
   public: "Pública",
 };
 
-const ESTRELLAS = ["", "0.5", "1", "1.5", "2", "2.5", "3", "3.5", "4", "4.5", "5"];
-
-function etiquetaEstrellas(valor: string) {
-  if (valor === "") return "Sin valorar";
-  const n = Number(valor);
-  return `${"★".repeat(Math.floor(n))}${n % 1 !== 0 ? "½" : ""} (${valor})`;
-}
+const ETIQUETA = "text-[13px] font-bold leading-4 text-[#2B2440]";
+const CAMPO =
+  "w-full rounded-xl border border-[#F3F4F6] bg-[#FAFAFA] px-[10px] py-[9px] text-xs leading-[15px] text-[#555064] placeholder:text-[#9CA3AF] focus:border-[#C9BDEB] focus:outline-none";
 
 export function LeidoForm({
   workId,
   maxVisibilidad,
+  hoy,
 }: {
   workId: string;
   maxVisibilidad: Visibilidad;
+  // La fecha de hoy la calcula el servidor: un `new Date()` dentro del
+  // componente es un valor inestable y Next avisa al prerenderizar.
+  hoy: string;
 }) {
   const action = registrarLectura.bind(null, workId);
   const [state, formAction, pending] = useActionState(action, undefined);
@@ -34,82 +35,72 @@ export function LeidoForm({
   const opciones = NIVELES.slice(0, NIVELES.indexOf(maxVisibilidad) + 1);
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <label htmlFor="finished_on" className="text-sm font-medium text-gray-700">
+    <form action={formAction} className="flex flex-col gap-[13px]">
+      <div className="flex flex-col gap-[5px]">
+        <label htmlFor="finished_on" className={ETIQUETA}>
           Fecha de fin
         </label>
         <input
           id="finished_on"
           name="finished_on"
           type="date"
-          defaultValue={new Date().toISOString().slice(0, 10)}
-          className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+          defaultValue={hoy}
+          className={CAMPO}
         />
       </div>
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor="rating" className="text-sm font-medium text-gray-700">
-          Valoración (opcional)
-        </label>
-        <select
-          id="rating"
-          name="rating"
-          defaultValue=""
-          className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
-        >
-          {ESTRELLAS.map((v) => (
-            <option key={v} value={v}>
-              {etiquetaEstrellas(v)}
-            </option>
-          ))}
-        </select>
-      </div>
+      <fieldset className="flex flex-col gap-[5px]">
+        <legend className="text-[15px] font-bold leading-[19px] text-[#2B2440]">
+          Tu valoración
+        </legend>
+        <SelectorEstrellas name="rating" />
+      </fieldset>
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor="review" className="text-sm font-medium text-gray-700">
-          Reseña (opcional)
+      <div className="flex flex-col gap-[5px]">
+        <label htmlFor="review" className={ETIQUETA}>
+          Reseña
         </label>
         <textarea
           id="review"
           name="review"
           rows={5}
           maxLength={10000}
-          className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+          placeholder="Qué te ha parecido (opcional)"
+          className={CAMPO}
         />
+        <label className="flex items-center gap-2 text-[11px] text-[#6B7280]">
+          <input type="checkbox" name="contains_spoilers" />
+          Contiene spoilers
+        </label>
       </div>
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor="personal_note" className="text-sm font-medium text-gray-700">
-          Nota personal (opcional)
+      <div className="flex flex-col gap-[5px]">
+        <label htmlFor="personal_note" className={ETIQUETA}>
+          Nota personal
         </label>
         <textarea
           id="personal_note"
           name="personal_note"
           rows={3}
           maxLength={2000}
-          className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+          placeholder="Solo para ti (opcional)"
+          className={CAMPO}
         />
-        <p className="text-xs text-gray-500">
-          Solo para ti: nunca se enseña a nadie más, pase lo que pase con la
-          visibilidad de la lectura.
+        <p className="text-[11px] leading-[14px] text-[#6B7280]">
+          Nunca se enseña a nadie más, pase lo que pase con la visibilidad de la
+          lectura.
         </p>
       </div>
 
-      <label className="flex items-center gap-2 text-sm text-gray-700">
-        <input type="checkbox" name="contains_spoilers" />
-        Contiene spoilers
-      </label>
-
-      <div className="flex flex-col gap-1">
-        <label htmlFor="visibility" className="text-sm font-medium text-gray-700">
+      <div className="flex flex-col gap-[5px]">
+        <label htmlFor="visibility" className={ETIQUETA}>
           Visibilidad de esta lectura
         </label>
         <select
           id="visibility"
           name="visibility"
           defaultValue={maxVisibilidad}
-          className="rounded-md border border-gray-300 px-3 py-2 focus:border-gray-900 focus:outline-none"
+          className={CAMPO}
         >
           {opciones.map((v) => (
             <option key={v} value={v}>
@@ -117,28 +108,28 @@ export function LeidoForm({
             </option>
           ))}
         </select>
-        <p className="text-xs text-gray-500">
+        <p className="text-[11px] leading-[14px] text-[#6B7280]">
           Nunca puede ser más pública que la visibilidad del libro.
         </p>
       </div>
 
       {state?.error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-[11px] leading-[14px] text-red-600">
           {state.error}
         </p>
       )}
 
-      <div className="flex gap-3">
+      <div className="flex items-center gap-3">
         <button
           type="submit"
           disabled={pending}
-          className="rounded-full bg-[#5B3FE0] px-4 py-2 font-medium text-white transition hover:bg-[#4B32C4] disabled:opacity-50"
+          className="flex-1 rounded-full bg-[#5B3FE0] px-3 py-[10px] text-[13px] font-semibold leading-4 text-white transition hover:bg-[#4B32C4] disabled:opacity-50"
         >
           {pending ? "Guardando…" : "Guardar lectura"}
         </button>
         <Link
           href={`/libros/${workId}`}
-          className="rounded-md border border-gray-300 px-4 py-2 font-medium text-gray-900"
+          className="rounded-full border border-[#DAD2F8] px-4 py-[10px] text-xs font-semibold text-[#5B3FE0] transition hover:bg-[#EDE7FB]"
         >
           Cancelar
         </Link>

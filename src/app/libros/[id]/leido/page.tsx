@@ -11,8 +11,8 @@ type Props = { params: Promise<{ id: string }> };
 export default async function LeidoPage({ params }: Props) {
   const { id } = await params;
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
-      <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
+    <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-[15px] px-[22px] pb-10 pt-6">
+      <Suspense fallback={<p className="text-xs text-[#6B7280]">Cargando…</p>}>
         <Contenido workId={id} />
       </Suspense>
     </main>
@@ -56,10 +56,17 @@ async function Contenido({ workId }: { workId: string }) {
 
   return (
     <>
-      <h1 className="text-xl font-semibold text-gray-900">
-        Marcar como leído: {work.title_es || work.original_title}
-      </h1>
-      <LeidoForm workId={workId} maxVisibilidad={maxVisibilidad} />
+      <div className="flex flex-col gap-[5px]">
+        <p className="text-[13px] leading-4 text-[#6B7280]">Marcar como leído</p>
+        <h1 className="text-[25px] font-bold leading-[31px] text-[#2B2440]">
+          {work.title_es || work.original_title}
+        </h1>
+      </div>
+      <LeidoForm
+        workId={workId}
+        maxVisibilidad={maxVisibilidad}
+        hoy={new Date().toISOString().slice(0, 10)}
+      />
     </>
   );
 }
