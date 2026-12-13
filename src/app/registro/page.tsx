@@ -4,17 +4,15 @@ import Link from 'next/link'
 import { useActionState } from 'react'
 import { signup } from '@/lib/auth-actions'
 import { BotonGoogle } from '@/components/boton-google'
-import { Marca } from '@/components/marca'
-import { IlustracionBiblioteca } from '@/components/ilustracion-biblioteca'
+import { IlustracionAcceso, Marca, MarcoAcceso } from '@/components/acceso'
 
 export default function RegistroPage() {
   const [state, action, pending] = useActionState(signup, undefined)
 
   return (
-    <main className="flex min-h-screen flex-col items-center bg-gradient-to-b from-[#FDEFE2] via-[#FAE0C7] to-[#F6D4AE] px-6 py-10">
-      <div className="flex w-full max-w-sm flex-1 flex-col items-center justify-center gap-6">
+    <MarcoAcceso>
         <Marca />
-        <IlustracionBiblioteca />
+        <IlustracionAcceso />
 
         <div className="w-full">
           <BotonGoogle />
@@ -99,7 +97,6 @@ export default function RegistroPage() {
             Inicia sesión
           </Link>
         </p>
-      </div>
-    </main>
+    </MarcoAcceso>
   )
 }

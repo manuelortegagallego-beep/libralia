@@ -6,17 +6,15 @@ import { useActionState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { login } from '@/lib/auth-actions'
 import { BotonGoogle } from '@/components/boton-google'
-import { Marca } from '@/components/marca'
-import { IlustracionBiblioteca } from '@/components/ilustracion-biblioteca'
+import { IlustracionAcceso, Marca, MarcoAcceso } from '@/components/acceso'
 
 export default function LoginPage() {
   const [state, action, pending] = useActionState(login, undefined)
 
   return (
-    <main className="flex min-h-screen flex-col items-center bg-gradient-to-b from-[#FDEFE2] via-[#FAE0C7] to-[#F6D4AE] px-6 py-10">
-      <div className="flex w-full max-w-sm flex-1 flex-col items-center justify-center gap-6">
+    <MarcoAcceso>
         <Marca />
-        <IlustracionBiblioteca />
+        <IlustracionAcceso />
 
         <div className="flex w-full flex-col gap-3">
           <BotonGoogle />
@@ -82,8 +80,7 @@ export default function LoginPage() {
             Crea una
           </Link>
         </p>
-      </div>
-    </main>
+    </MarcoAcceso>
   )
 }
 

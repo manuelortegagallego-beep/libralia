@@ -17,7 +17,7 @@ export function describeEstado(userBook: UserBookEstado): string {
 }
 
 // Clases de Tailwind para la etiqueta de estado, a juego con la paleta de
-// las pantallas de acceso (ver marca.tsx / ilustracion-biblioteca.tsx).
+// las pantallas de acceso (ver acceso.tsx).
 export function clasesEstado(estado: string): string {
   switch (estado) {
     case 'Leído':
