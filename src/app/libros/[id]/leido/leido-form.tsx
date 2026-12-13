@@ -4,15 +4,8 @@ import { useActionState } from "react";
 import Link from "next/link";
 import { registrarLectura } from "@/lib/libros-actions";
 import { SelectorEstrellas } from "@/components/selector-estrellas";
-
-const NIVELES = ["private", "contacts", "public"] as const;
-type Visibilidad = (typeof NIVELES)[number];
-
-const ETIQUETAS: Record<Visibilidad, string> = {
-  private: "Privada",
-  contacts: "Solo contactos",
-  public: "Pública",
-};
+import { ToggleVisibilidad } from "@/components/toggle-visibilidad";
+import { type Visibilidad } from "@/lib/visibilidad";
 
 const ETIQUETA = "text-[13px] font-bold leading-4 text-[#2B2440]";
 const CAMPO =
@@ -31,8 +24,6 @@ export function LeidoForm({
 }) {
   const action = registrarLectura.bind(null, workId);
   const [state, formAction, pending] = useActionState(action, undefined);
-
-  const opciones = NIVELES.slice(0, NIVELES.indexOf(maxVisibilidad) + 1);
 
   return (
     <form action={formAction} className="flex flex-col gap-[13px]">
@@ -92,26 +83,17 @@ export function LeidoForm({
         </p>
       </div>
 
-      <div className="flex flex-col gap-[5px]">
-        <label htmlFor="visibility" className={ETIQUETA}>
-          Visibilidad de esta lectura
-        </label>
-        <select
-          id="visibility"
+      <fieldset className="flex flex-col gap-[5px]">
+        <legend className={ETIQUETA}>Quién ve esta lectura</legend>
+        <ToggleVisibilidad
           name="visibility"
-          defaultValue={maxVisibilidad}
-          className={CAMPO}
-        >
-          {opciones.map((v) => (
-            <option key={v} value={v}>
-              {ETIQUETAS[v]}
-            </option>
-          ))}
-        </select>
+          valor={maxVisibilidad}
+          maximo={maxVisibilidad}
+        />
         <p className="text-[11px] leading-[14px] text-[#6B7280]">
           Nunca puede ser más pública que la visibilidad del libro.
         </p>
-      </div>
+      </fieldset>
 
       {state?.error && (
         <p role="alert" className="text-[11px] leading-[14px] text-red-600">

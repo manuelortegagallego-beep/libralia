@@ -1,24 +1,10 @@
 "use client";
 
-import { useActionState, useState, type ReactElement } from "react";
+import { useActionState } from "react";
 import { guardarLectura } from "@/lib/libros-actions";
 import { SelectorEstrellas } from "@/components/selector-estrellas";
-import { IconoCandado, IconoContactos, IconoGlobo } from "@/components/iconos";
-
-const NIVELES = ["private", "contacts", "public"] as const;
-type Visibilidad = (typeof NIVELES)[number];
-
-const VISIBILIDAD: Record<
-  Visibilidad,
-  { etiqueta: string; Icono: (p: { className?: string }) => ReactElement }
-> = {
-  public: { etiqueta: "Pública", Icono: IconoGlobo },
-  contacts: { etiqueta: "Solo contactos", Icono: IconoContactos },
-  private: { etiqueta: "Privada", Icono: IconoCandado },
-};
-
-// Orden de la fila de chips: de más abierta a más cerrada, como en el diseño.
-const ORDEN: Visibilidad[] = ["public", "contacts", "private"];
+import { ToggleVisibilidad } from "@/components/toggle-visibilidad";
+import { type Visibilidad } from "@/lib/visibilidad";
 
 const ETIQUETA_SECCION = "text-[13px] font-bold leading-4 text-[#2B2440]";
 const CAMPO =
@@ -48,18 +34,9 @@ export function LecturaForm({
 }) {
   const action = guardarLectura.bind(null, workId);
   const [state, formAction, pending] = useActionState(action, undefined);
-  const [nivel, setNivel] = useState<Visibilidad>(visibilidad);
-
-  // Nunca ofrecemos una visibilidad imposible: la lectura no puede ser más
-  // pública que el libro (lo impone un trigger, CLAUDE.md §4.3).
-  const permitidas = ORDEN.filter(
-    (v) => NIVELES.indexOf(v) <= NIVELES.indexOf(maxVisibilidad)
-  );
 
   return (
     <form action={formAction} className="flex flex-col gap-[13px]">
-      <input type="hidden" name="visibility" value={nivel} />
-
       {!terminada && (
         <p className="text-[11px] leading-[14px] text-[#6B7280]">
           Mientras lo estás leyendo solo puedes cambiar quién ve esta lectura.
@@ -120,39 +97,19 @@ export function LecturaForm({
 
       <fieldset className="flex flex-col gap-[5px]">
         <legend className={ETIQUETA_SECCION}>
-          {terminada ? "Visibilidad de la reseña" : "Visibilidad de esta lectura"}
+          {terminada ? "Quién ve tu reseña" : "Quién ve esta lectura"}
         </legend>
-        <div className="flex flex-wrap gap-[5px]">
-          {permitidas.map((v) => {
-            const { etiqueta, Icono } = VISIBILIDAD[v];
-            const activa = nivel === v;
-            return (
-              <label
-                key={v}
-                className={`flex cursor-pointer items-center justify-center gap-[5px] rounded-full px-2 py-[6px] text-[10px] font-semibold leading-[13px] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#5B3FE0] ${
-                  activa
-                    ? "bg-[#EDE7FB] text-[#5B3FE0]"
-                    : "border border-[#F3F4F6] text-[#6B7280]"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="nivel"
-                  value={v}
-                  checked={activa}
-                  onChange={() => setNivel(v)}
-                  className="sr-only"
-                />
-                <Icono />
-                {etiqueta}
-              </label>
-            );
-          })}
-        </div>
-        {permitidas.length < ORDEN.length && (
+        {/* La lectura no puede ser más pública que el libro: lo impone un
+            trigger (CLAUDE.md §4.3), así que ni se ofrece. */}
+        <ToggleVisibilidad
+          name="visibility"
+          valor={visibilidad}
+          maximo={maxVisibilidad}
+        />
+        {maxVisibilidad === "private" && (
           <p className="text-[11px] leading-[14px] text-[#6B7280]">
             Tu lectura no puede ser más pública que el libro. Cambia antes la
-            visibilidad del libro si quieres compartirla con más gente.
+            visibilidad del libro si quieres compartirla con tus contactos.
           </p>
         )}
       </fieldset>

@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(40);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -437,6 +437,45 @@ do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000
 do $$ begin perform set_config('test.n', (select count(*) from public.search_works('Manuscrito sin verificar', 10))::text, true); end $$;
 reset role;
 select is(current_setting('test.n')::int, 1, '37. Alice sí ve su propia alta manual sin verificar en el buscador');
+
+-- ------------------------------------------- visibilidad por defecto (CLAUDE.md §4.4)
+-- Desde el 13-12-2026 un perfil nuevo nace en 'contacts' y de ahí lo copian
+-- los triggers de user_books y lists. Estas tres pruebas son el candado: si
+-- alguien vuelve a cambiar el valor por defecto, saltan.
+
+-- 38. Un perfil nuevo nace visible para los contactos
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000e', 'eve@test.local', '{"username":"eve"}');
+select is(
+  (select default_visibility::text from public.profiles
+   where id = '00000000-0000-0000-0000-00000000000e'),
+  'contacts',
+  '38. Un perfil nuevo nace con la visibilidad por defecto en contactos'
+);
+
+-- 39. Un libro nuevo sin visibilidad explícita hereda la del perfil
+insert into public.user_books (id, user_id, work_id, reading_status, ownership) values
+  ('b0000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-00000000000e',
+   '10000000-0000-0000-0000-000000000004', 'to_read', 'not_owned');
+select is(
+  (select visibility::text from public.user_books
+   where id = 'b0000000-0000-0000-0000-000000000009'),
+  'contacts',
+  '39. Un libro nuevo hereda la visibilidad por defecto del perfil'
+);
+
+-- 40. Quien pone su perfil en privado sigue dando de alta libros privados
+update public.profiles set default_visibility = 'private'
+  where id = '00000000-0000-0000-0000-00000000000e';
+insert into public.user_books (id, user_id, work_id, reading_status, ownership) values
+  ('b0000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000e',
+   '10000000-0000-0000-0000-000000000005', 'to_read', 'not_owned');
+select is(
+  (select visibility::text from public.user_books
+   where id = 'b0000000-0000-0000-0000-00000000000a'),
+  'private',
+  '40. Con el perfil en privado, el libro nuevo nace privado'
+);
 
 select * from finish();
 rollback;

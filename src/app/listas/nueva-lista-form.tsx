@@ -2,9 +2,7 @@
 
 import { useActionState } from "react";
 import { crearLista } from "@/lib/listas-actions";
-import { ETIQUETA_VISIBILIDAD, type Visibilidad } from "@/lib/visibilidad";
-
-const NIVELES_VISIBILIDAD: Visibilidad[] = ["private", "contacts", "public"];
+import { ToggleVisibilidad } from "@/components/toggle-visibilidad";
 
 export function NuevaListaForm() {
   const [state, formAction, pending] = useActionState(crearLista, undefined);
@@ -39,22 +37,9 @@ export function NuevaListaForm() {
             className="mt-1 w-full rounded-xl border border-gray-200 bg-[#FAFAFA] px-3 py-2 focus:border-[#5B3FE0] focus:outline-none"
           />
         </div>
-        <fieldset>
-          <legend className="text-sm font-medium text-gray-700">Visibilidad</legend>
-          <div className="mt-1 flex gap-4">
-            {NIVELES_VISIBILIDAD.map((v) => (
-              <label key={v} className="flex items-center gap-1.5 text-sm text-gray-700">
-                <input
-                  type="radio"
-                  name="visibility"
-                  value={v}
-                  defaultChecked={v === "private"}
-                  className="accent-[#5B3FE0]"
-                />
-                {ETIQUETA_VISIBILIDAD[v]}
-              </label>
-            ))}
-          </div>
+        <fieldset className="flex flex-col gap-1">
+          <legend className="text-sm font-medium text-gray-700">Quién la ve</legend>
+          <ToggleVisibilidad name="visibility" valor="contacts" />
         </fieldset>
         {state?.error && (
           <p role="alert" className="text-sm text-red-600">

@@ -1,6 +1,7 @@
 'use server'
 
 import { redirect } from 'next/navigation'
+import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 
 export type PerfilState = { error?: string; ok?: boolean } | undefined
@@ -64,5 +65,9 @@ export async function actualizarPerfil(
     return { error: 'No se ha podido guardar el perfil. Inténtalo de nuevo.' }
   }
 
+  // Sin esto la página se volvía a pintar con los datos de antes y el control
+  // de visibilidad parecía no haber guardado (se quedaba en "Privado" aunque
+  // en la base ya fuese "Contactos").
+  revalidatePath('/perfil')
   return { ok: true }
 }

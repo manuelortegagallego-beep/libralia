@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react'
 import { actualizarPerfil } from '@/lib/perfil-actions'
+import { ToggleVisibilidad } from '@/components/toggle-visibilidad'
 
 type Profile = {
   username: string
@@ -73,25 +74,17 @@ export function PerfilForm({ profile }: { profile: Profile }) {
         />
       </div>
 
-      <div className="flex flex-col gap-[5px]">
-        <label htmlFor="default_visibility" className={ETIQUETA}>
-          Visibilidad por defecto de los libros nuevos
-        </label>
-        <select
-          id="default_visibility"
+      <fieldset className="flex flex-col gap-[5px]">
+        <legend className={ETIQUETA}>Quién ve tus libros nuevos</legend>
+        <ToggleVisibilidad
           name="default_visibility"
-          defaultValue={profile.default_visibility}
-          className={CAMPO}
-        >
-          <option value="private">Privada</option>
-          <option value="contacts">Solo contactos</option>
-          <option value="public">Pública</option>
-        </select>
+          valor={profile.default_visibility}
+        />
         <p className={AYUDA}>
-          Se aplica a cada libro que añadas a partir de ahora; los que ya tienes
-          no cambian.
+          Se aplica a cada libro y lista que añadas a partir de ahora; los que
+          ya tienes no cambian.
         </p>
-      </div>
+      </fieldset>
 
       <div className="flex flex-col gap-[5px]">
         <label className="flex items-center gap-2 text-xs text-[#555064]">

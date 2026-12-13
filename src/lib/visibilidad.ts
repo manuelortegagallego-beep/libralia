@@ -1,10 +1,17 @@
 export type Visibilidad = "private" | "contacts" | "public";
 
 export const ETIQUETA_VISIBILIDAD: Record<Visibilidad, string> = {
-  private: "Privada",
-  contacts: "Solo contactos",
-  public: "Pública",
+  private: "Privado",
+  contacts: "Contactos",
+  public: "Público",
 };
+
+// La interfaz solo ofrece dos niveles. 'public' sigue existiendo en la base y
+// en las políticas RLS (CLAUDE.md §4): únicamente se ha retirado del mando.
+export const NIVELES_OFRECIDOS: Visibilidad[] = ["contacts", "private"];
+
+// De menos a más público, para comparar niveles.
+export const ORDEN_VISIBILIDAD: Visibilidad[] = ["private", "contacts", "public"];
 
 // Clases de Tailwind para la etiqueta de visibilidad, a juego con la paleta
 // del resto de la app (ver estado-lectura.ts).

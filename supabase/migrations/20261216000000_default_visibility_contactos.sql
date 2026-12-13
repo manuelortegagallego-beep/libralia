@@ -1,0 +1,22 @@
+-- La visibilidad por defecto pasa de 'private' a 'contacts'.
+--
+-- Decidido por el responsable del proyecto el 13-12-2026: una biblioteca
+-- nace visible para los contactos, y quien quiera la marca privada. Esto
+-- CAMBIA la regla que CLAUDE.md §4.4 daba por buena ("la más restrictiva"),
+-- y el documento se actualiza en el mismo cambio.
+--
+-- El nivel 'public' SIGUE EXISTIENDO en el enum, en `private.can_view` y en
+-- todas las políticas: lo único que cambia es que la interfaz ya no lo
+-- ofrece (enseña Privado / Contactos). Una fila que hoy sea 'public' sigue
+-- siéndolo y se sigue viendo como tal.
+--
+-- Solo se cambia el valor POR DEFECTO de la columna. Las filas que ya
+-- existen no se tocan: subir de 'private' a 'contacts' lo que alguien
+-- guardó en privado haría visible algo que decidió no compartir, y eso no
+-- se hace sin pedirlo expresamente.
+--
+-- De aquí cuelga todo lo demás sin más cambios: los triggers
+-- `user_books_defaults`, `user_books_wishlist_defaults` y el de `lists`
+-- copian `profiles.default_visibility` cuando no se indica otra cosa.
+alter table public.profiles
+  alter column default_visibility set default 'contacts';

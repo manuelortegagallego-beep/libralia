@@ -15,6 +15,8 @@ import { describeEstado } from "@/lib/estado-lectura";
 import { VistaPreviaGoogleBooks } from "./vista-previa-google-books";
 import { LecturaForm } from "./lectura-form";
 import { Pantalla } from "@/components/pantalla";
+import { ToggleVisibilidad } from "@/components/toggle-visibilidad";
+import { ETIQUETA_VISIBILIDAD } from "@/lib/visibilidad";
 import { Estrellas, IconoAtras, IconoLibro } from "@/components/iconos";
 
 // La ficha muestra siempre el estado del usuario que la ve: nunca es estática.
@@ -378,10 +380,7 @@ function describeOutcome(outcome: string): string {
 }
 
 function describeVisibilidad(visibility: string): string {
-  if (visibility === "private") return "Privada";
-  if (visibility === "contacts") return "Contactos";
-  if (visibility === "public") return "Pública";
-  return visibility;
+  return ETIQUETA_VISIBILIDAD[visibility as Visibilidad] ?? visibility;
 }
 
 function EstadoForm({
@@ -405,10 +404,6 @@ function EstadoForm({
   );
 }
 
-const NIVELES_VISIBILIDAD = ["private", "contacts", "public"] as const;
-
-const SELECT =
-  "rounded-xl border border-[#F3F4F6] bg-[#FAFAFA] px-2 py-1 text-xs text-[#555064] focus:border-[#C9BDEB] focus:outline-none";
 const BOTON_SECUNDARIO =
   "rounded-full border border-[#DAD2F8] px-3 py-1 text-[11px] font-semibold text-[#5B3FE0] transition hover:bg-[#EDE7FB]";
 
@@ -422,21 +417,18 @@ function VisibilidadLibroForm({
   return (
     <form
       action={actualizarVisibilidadLibro.bind(null, workId)}
-      className="flex flex-wrap items-center gap-2 text-xs text-[#6B7280]"
+      className="flex flex-col gap-[5px] text-xs text-[#6B7280]"
     >
-      <label htmlFor="visibility" className="font-semibold text-[#2B2440]">
-        Visibilidad del libro
-      </label>
-      <select id="visibility" name="visibility" defaultValue={visibilidad} className={SELECT}>
-        {NIVELES_VISIBILIDAD.map((v) => (
-          <option key={v} value={v}>
-            {describeVisibilidad(v)}
-          </option>
-        ))}
-      </select>
-      <button type="submit" className={BOTON_SECUNDARIO}>
-        Guardar
-      </button>
+      <fieldset className="flex flex-col gap-[5px]">
+        <legend className="text-xs font-semibold leading-4 text-[#2B2440]">
+          Quién ve este libro
+        </legend>
+        <ToggleVisibilidad
+          name="visibility"
+          valor={visibilidad as Visibilidad}
+          autoEnviar
+        />
+      </fieldset>
       <span className="text-[11px] leading-[14px]">
         Tus lecturas nunca serán más públicas que esto.
       </span>
@@ -452,28 +444,17 @@ function WishlistVisibilidadForm({
   visibilidad: string;
 }) {
   return (
-    <form
-      action={actualizarVisibilidadWishlist.bind(null, workId)}
-      className="flex flex-wrap items-center gap-2 text-xs text-[#6B7280]"
-    >
-      <label htmlFor="wishlist_visibility" className="font-semibold text-[#2B2440]">
-        Visibilidad de tu wishlist/pendiente
-      </label>
-      <select
-        id="wishlist_visibility"
-        name="wishlist_visibility"
-        defaultValue={visibilidad}
-        className={SELECT}
-      >
-        {NIVELES_VISIBILIDAD.map((v) => (
-          <option key={v} value={v}>
-            {describeVisibilidad(v)}
-          </option>
-        ))}
-      </select>
-      <button type="submit" className={BOTON_SECUNDARIO}>
-        Guardar
-      </button>
+    <form action={actualizarVisibilidadWishlist.bind(null, workId)}>
+      <fieldset className="flex flex-col gap-[5px]">
+        <legend className="text-xs font-semibold leading-4 text-[#2B2440]">
+          Quién ve que lo quieres o lo tienes pendiente
+        </legend>
+        <ToggleVisibilidad
+          name="wishlist_visibility"
+          valor={visibilidad as Visibilidad}
+          autoEnviar
+        />
+      </fieldset>
     </form>
   );
 }
