@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useActionState } from 'react'
 import { borrarCuenta } from '@/lib/cuenta-actions'
 import { logout } from '@/lib/auth-actions'
@@ -22,6 +23,19 @@ export function CuentaForm({ username, email }: { username: string; email: strin
             Cerrar sesión
           </button>
         </form>
+      </section>
+
+      <section className="flex flex-col gap-2 border-t border-gray-100 pt-6">
+        <h2 className="text-lg font-medium text-[#2B2440]">Contraseña</h2>
+        <p className="text-sm text-gray-600">
+          Puedes cambiarla cuando quieras sin salir de la sesión.
+        </p>
+        <Link
+          href="/cuenta/clave"
+          className="self-start rounded-full border border-gray-200 px-4 py-2 font-medium text-[#2B2440] hover:bg-gray-50"
+        >
+          Cambiar mi contraseña
+        </Link>
       </section>
 
       <section className="flex flex-col gap-2 border-t border-gray-100 pt-6">

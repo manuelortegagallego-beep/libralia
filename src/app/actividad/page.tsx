@@ -4,7 +4,13 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
 import { EventoActividad } from "@/components/evento-actividad";
+import { BotonInvitar } from "@/components/boton-invitar";
 import { buscarPortadas, cargarEventos } from "@/lib/actividad";
+
+// Mientras el círculo sea pequeño, Actividad ofrece invitar. Pasado ese
+// número el botón desaparece: quien ya tiene gente no necesita que se lo
+// recuerden en cada visita, y lo sigue teniendo en Perfil → Contactos.
+const CONTACTOS_PARA_DEJAR_DE_INVITAR = 10;
 
 // La actividad depende de quién ha iniciado sesión y de sus contactos: nunca es estática.
 export const instant = false;
@@ -12,6 +18,9 @@ export const instant = false;
 export default function ActividadPage() {
   return (
     <Pantalla titulo="Actividad" subtitulo="Lo último de tu círculo lector.">
+      <Suspense fallback={null}>
+        <BotonInvitar maximoContactos={CONTACTOS_PARA_DEJAR_DE_INVITAR} />
+      </Suspense>
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Lista />
       </Suspense>

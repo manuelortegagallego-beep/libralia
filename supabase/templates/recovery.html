@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+  <body style="margin:0;padding:24px;background:#FDEFE2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#2B2440;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:20px;padding:28px;">
+      <tr>
+        <td>
+          <p style="margin:0 0 20px;font-size:22px;font-weight:700;color:#5B3FE0;">Libralia</p>
+
+          <p style="margin:0 0 12px;font-size:17px;font-weight:700;">Cambia tu contraseña</p>
+
+          <p style="margin:0 0 20px;font-size:14px;line-height:21px;color:#555064;">
+            Has pedido una contraseña nueva para tu cuenta de Libralia. Pulsa el
+            botón y elige una. El enlace caduca en una hora.
+          </p>
+
+          <p style="margin:0 0 20px;">
+            <a
+              href="{{ .ConfirmationURL }}"
+              style="display:inline-block;background:#5B3FE0;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 22px;border-radius:999px;"
+              >Elegir contraseña nueva</a
+            >
+          </p>
+
+          <p style="margin:0 0 20px;font-size:12px;line-height:18px;color:#6B7280;">
+            Si el botón no funciona, copia esta dirección en tu navegador:<br />
+            <span style="word-break:break-all;color:#5B3FE0;">{{ .ConfirmationURL }}</span>
+          </p>
+
+          <p style="margin:0;font-size:12px;line-height:18px;color:#6B7280;">
+            Si no has pedido tú el cambio, no hace falta que hagas nada: tu
+            contraseña sigue siendo la misma.
+          </p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

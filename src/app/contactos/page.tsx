@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { Pantalla, tabsPerfil } from "@/components/pantalla";
 import { BuscarUsuarioForm } from "./buscar-usuario-form";
+import { BotonInvitar } from "@/components/boton-invitar";
 
 // La lista de contactos depende de quién ha iniciado sesión: nunca es estática.
 export const instant = false;
@@ -13,6 +14,9 @@ export default function ContactosPage() {
   return (
     <Pantalla titulo="Perfil" tabs={tabsPerfil("contactos")}>
       <BuscarUsuarioForm />
+      <Suspense fallback={null}>
+        <BotonInvitar />
+      </Suspense>
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Listas />
       </Suspense>

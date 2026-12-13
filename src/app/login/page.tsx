@@ -66,6 +66,12 @@ export default function LoginPage() {
               required
               className={CAMPO_ACCESO}
             />
+            <Link
+              href="/recuperar"
+              className="self-end text-[11px] font-semibold leading-[14px] text-[#5B3FE0] hover:underline"
+            >
+              ¿Has olvidado la contraseña?
+            </Link>
           </div>
 
           {state?.error && (

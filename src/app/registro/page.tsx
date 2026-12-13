@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useActionState } from 'react'
+import { Suspense, useActionState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { signup } from '@/lib/auth-actions'
 import { BotonGoogle } from '@/components/boton-google'
 import {
@@ -29,6 +30,10 @@ export default function RegistroPage() {
       </div>
 
       <TarjetaAcceso titulo="Crear cuenta" subtitulo="Empieza a guardar lo que lees.">
+        <Suspense fallback={null}>
+          <AvisoInvitacion />
+        </Suspense>
+
         <BotonGoogle />
 
         <SeparadorAcceso>Crea tu cuenta con tu email</SeparadorAcceso>
@@ -111,5 +116,21 @@ export default function RegistroPage() {
         </Link>
       </p>
     </MarcoAcceso>
+  )
+}
+
+// Quién te ha invitado. Sale del propio enlace, no de la base: esta pantalla
+// la ve gente sin sesión, y confirmar aquí si un usuario existe serviría para
+// ir probando nombres hasta dar con quién está registrado. Si no existe, la
+// solicitud de contacto simplemente no se crea al terminar.
+function AvisoInvitacion() {
+  const invita = useSearchParams().get('invita')
+  if (!invita || !/^[a-z0-9_]{3,30}$/.test(invita)) return null
+
+  return (
+    <p className="w-full rounded-xl bg-[#EDE7FB] px-[11px] py-[9px] text-[12px] leading-4 text-[#5B3FE0]">
+      <span className="font-bold">@{invita}</span> te ha invitado a Libralia. En
+      cuanto crees tu cuenta le mandamos tu solicitud de contacto.
+    </p>
   )
 }

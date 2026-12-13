@@ -235,3 +235,52 @@ export function IconoLibro({ className = "h-5 w-5" }: Props) {
     </svg>
   );
 }
+
+// Compartir / invitar: dos personas, una con un "+".
+export function IconoInvitar({ className = "h-[15px] w-[15px]" }: Props) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M15.5 20v-1.5a3.5 3.5 0 0 0-3.5-3.5H6a3.5 3.5 0 0 0-3.5 3.5V20" />
+      <circle cx="9" cy="7.5" r="3.5" />
+      <path d="M18.5 8v6M21.5 11h-6" />
+    </svg>
+  );
+}
+
+// WhatsApp. Es la marca de un tercero, así que va en relleno y con su
+// silueta real: un trazo "parecido" se reconocería peor.
+export function IconoWhatsapp({ className = "h-4 w-4" }: Props) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+      <path d="M12.04 2c-5.46 0-9.9 4.44-9.9 9.9 0 1.75.46 3.45 1.32 4.95L2.05 22l5.3-1.38a9.87 9.87 0 0 0 4.69 1.19h.01c5.45 0 9.9-4.44 9.9-9.9 0-2.64-1.03-5.13-2.9-7A9.82 9.82 0 0 0 12.04 2Zm0 1.84c2.16 0 4.19.84 5.72 2.37a8.03 8.03 0 0 1 2.37 5.71c0 4.46-3.63 8.08-8.09 8.08a8.05 8.05 0 0 1-4.11-1.13l-.3-.17-3.05.8.81-2.98-.19-.31a8.02 8.02 0 0 1-1.23-4.29c0-4.46 3.63-8.08 8.07-8.08Zm-2.4 4.1c-.17 0-.45.07-.69.33-.24.26-.9.88-.9 2.14 0 1.26.92 2.48 1.05 2.65.13.17 1.78 2.72 4.32 3.81.6.26 1.07.42 1.44.53.6.2 1.15.17 1.59.1.48-.07 1.49-.61 1.7-1.2.21-.59.21-1.09.15-1.2-.06-.1-.24-.17-.5-.3-.26-.13-1.5-.74-1.74-.83-.23-.08-.4-.13-.57.14-.17.25-.65.82-.8.99-.14.17-.29.19-.55.06-.26-.13-1.08-.4-2.06-1.27-.76-.68-1.28-1.52-1.42-1.78-.15-.26-.02-.4.11-.53.12-.12.26-.3.39-.46.13-.17.17-.29.26-.48.09-.17.04-.33-.02-.46-.07-.13-.57-1.39-.79-1.9-.2-.5-.4-.43-.56-.44l-.47-.01Z" />
+    </svg>
+  );
+}
+
+// Copiar: dos hojas superpuestas.
+export function IconoCopiar({ className = "h-4 w-4" }: Props) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="9" y="9" width="12" height="12" rx="2.5" />
+      <path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5" />
+    </svg>
+  );
+}
