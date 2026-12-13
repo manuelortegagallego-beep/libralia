@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { describeEstado, clasesEstado } from "@/lib/estado-lectura";
-import { EstadoVacio, Pantalla, type Tab } from "@/components/pantalla";
+import { BotonPrincipal, EstadoVacio, Pantalla, type Tab } from "@/components/pantalla";
+import { IconoLibro, IconoMas } from "@/components/iconos";
 
 // La biblioteca es siempre la del usuario que la ve: nunca es estática.
 export const instant = false;
@@ -20,18 +21,21 @@ const TABS = [
     valor: "lecturas",
     etiqueta: "Mis lecturas",
     estadoAlta: "leido",
-    vacio: "Aquí irán los libros que hayas empezado, terminado o abandonado.",
+    vacioTitulo: "Tu biblioteca empieza aquí",
+    vacio: "Añade tu primer libro y crea un espacio para tus lecturas.",
   },
   {
     valor: "pendientes",
     etiqueta: "Pendientes",
     estadoAlta: "pendiente",
+    vacioTitulo: "Nada pendiente todavía",
     vacio: "Aquí irán los libros que ya tienes pero todavía no has empezado.",
   },
   {
     valor: "quiero",
     etiqueta: "Quiero",
     estadoAlta: "lo_quiero",
+    vacioTitulo: "Lo que quieres leer, en un sitio",
     vacio: "Aquí irán los libros que quieres leer y todavía no tienes.",
   },
 ] as const;
@@ -61,9 +65,10 @@ export default async function BibliotecaPage({ searchParams }: Props) {
       accion={
         <Link
           href={`/buscar?estado=${estadoAlta}`}
-          className="flex-none rounded-full bg-[#5B3FE0] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#4B32C4]"
+          className="flex flex-none items-center justify-center gap-[5px] rounded-full bg-[#5B3FE0] px-3 py-[9px] text-xs font-semibold leading-[15px] text-white transition hover:bg-[#4B32C4]"
         >
-          + Añadir
+          <IconoMas />
+          Añadir
         </Link>
       }
     >
@@ -131,83 +136,70 @@ async function Lista({ searchParams }: Props) {
     const pestana = TABS.find((t) => t.valor === actual)!;
     return (
       <EstadoVacio
+        titulo={pestana.vacioTitulo}
         texto={pestana.vacio}
         accion={
-          <Link
-            href={`/buscar?estado=${pestana.estadoAlta}`}
-            className="rounded-full bg-[#5B3FE0] px-5 py-2.5 font-medium text-white transition hover:bg-[#4B32C4]"
-          >
-            Buscar un libro
-          </Link>
+          <BotonPrincipal href={`/buscar?estado=${pestana.estadoAlta}`} icono>
+            Añadir un libro
+          </BotonPrincipal>
         }
       />
     );
   }
 
   return (
-    <ul className="flex flex-col gap-3">
-      {libros.map((libro) => {
-        const autor = (libro.works?.work_contributors ?? [])
-          .filter((c) => c.role === "author")
-          .sort((a, b) => a.position - b.position)[0]?.persons?.name;
-        const portada = libro.works?.editions?.find((e) => e.cover_url)?.cover_url;
-        const estadoLabel = describeEstado(libro);
+    <>
+      <p className="text-xs font-medium leading-[15px] text-[#6B7280]">
+        {libros.length === 1 ? "1 libro" : `${libros.length} libros`}
+      </p>
 
-        return (
-          <li key={libro.id}>
-            <Link
-              href={`/libros/${libro.works?.id}`}
-              className="flex items-center gap-3 rounded-2xl border border-gray-100 p-2 transition hover:border-gray-200 hover:bg-gray-50"
+      {/* Una sola tarjeta con separadores, no una tarjeta por libro: con
+          listas largas el borde repetido partía la página en cajitas. */}
+      <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
+        {libros.map((libro, indice) => {
+          const autor = (libro.works?.work_contributors ?? [])
+            .filter((c) => c.role === "author")
+            .sort((a, b) => a.position - b.position)[0]?.persons?.name;
+          const portada = libro.works?.editions?.find((e) => e.cover_url)?.cover_url;
+          const estadoLabel = describeEstado(libro);
+
+          return (
+            <li
+              key={libro.id}
+              className={indice > 0 ? "border-t border-[#F3F4F6]" : undefined}
             >
-              {portada ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={portada}
-                  alt=""
-                  className="h-16 w-12 flex-none rounded-lg object-cover"
-                />
-              ) : (
-                <div className="flex h-16 w-12 flex-none items-center justify-center rounded-lg bg-[#EDE7FB]">
-                  <BookIcon />
+              <Link
+                href={`/libros/${libro.works?.id}`}
+                className="flex items-center gap-[10px] py-[9px] transition hover:opacity-80"
+              >
+                {portada ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
+                  <img
+                    src={portada}
+                    alt=""
+                    className="h-[63px] w-[45px] flex-none rounded-[5px] object-cover"
+                  />
+                ) : (
+                  <div className="flex h-[63px] w-[45px] flex-none items-center justify-center rounded-[5px] bg-[#EDE7FB] text-[#5B3FE0]">
+                    <IconoLibro />
+                  </div>
+                )}
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <p className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
+                    {libro.works?.title_es || libro.works?.original_title}
+                  </p>
+                  <p className="truncate text-[11px] leading-[14px] text-[#6B7280]">
+                    {autor || "Autor desconocido"}
+                    {libro.works?.first_year ? ` · ${libro.works.first_year}` : ""}
+                  </p>
                 </div>
-              )}
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <p className="truncate font-medium text-[#2B2440]">
-                  {libro.works?.title_es || libro.works?.original_title}
-                </p>
-                <p className="truncate text-sm text-gray-500">
-                  {autor || "Autor desconocido"}
-                  {libro.works?.first_year ? ` · ${libro.works.first_year}` : ""}
-                </p>
-                <span
-                  className={`w-fit rounded-full px-2 py-0.5 text-xs font-medium ${clasesEstado(estadoLabel)}`}
-                >
-                  {estadoLabel}
-                </span>
-              </div>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+                <span className={clasesEstado(estadoLabel)}>{estadoLabel}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
-function BookIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="h-5 w-5"
-      fill="none"
-      stroke="#5B3FE0"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 19.25c-1.74-1.23-3.9-1.96-6-1.96-.96 0-1.9.14-2.75.4V5.1A8.8 8.8 0 0 1 6 4.5c2.1 0 4.26.73 6 1.96" />
-      <path d="M12 19.25c1.74-1.23 3.9-1.96 6-1.96.96 0 1.9.14 2.75.4V5.1A8.8 8.8 0 0 0 18 4.5c-2.1 0-4.26.73-6 1.96" />
-      <path d="M12 6.46v12.79" />
-    </svg>
-  );
-}

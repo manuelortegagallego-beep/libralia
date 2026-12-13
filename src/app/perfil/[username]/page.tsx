@@ -244,11 +244,7 @@ async function Contenido({ username }: { username: string }) {
                       {libro.works?.title_es || libro.works?.original_title}
                       {libro.works?.first_year ? ` (${libro.works.first_year})` : ""}
                     </span>
-                    <span
-                      className={`w-fit flex-none rounded-full px-2 py-0.5 text-xs font-medium ${clasesEstado(estadoLabel)}`}
-                    >
-                      {estadoLabel}
-                    </span>
+                    <span className={clasesEstado(estadoLabel)}>{estadoLabel}</span>
                   </div>
                   {libro.reading_sessions.map((s) => (
                     <div key={s.id} className="text-sm text-gray-600">
