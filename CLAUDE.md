@@ -66,6 +66,7 @@ Resumen del modelo:
 ## 6. Catálogo externo
 
 - Fuentes: Open Library (sin clave) y Google Books (API key). Valorar más adelante fuentes españolas (BNE, base del ISBN) y Wikidata. Revisar licencias.
+- **Open Library como reserva en la búsqueda por título: evaluado, no construido.** Su `search.json` encuentra bien los libros españoles (6/6 en la prueba, incluidos contemporáneos) y da ISBN-13 más a menudo que Google, pero agrupa por obra y mezcla los datos de todas sus ediciones: devuelve editorial equivocada (Picador para "Patria", Knopf para "El infinito en un junco") e idiomas como `spa/ita/eng`. Serviría solo para **cobertura** cuando Google no devuelve nada, mostrando título, autor, año y portada, y pidiendo después los datos buenos por ISBN con la consulta que ya existe. Pendiente de decidir si merece la pena.
 - **El navegador nunca llama directamente a las APIs externas.** Todo pasa por rutas/servicios del servidor ("catalog service") que normalizan, deduplican y guardan en nuestra base lo que el usuario elige.
 - Respetar límites: Open Library pide identificarse con User-Agent y tiene límites bajos por defecto; cachear siempre. Verificar los límites actuales en su documentación.
 - Guardar siempre procedencia (proveedor, id externo). Las portadas: guardar `cover_provider` y `cover_url`, **no descargar en masa**.
@@ -126,7 +127,8 @@ Región UE, exportar y borrar datos desde el inicio, política de privacidad, co
 - Toda la navegación vive en la barra inferior fija (`src/components/barra-inferior.tsx`): **Inicio / Biblioteca / Buscar / Actividad / Perfil**. No hay menú superior (`NavInterna` está borrado).
 - Marco único de pantalla: `src/components/pantalla.tsx` (`<Pantalla titulo tabs accion cabecera>`), que fija ancho (`max-w-2xl`), espaciado (`px-5 pb-28 pt-6`, `gap-5`), pestañas en píldora y la barra inferior. `EstadoVacio` pone la ilustración y un botón cuando una lista no tiene nada.
 - Cabecera ilustrada (banda degradada con `ilustracion-home.png`) solo en Inicio y Perfil; en las listas la ilustración aparece únicamente en el estado vacío.
-- Secciones por pestaña: **Biblioteca** → Mis lecturas (`read`/`reading`/`abandoned`) · Pendientes (`to_read`+`owned`) · Quiero (`to_read`+`not_owned`), con `?estado=`. **Perfil** → Mi perfil · Mi cuenta (incluye el email y cerrar sesión) · Contactos · Estadísticas. **Actividad** (antes `/feed`) tiene una sola pestaña por ahora.
-- Listas (`/listas`) sigue existiendo y funcionando, pero ya no se enlaza desde la navegación: decisión pendiente de si se borra.
+- Secciones por pestaña: **Biblioteca** → Mis lecturas (`read`/`reading`/`abandoned`) · Pendientes (`to_read`+`owned`) · Quiero (`to_read`+`not_owned`), con `?estado=`. **Perfil** → Mi perfil · Mi cuenta (incluye el email y cerrar sesión) · Contactos · Estadísticas. **Actividad** (antes `/feed`) tiene una sola pestaña por ahora; "Notificaciones" queda aplazado.
+- Cada evento de Actividad muestra portada, inicial del contacto, fecha relativa, valoración y reseña (con los spoilers plegados). Las vistas `feed_altas`/`feed_lecturas` **no** llevan portada: se pide aparte a `editions` con el cliente del usuario, solo de los `work_id` que RLS ya ha dejado pasar, para no tocar las vistas ni su matriz de permisos.
+- Listas (`/listas`) sigue existiendo y funcionando, pero ya no se enlaza desde la navegación. Decidido el 13-12-2026: **se deja ahí por ahora**, sin borrar nada.
 - Ilustraciones reales en `public/img/` (no generadas por nosotros, con fondo transparente): `logo-libro.png` e `ilustracion-home.png`, usadas en la home sin sesión.
 - Aplicado a toda la app (biblioteca, buscar, alta, listas, estadísticas, contactos, perfil, cuenta, home).
