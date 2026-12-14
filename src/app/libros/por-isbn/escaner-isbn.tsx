@@ -1,14 +1,22 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser'
+import { BrowserMultiFormatReader } from '@zxing/browser'
 import { BarcodeFormat, DecodeHintType } from '@zxing/library'
 
+// Se leía el código en vivo desde la cámara (getUserMedia + ZXing sobre un
+// <video>). Se ha quitado el 14-12-2026 porque no funcionaba en el móvil: en
+// la práctica depende de que el aparato enfoque a la distancia a la que hay
+// que ponerse para que se vean las barras finas, y muchas cámaras de móvil no
+// bajan de los diez centímetros. Pasaba la prueba automática con una cámara
+// falsa y fallaba con una de verdad, que es la que cuenta.
+//
+// Queda la foto, que sí funciona: la cámara del sistema enfoca, hace macro y
+// entrega varios megapíxeles, y no depende de getUserMedia ni de su permiso.
+
 // El código de barras de un libro es siempre un EAN-13 que empieza por 978 o
-// 979. Decirlo cambia mucho: sin esta lista ZXing prueba QR, Data Matrix,
-// PDF417 y todos los demás formatos en cada fotograma, y en un móvil no le da
-// tiempo a leer las barras finas de la contraportada. Con TRY_HARDER además
-// insiste sobre el mismo fotograma en vez de rendirse al primer intento.
+// 979. Decirlo evita que ZXing pruebe QR, Data Matrix, PDF417 y los demás
+// formatos en cada intento. Con TRY_HARDER insiste más sobre la misma imagen.
 const FORMATOS = new Map<DecodeHintType, unknown>([
   [
     DecodeHintType.POSSIBLE_FORMATS,
@@ -16,17 +24,6 @@ const FORMATOS = new Map<DecodeHintType, unknown>([
   ],
   [DecodeHintType.TRY_HARDER, true],
 ])
-
-// La cámara de atrás y la mayor resolución que dé el aparato: con los 640×480
-// que el navegador sirve por defecto, las barras quedan tan juntas que no hay
-// nada que leer.
-const CAMARA: MediaStreamConstraints = {
-  video: {
-    facingMode: { ideal: 'environment' },
-    width: { ideal: 1920 },
-    height: { ideal: 1080 },
-  },
-}
 
 const ISBN_EN_TEXTO = /^(97[89]\d{10}|\d{9}[\dXx])$/
 
@@ -42,37 +39,6 @@ function normalizar(texto: string): string {
   const limpio = texto.replace(/[\s-]/g, '')
   if (/^97[89]\d{15}$/.test(limpio)) return limpio.slice(0, 13)
   return limpio
-}
-
-function mensajeDeError(e: unknown): string {
-  const nombre = e instanceof Error ? e.name : ''
-  if (nombre === 'NotAllowedError' || nombre === 'SecurityError') {
-    return 'No nos has dado permiso para usar la cámara. Puedes activarlo en los ajustes del navegador, hacer una foto del código o escribir el ISBN a mano.'
-  }
-  if (nombre === 'NotFoundError' || nombre === 'OverconstrainedError') {
-    return 'No hemos encontrado ninguna cámara en este aparato. Haz una foto del código o escribe el ISBN a mano.'
-  }
-  if (nombre === 'NotReadableError') {
-    return 'La cámara la está usando otra aplicación. Ciérrala y vuelve a intentarlo.'
-  }
-  const detalle = e instanceof Error && e.message ? ` (${e.name}: ${e.message})` : ''
-  return `No se ha podido abrir la cámara. Haz una foto del código o escribe el ISBN a mano.${detalle}`
-}
-
-// Enfoque continuo: sin pedirlo, muchas cámaras de móvil se quedan a foco
-// fijo y el código nunca llega a verse nítido. No todas lo admiten, así que se
-// comprueba antes y se ignora si falla. Tocar la imagen lo vuelve a pedir, que
-// es lo que hace reenfocar a casi cualquier cámara.
-async function enfocar(pista: MediaStreamTrack | null) {
-  const capacidades = pista?.getCapabilities?.() as { focusMode?: string[] } | undefined
-  if (!pista || !capacidades?.focusMode?.includes('continuous')) return
-  try {
-    await pista.applyConstraints({
-      advanced: [{ focusMode: 'continuous' }],
-    } as unknown as MediaTrackConstraints)
-  } catch {
-    // El enfoque es una mejora, no un requisito.
-  }
 }
 
 // Reduce la foto a ANCHO_REINTENTO. En PNG a propósito: un JPEG vuelve a
@@ -104,86 +70,18 @@ async function reducir(fichero: File): Promise<string | null> {
 }
 
 export function EscanerIsbn({ onDetected }: { onDetected: (isbn: string) => void }) {
-  const videoRef = useRef<HTMLVideoElement>(null)
   // onDetected llega sin memorizar desde el formulario; guardarla en una ref
-  // la deja fuera de las dependencias del efecto, que si no reabriría la
-  // cámara en cada render del padre.
+  // la deja fuera de las dependencias.
   const alDetectar = useRef(onDetected)
   useEffect(() => {
     alDetectar.current = onDetected
   }, [onDetected])
 
-  const [activo, setActivo] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [resolucion, setResolucion] = useState<string | null>(null)
-  const [leyendoFoto, setLeyendoFoto] = useState(false)
-  const pistaRef = useRef<MediaStreamTrack | null>(null)
+  const [leyendo, setLeyendo] = useState(false)
 
-  useEffect(() => {
-    const video = videoRef.current
-    if (!activo || !video) return
-
-    let cancelado = false
-    let controls: IScannerControls | null = null
-    let stream: MediaStream | null = null
-    const reader = new BrowserMultiFormatReader(FORMATOS, {
-      delayBetweenScanAttempts: 100,
-    })
-
-    // El stream se pide aquí y no se le deja a ZXing a propósito. Con el
-    // doble montaje de React en desarrollo, el primer lector resolvía su
-    // promesa tarde y al limpiarse arrancaba del <video> el stream que ya
-    // había puesto el segundo: la cámara se quedaba en negro. Teniéndolo
-    // nosotros, un montaje cancelado apaga lo suyo y no toca el elemento.
-    const arrancar = async () => {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia(CAMARA)
-        if (cancelado) return
-
-        const pista = stream.getVideoTracks()[0] ?? null
-        pistaRef.current = pista
-        // Lo que de verdad ha dado el aparato, no lo que hemos pedido: si
-        // aquí pone 640×480, el escaneo en vivo no va a leer un EAN-13 y hay
-        // que tirar de la foto.
-        const ajustes = pista?.getSettings?.()
-        if (ajustes?.width && ajustes?.height) {
-          setResolucion(`${ajustes.width}×${ajustes.height}`)
-        }
-
-        await enfocar(pista)
-        if (cancelado) return
-
-        controls = await reader.decodeFromStream(stream, video, (result) => {
-          if (cancelado || !result) return
-          const texto = normalizar(result.getText())
-          if (!ISBN_EN_TEXTO.test(texto)) return
-          cancelado = true
-          controls?.stop()
-          setActivo(false)
-          alDetectar.current(texto)
-        })
-        if (cancelado) controls.stop()
-      } catch (e: unknown) {
-        if (cancelado) return
-        setError(mensajeDeError(e))
-        setActivo(false)
-      }
-    }
-    void arrancar()
-
-    return () => {
-      cancelado = true
-      pistaRef.current = null
-      controls?.stop()
-      stream?.getTracks().forEach((t) => t.stop())
-    }
-  }, [activo])
-
-  // Segunda vía, y la que funciona cuando el escaneo en vivo no: la cámara
-  // del sistema enfoca de verdad, hace macro y da una foto de varios megapíxeles.
-  // No pasa por getUserMedia, así que tampoco depende de sus permisos.
   async function leerFoto(fichero: File) {
-    setLeyendoFoto(true)
+    setLeyendo(true)
     setError(null)
     const lector = new BrowserMultiFormatReader(FORMATOS)
     const url = URL.createObjectURL(fichero)
@@ -199,7 +97,6 @@ export function EscanerIsbn({ onDetected }: { onDetected: (isbn: string) => void
         }
       }
       if (texto && ISBN_EN_TEXTO.test(texto)) {
-        setActivo(false)
         alDetectar.current(texto)
         return
       }
@@ -212,99 +109,35 @@ export function EscanerIsbn({ onDetected }: { onDetected: (isbn: string) => void
       setError('No hemos podido abrir esa foto. Prueba otra vez o escribe el ISBN a mano.')
     } finally {
       URL.revokeObjectURL(url)
-      setLeyendoFoto(false)
+      setLeyendo(false)
     }
   }
 
-  const botonFoto = (
-    <label
-      className={`w-fit cursor-pointer rounded-full border border-[#DAD2F8] px-4 py-2 text-[13px] font-semibold leading-4 text-[#5B3FE0] transition hover:bg-[#EDE7FB] ${
-        leyendoFoto ? 'opacity-50' : ''
-      }`}
-    >
-      {leyendoFoto ? 'Leyendo la foto…' : 'Hacer una foto del código'}
-      <input
-        type="file"
-        accept="image/*"
-        capture="environment"
-        disabled={leyendoFoto}
-        className="sr-only"
-        onChange={(e) => {
-          const fichero = e.target.files?.[0]
-          // Se vacía para que elegir dos veces la misma foto vuelva a avisar.
-          e.target.value = ''
-          if (fichero) void leerFoto(fichero)
-        }}
-      />
-    </label>
-  )
-
-  if (!activo) {
-    return (
-      <div className="flex flex-col gap-[7px]">
-        <div className="flex flex-wrap gap-[7px]">
-          <button
-            type="button"
-            onClick={() => {
-              setError(null)
-              setResolucion(null)
-              setActivo(true)
-            }}
-            className="rounded-full border border-[#DAD2F8] px-4 py-2 text-[13px] font-semibold leading-4 text-[#5B3FE0] transition hover:bg-[#EDE7FB]"
-          >
-            Escanear con la cámara
-          </button>
-          {botonFoto}
-        </div>
-        <p className="text-[11px] leading-[14px] text-[#6B7280]">
-          Si el escaneo en vivo no lee el código, la foto suele funcionar: la
-          cámara del móvil enfoca mejor.
-        </p>
-        {error && (
-          <p role="alert" className="text-[11px] leading-[14px] text-red-600">
-            {error}
-          </p>
-        )}
-      </div>
-    )
-  }
-
   return (
-    <div className="flex flex-col gap-[7px]">
-      <button
-        type="button"
-        onClick={() => void enfocar(pistaRef.current)}
-        className="relative block w-full overflow-hidden rounded-xl bg-black"
-        aria-label="Volver a enfocar"
+    <div className="flex flex-col gap-[5px]">
+      <label
+        className={`w-fit cursor-pointer rounded-full border border-[#DAD2F8] px-4 py-2 text-[13px] font-semibold leading-4 text-[#5B3FE0] transition hover:bg-[#EDE7FB] ${
+          leyendo ? 'opacity-50' : ''
+        }`}
       >
-        <video
-          ref={videoRef}
-          className="aspect-[4/3] w-full object-cover"
-          autoPlay
-          muted
-          playsInline
+        {leyendo ? 'Leyendo la foto…' : 'Hacer una foto del código'}
+        <input
+          type="file"
+          accept="image/*"
+          capture="environment"
+          disabled={leyendo}
+          className="sr-only"
+          onChange={(e) => {
+            const fichero = e.target.files?.[0]
+            // Se vacía para que elegir dos veces la misma foto vuelva a leer.
+            e.target.value = ''
+            if (fichero) void leerFoto(fichero)
+          }}
         />
-        {/* Marco guía: ayuda a colocar el código a la distancia correcta. */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-x-[12%] top-1/2 h-[22%] -translate-y-1/2 rounded-lg border-2 border-white/80"
-        />
-      </button>
+      </label>
       <p className="text-[11px] leading-[14px] text-[#6B7280]">
-        Encuadra el código de barras de la contraportada a unos 15 cm. Si se ve
-        borroso, aleja un poco el móvil y toca la imagen para enfocar.
-        {resolucion && ` Cámara: ${resolucion}.`}
+        Enfoca el código de barras de la contraportada y haz la foto de cerca.
       </p>
-      <div className="flex flex-wrap gap-[7px]">
-        {botonFoto}
-        <button
-          type="button"
-          onClick={() => setActivo(false)}
-          className="rounded-full border border-[#F3F4F6] px-4 py-2 text-[13px] font-semibold leading-4 text-[#6B7280]"
-        >
-          Cancelar
-        </button>
-      </div>
       {error && (
         <p role="alert" className="text-[11px] leading-[14px] text-red-600">
           {error}

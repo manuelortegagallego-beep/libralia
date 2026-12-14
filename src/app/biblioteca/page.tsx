@@ -33,7 +33,7 @@ const TABS = [
   },
   {
     valor: "quiero",
-    etiqueta: "Quiero",
+    etiqueta: "Los quiero",
     estadoAlta: "lo_quiero",
     vacioTitulo: "Lo que quieres leer, en un sitio",
     vacio: "Aquí irán los libros que quieres leer y todavía no tienes.",

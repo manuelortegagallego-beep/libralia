@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { BarraInferior } from "@/components/barra-inferior";
+import { Tabs } from "@/components/pantalla";
 import { describeEstado, clasesEstado } from "@/lib/estado-lectura";
 import {
   aceptarSolicitud,
@@ -22,14 +23,38 @@ export const instant = false;
 
 type Props = {
   params: Promise<{ username: string }>;
+  searchParams: Promise<{ estado?: string }>;
 };
 
-export default async function PerfilPublicoPage({ params }: Props) {
+// Las mismas tres secciones que tu propia biblioteca, con los mismos
+// criterios, para que una biblioteca ajena se lea igual que la tuya.
+const SECCIONES = [
+  {
+    valor: "lecturas",
+    etiqueta: "Sus lecturas",
+    vacio: "Todavía no ha compartido ninguna lectura.",
+    incluye: (l: Fila) => l.reading_status !== "to_read",
+  },
+  {
+    valor: "pendientes",
+    etiqueta: "Pendientes",
+    vacio: "No tiene nada pendiente, o no lo comparte.",
+    incluye: (l: Fila) => l.reading_status === "to_read" && l.ownership === "owned",
+  },
+  {
+    valor: "quiere",
+    etiqueta: "Los quiere",
+    vacio: "No hay ningún libro en su lista de deseos, o no la comparte.",
+    incluye: (l: Fila) => l.reading_status === "to_read" && l.ownership === "not_owned",
+  },
+] as const;
+
+export default async function PerfilPublicoPage({ params, searchParams }: Props) {
   const { username } = await params;
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-5 px-5 pb-28 pt-6">
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
-        <Contenido username={username} />
+        <Contenido username={username} searchParams={searchParams} />
       </Suspense>
       <BarraInferior />
     </main>
@@ -56,8 +81,15 @@ type Fila = {
   }[];
 };
 
-async function Contenido({ username }: { username: string }) {
+async function Contenido({
+  username,
+  searchParams,
+}: {
+  username: string;
+  searchParams: Promise<{ estado?: string }>;
+}) {
   await connection();
+  const { estado: estadoTab } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -158,6 +190,14 @@ async function Contenido({ username }: { username: string }) {
         .in("work_id", idsObras)
     : { data: [] as { work_id: string }[] };
   const yaLosTengo = new Set((mios ?? []).map((m) => m.work_id));
+  // Sin pestaña pedida se abre en la primera que tenga algo. Si un contacto
+  // solo tiene pendientes, entrar en su perfil y encontrarse "Sus lecturas"
+  // vacía parecería que no tiene biblioteca, cuando sí la tiene.
+  const seccion =
+    SECCIONES.find((s) => s.valor === estadoTab) ??
+    SECCIONES.find((s) => (libros ?? []).some(s.incluye)) ??
+    SECCIONES[0];
+  const visibles = (libros ?? []).filter(seccion.incluye);
   // Solo se firma la foto de un perfil que ya se ha podido leer: si no
   // llegamos hasta aquí, la política del bucket tampoco lo dejaría.
   const suFoto = await firmarAvatar(supabase, target.avatar_url);
@@ -244,11 +284,30 @@ async function Contenido({ username }: { username: string }) {
 
       <div className="flex flex-col gap-3 border-t border-gray-100 pt-4">
         <h2 className="text-sm font-medium text-gray-700">Biblioteca</h2>
+
+        {/* Las pestañas salen siempre que haya algo visible: lo que RLS no
+            deja ver sencillamente no está en `libros`, así que una pestaña
+            vacía solo significa que no comparte esa parte. */}
+        {libros && libros.length > 0 && (
+          <Tabs
+            tabs={SECCIONES.map((s) => ({
+              href:
+                s.valor === "lecturas"
+                  ? `/perfil/${target.username}`
+                  : `/perfil/${target.username}?estado=${s.valor}`,
+              etiqueta: s.etiqueta,
+              activa: s.valor === seccion.valor,
+            }))}
+          />
+        )}
+
         {!libros || libros.length === 0 ? (
           <p className="text-gray-500">No hay nada que ver aquí.</p>
+        ) : visibles.length === 0 ? (
+          <p className="text-gray-500">{seccion.vacio}</p>
         ) : (
           <ul className="flex flex-col gap-3">
-            {libros.map((libro) => {
+            {visibles.map((libro) => {
               const estadoLabel = describeEstado(libro);
               const portada = libro.works?.editions?.find((e) => e.cover_url)?.cover_url;
               // Solo el primer autor: aquí se mira de pasada, no es la ficha.
