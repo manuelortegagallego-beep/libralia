@@ -181,7 +181,7 @@ async function Contenido({ editando }: { editando: boolean }) {
       {favoritos.length > 0 && (
         <section className="flex flex-col gap-[10px]">
           <h2 className="text-[17px] font-bold leading-[21px] text-[#2B2440]">
-            Mis géneros favoritos
+            Mis categorías favoritas
           </h2>
           <div className="flex flex-wrap gap-[6px]">
             {favoritos.map((g) => (

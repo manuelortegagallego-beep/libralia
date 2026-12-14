@@ -257,6 +257,7 @@ function FichaExterna({
       <input type="hidden" name="language" value={libro.language ?? ""} />
       <input type="hidden" name="pages" value={libro.pages ?? ""} />
       <input type="hidden" name="cover_url" value={libro.coverUrl ?? ""} />
+      <input type="hidden" name="categories" value={libro.categories.join("|")} />
       {estado && <input type="hidden" name="estado" value={estado} />}
 
       {libro.coverUrl ? (

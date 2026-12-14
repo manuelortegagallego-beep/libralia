@@ -41,6 +41,14 @@ export async function buscarEnOpenLibrary(isbn13: string): Promise<LibroCatalogo
     language: null, // este endpoint no da el idioma de forma fiable
     pages: libro.number_of_pages ?? null,
     coverUrl: libro.cover?.large ?? libro.cover?.medium ?? null,
+    // Las materias de Open Library se descartan a propósito. Medido sobre 15
+    // libros españoles: solo 2 traían materias, y en los dos la traducción
+    // salía mal ("Rayuela" como novela negra, por sus materias "Fiction,
+    // thrillers, suspense"; "La ladrona de libros" como historia e infantil).
+    // Mezclan género, tema, idioma y formato sin distinguirlos, así que no
+    // sirven para categorizar. Las categorías las pone Google en
+    // buscarEnCatalogo.
+    categories: [],
   }
 }
 

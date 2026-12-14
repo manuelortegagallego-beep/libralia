@@ -115,8 +115,10 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
 
         {generos.length > 0 && (
           <fieldset className="flex flex-col gap-2">
+            {/* Único sitio donde se eligen a mano: en el alta manual no hay
+                catálogo al que preguntarle la categoría. */}
             <legend className="text-sm font-medium text-gray-700">
-              Géneros (opcional)
+              Categorías (opcional)
             </legend>
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               {generos.map((genero) => (

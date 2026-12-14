@@ -3,7 +3,11 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import type { LibroCatalogo } from '@/lib/catalogo'
-import { buscarObraExistente, guardarLibroDeCatalogo } from '@/lib/catalogo-alta'
+import {
+  buscarObraExistente,
+  completarCategorias,
+  guardarLibroDeCatalogo,
+} from '@/lib/catalogo-alta'
 import { redirigirSegunCompartir } from '@/lib/compartir-feed'
 
 // Alta desde un resultado del catálogo externo elegido en /buscar. Los datos
@@ -50,6 +54,15 @@ function leerLibro(formData: FormData): LibroCatalogo | null {
     language: /^[a-z]{2,3}$/.test(language) ? language : null,
     pages: Number.isInteger(pages) && pages > 0 ? pages : null,
     coverUrl: coverUrl.startsWith('https://') ? coverUrl : null,
+    // Las categorías viajan en un campo oculto, igual que el resto de los
+    // datos del libro, para no volver a preguntarle a Google al guardar. No
+    // se validan una a una: el diccionario de catalogo/categorias.ts solo
+    // reconoce etiquetas de su lista y descarta todo lo demás.
+    categories: String(formData.get('categories') ?? '')
+      .split('|')
+      .map((v) => v.trim())
+      .filter(Boolean)
+      .slice(0, 10),
   }
 }
 
@@ -70,8 +83,12 @@ export async function anadirDesdeCatalogo(formData: FormData) {
   const estadoRaw = String(formData.get('estado') ?? '').trim()
   const estado = esEstadoInicial(estadoRaw) ? estadoRaw : null
 
-  const workId =
-    (await buscarObraExistente(libro)) ?? (await guardarLibroDeCatalogo(user.id, libro))
+  const obraExistente = await buscarObraExistente(libro)
+  if (obraExistente) {
+    // La obra ya estaba: puede venir de antes de que guardáramos categorías.
+    await completarCategorias(obraExistente, libro.categories)
+  }
+  const workId = obraExistente ?? (await guardarLibroDeCatalogo(user.id, libro))
 
   if (!workId) {
     redirect('/buscar?error=guardar')

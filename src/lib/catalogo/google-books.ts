@@ -10,6 +10,7 @@ type VolumenGoogleBooks = {
     publishedDate?: string
     pageCount?: number
     language?: string
+    categories?: string[]
     industryIdentifiers?: { type?: string; identifier?: string }[]
     imageLinks?: { thumbnail?: string; smallThumbnail?: string }
   }
@@ -50,6 +51,7 @@ export async function buscarEnGoogleBooks(isbn13: string): Promise<LibroCatalogo
     language: info.language ?? null,
     pages: info.pageCount ?? null,
     coverUrl: info.imageLinks?.thumbnail?.replace('http://', 'https://') ?? null,
+    categories: info.categories ?? [],
   }
 }
 
@@ -138,6 +140,7 @@ function aLibroCatalogo(item: VolumenGoogleBooks): LibroCatalogo | null {
     language: info.language ?? null,
     pages: info.pageCount ?? null,
     coverUrl: info.imageLinks?.thumbnail?.replace('http://', 'https://') ?? null,
+    categories: info.categories ?? [],
   }
 }
 

@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { buscarEnCatalogo, normalizarIsbn, type LibroCatalogo } from '@/lib/catalogo'
+import { completarCategorias, idsDeCategorias } from '@/lib/catalogo-alta'
 import { redirigirSegunCompartir } from '@/lib/compartir-feed'
 
 export type BuscarIsbnState =
@@ -74,10 +75,13 @@ export async function crearLibroDesdeCatalogo(
     .map((v) => v.trim())
     .filter(Boolean)
   const estado = String(formData.get('estado') ?? '')
-  const generoIds = formData
-    .getAll('generos')
-    .map((v) => Number(v))
-    .filter((n) => Number.isInteger(n) && n > 0)
+  // El usuario ya no elige categorías: vienen del proveedor en un campo
+  // oculto y las traduce el diccionario de catalogo/categorias.ts.
+  const categorias = String(formData.get('categories') ?? '')
+    .split('|')
+    .map((v) => v.trim())
+    .filter(Boolean)
+    .slice(0, 10)
 
   if (title.length < 1 || title.length > 500) {
     return { error: 'El título es obligatorio.' }
@@ -115,6 +119,8 @@ export async function crearLibroDesdeCatalogo(
     .maybeSingle()
 
   if (yaExiste) {
+    // La obra ya estaba: puede venir de antes de que guardáramos categorías.
+    await completarCategorias(yaExiste.work_id, categorias)
     if (estado === 'leido') {
       redirect(`/libros/${yaExiste.work_id}/leido`)
     }
@@ -166,6 +172,7 @@ export async function crearLibroDesdeCatalogo(
     }
   }
 
+  const generoIds = await idsDeCategorias(categorias)
   if (generoIds.length > 0) {
     await admin
       .from('work_genres')

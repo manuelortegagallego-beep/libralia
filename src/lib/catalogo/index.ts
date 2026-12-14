@@ -12,7 +12,14 @@ export { buscarPorTituloEnGoogleBooks } from './google-books'
 // fallback, no una elección definitiva.
 export async function buscarEnCatalogo(isbn13: string): Promise<LibroCatalogo | null> {
   const openLibrary = await buscarEnOpenLibrary(isbn13)
-  if (openLibrary) return openLibrary
+  if (openLibrary) {
+    // Open Library gana en datos bibliográficos pero no da categorías
+    // utilizables (ver el comentario en open-library.ts), así que se le
+    // pregunta a Google solo por eso. Es una llamada más, pero cacheada 24 h
+    // y solo en el alta por ISBN, que es la vía menos usada.
+    const google = await buscarEnGoogleBooks(isbn13)
+    return { ...openLibrary, categories: google?.categories ?? [] }
+  }
 
   return buscarEnGoogleBooks(isbn13)
 }

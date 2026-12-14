@@ -6,9 +6,7 @@ import { buscarPorIsbn, crearLibroDesdeCatalogo } from '@/lib/isbn-actions'
 import type { LibroCatalogo } from '@/lib/catalogo'
 import { EscanerIsbn } from './escaner-isbn'
 
-type Genero = { id: number; slug: string; name_es: string }
-
-export function PorIsbnForm({ generos }: { generos: Genero[] }) {
+export function PorIsbnForm() {
   const [state, action, pending] = useActionState(buscarPorIsbn, undefined)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -27,7 +25,7 @@ export function PorIsbnForm({ generos }: { generos: Genero[] }) {
   }
 
   if (state && 'catalogo' in state) {
-    return <ConfirmarForm libro={state.catalogo} generos={generos} />
+    return <ConfirmarForm libro={state.catalogo} />
   }
 
   if (state && 'sinResultado' in state) {
@@ -87,7 +85,7 @@ export function PorIsbnForm({ generos }: { generos: Genero[] }) {
   )
 }
 
-function ConfirmarForm({ libro, generos }: { libro: LibroCatalogo; generos: Genero[] }) {
+function ConfirmarForm({ libro }: { libro: LibroCatalogo }) {
   const [state, action, pending] = useActionState(crearLibroDesdeCatalogo, undefined)
 
   return (
@@ -109,6 +107,8 @@ function ConfirmarForm({ libro, generos }: { libro: LibroCatalogo; generos: Gene
       <input type="hidden" name="provider" value={libro.provider} />
       <input type="hidden" name="external_id" value={libro.externalId} />
       <input type="hidden" name="cover_url" value={libro.coverUrl ?? ''} />
+      {/* La categoría la pone el catálogo, no el usuario: viaja oculta. */}
+      <input type="hidden" name="categories" value={libro.categories.join('|')} />
 
       <div className="flex flex-col gap-1">
         <label htmlFor="title" className="text-sm font-medium text-gray-700">
@@ -206,20 +206,6 @@ function ConfirmarForm({ libro, generos }: { libro: LibroCatalogo; generos: Gene
           />
         </div>
       </div>
-
-      {generos.length > 0 && (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="text-sm font-medium text-gray-700">Géneros (opcional)</legend>
-          <div className="flex flex-wrap gap-x-4 gap-y-2">
-            {generos.map((genero) => (
-              <label key={genero.id} className="flex items-center gap-2 text-sm text-gray-700">
-                <input type="checkbox" name="generos" value={genero.id} />
-                {genero.name_es}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      )}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium text-gray-700">Añadir a mi biblioteca como</legend>

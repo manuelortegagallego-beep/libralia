@@ -48,7 +48,7 @@ export default async function LibroPage({ params }: Props) {
   const { data: work } = await supabase
     .from("works")
     .select(
-      "id, original_title, title_es, first_year, original_language, created_by, verified, editions ( cover_url, publisher ), work_contributors ( role, position, persons ( name ) )"
+      "id, original_title, title_es, first_year, original_language, created_by, verified, data_source, editions ( cover_url, publisher ), work_contributors ( role, position, persons ( name ) )"
     )
     .eq("id", id)
     .is("merged_into", null)
@@ -115,7 +115,12 @@ export default async function LibroPage({ params }: Props) {
       <Suspense
         fallback={<p className="text-xs text-[#6B7280]">Cargando tu biblioteca…</p>}
       >
-        <MiEstado workId={work.id} creadoPor={work.created_by} verificado={work.verified} />
+        <MiEstado
+          workId={work.id}
+          creadoPor={work.created_by}
+          verificado={work.verified}
+          fuente={work.data_source}
+        />
       </Suspense>
     </Pantalla>
   );
@@ -125,10 +130,12 @@ async function MiEstado({
   workId,
   creadoPor,
   verificado,
+  fuente,
 }: {
   workId: string;
   creadoPor: string | null;
   verificado: boolean;
+  fuente: string | null;
 }) {
   // Fuerza esta sección a ejecutarse siempre en cada petición (nunca en el
   // prerenderizado estático): depende de la sesión del usuario que la ve, y
@@ -196,7 +203,9 @@ async function MiEstado({
       ).data ?? []
     : [];
 
-  const necesitaTodosGeneros = user.id === creadoPor && !verificado
+  // Solo las altas manuales ofrecen elegir categoría a mano: las que vienen
+  // del catálogo la traen ya puesta del proveedor y el usuario no la toca.
+  const necesitaTodosGeneros = user.id === creadoPor && !verificado && fuente === "user"
   const { data: todosGeneros } = necesitaTodosGeneros
     ? await supabase.from("genres").select("id, slug, name_es").order("name_es")
     : { data: null }
@@ -501,7 +510,7 @@ function GenerosForm({ workId, pendientes }: { workId: string; pendientes: Gener
       action={anadirGeneros.bind(null, workId)}
       className="flex flex-col gap-2 border-t border-[#F3F4F6] pt-3"
     >
-      <h2 className="text-[13px] font-bold leading-4 text-[#2B2440]">Añadir géneros</h2>
+      <h2 className="text-[13px] font-bold leading-4 text-[#2B2440]">Añadir categorías</h2>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {pendientes.map((genero) => (
           <label key={genero.id} className="flex items-center gap-2 text-xs text-[#555064]">
@@ -511,7 +520,7 @@ function GenerosForm({ workId, pendientes }: { workId: string; pendientes: Gener
         ))}
       </div>
       <button type="submit" className={`w-fit ${BOTON_SECUNDARIO}`}>
-        Guardar géneros
+        Guardar categorías
       </button>
     </form>
   );

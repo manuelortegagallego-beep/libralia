@@ -75,6 +75,11 @@ async function Contenido() {
 
   const librosPorWork = new Map<string, number>();
   const generos = new Map<string, number>();
+  // Cuántas obras distintas se han quedado sin categoría: el catálogo no
+  // siempre la trae (CLAUDE.md §6), y conviene decirlo en vez de dar un
+  // ranking que parece completo.
+  const obrasConCategoria = new Set<string>();
+  const obrasSinCategoria = new Set<string>();
   const autores = new Map<string, number>();
   const paises = new Map<string, number>();
   const siglos = new Map<string, number>();
@@ -102,11 +107,13 @@ async function Contenido() {
         const clave = String(obra.century);
         siglos.set(clave, (siglos.get(clave) ?? 0) + 1);
       }
-      for (const wg of obra.work_genres) {
+      const conNombre = obra.work_genres.filter((wg) => wg.genres);
+      for (const wg of conNombre) {
         if (wg.genres) {
           generos.set(wg.genres.name_es, (generos.get(wg.genres.name_es) ?? 0) + 1);
         }
       }
+      (conNombre.length > 0 ? obrasConCategoria : obrasSinCategoria).add(obra.id);
       for (const wc of obra.work_contributors) {
         if (wc.role === "author" && wc.persons) {
           autores.set(wc.persons.name, (autores.get(wc.persons.name) ?? 0) + 1);
@@ -139,8 +146,17 @@ async function Contenido() {
         />
       </section>
 
+      <Ranking
+        titulo="Categorías más leídas"
+        datos={ordenarPorValor(generos)}
+        nota={
+          obrasSinCategoria.size > 0
+            ? `${obrasSinCategoria.size} ${obrasSinCategoria.size === 1 ? "libro" : "libros"} sin categoría en el catálogo`
+            : undefined
+        }
+        vacio="Ninguno de tus libros trae categoría del catálogo todavía."
+      />
       <Ranking titulo="Libros leídos por año" datos={ordenarPorClave(porAnio)} />
-      <Ranking titulo="Géneros más leídos" datos={ordenarPorValor(generos)} />
       <Ranking titulo="Autores más leídos" datos={ordenarPorValor(autores)} />
       <Ranking
         titulo="País del autor"
@@ -177,16 +193,23 @@ function Ranking({
   titulo,
   datos,
   formatearClave,
+  nota,
+  vacio,
 }: {
   titulo: string;
   datos: [string, number][];
   formatearClave?: (clave: string) => string;
+  nota?: string;
+  vacio?: string;
 }) {
-  if (datos.length === 0) return null;
-  const max = Math.max(...datos.map(([, v]) => v));
+  if (datos.length === 0 && !vacio) return null;
+  const max = datos.length > 0 ? Math.max(...datos.map(([, v]) => v)) : 1;
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-lg font-medium text-[#2B2440]">{titulo}</h2>
+      {datos.length === 0 && vacio && (
+        <p className="text-sm text-gray-500">{vacio}</p>
+      )}
       <ul className="flex flex-col gap-1.5">
         {datos.slice(0, 10).map(([clave, valor]) => (
           <li key={clave} className="flex items-center gap-2 text-sm">
@@ -203,6 +226,7 @@ function Ranking({
           </li>
         ))}
       </ul>
+      {nota && <p className="text-xs text-gray-400">{nota}</p>}
     </section>
   );
 }

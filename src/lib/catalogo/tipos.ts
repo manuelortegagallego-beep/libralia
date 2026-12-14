@@ -12,4 +12,8 @@ export type LibroCatalogo = {
   language: string | null
   pages: number | null
   coverUrl: string | null
+  // Etiquetas tal cual las da el proveedor (Google: "Fiction / Fantasy";
+  // Open Library: sus materias). Se traducen a nuestra lista cerrada de
+  // géneros en catalogo/categorias.ts; aquí viajan sin tocar.
+  categories: string[]
 }

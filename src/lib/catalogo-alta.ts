@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import type { LibroCatalogo } from '@/lib/catalogo'
+import { generosDesdeCategorias } from '@/lib/catalogo/categorias'
 
 // Altas con procedencia de catálogo (data_source = 'catalog'). RLS se las
 // prohíbe a propósito a los usuarios normales (la política works_insert exige
@@ -52,10 +53,54 @@ async function resolverFusion(workId: string): Promise<string | null> {
   return null
 }
 
+// Traduce las categorías del proveedor a ids de nuestra lista cerrada de
+// géneros. El usuario ya no elige categorías en las altas de catálogo: las
+// pone el proveedor y las traduce siempre igual el diccionario de
+// catalogo/categorias.ts.
+export async function idsDeCategorias(categorias: string[]): Promise<number[]> {
+  const slugs = generosDesdeCategorias(categorias)
+  if (slugs.length === 0) return []
+
+  const admin = createAdminClient()
+  const { data } = await admin.from('genres').select('id, slug').in('slug', slugs)
+
+  // Se respeta el orden del diccionario (de más específico a menos), no el
+  // que devuelva la base.
+  return slugs
+    .map((slug) => (data ?? []).find((g) => g.slug === slug)?.id)
+    .filter((id): id is number => typeof id === 'number')
+}
+
+// Una obra que ya estaba en nuestra base no pasa por el alta, así que se
+// quedaría sin categoría para siempre. Si no tiene ninguna y el proveedor nos
+// acaba de dar una, se le pone: no cuesta una llamada más, los datos ya vienen
+// en la mano. Si ya tiene, no se toca (puede haberla puesto alguien a mano).
+export async function completarCategorias(
+  workId: string,
+  categorias: string[]
+): Promise<void> {
+  if (categorias.length === 0) return
+
+  const admin = createAdminClient()
+  const { data: yaTiene } = await admin
+    .from('work_genres')
+    .select('work_id')
+    .eq('work_id', workId)
+    .limit(1)
+
+  if (yaTiene && yaTiene.length > 0) return
+
+  const generoIds = await idsDeCategorias(categorias)
+  if (generoIds.length === 0) return
+
+  await admin
+    .from('work_genres')
+    .insert(generoIds.map((genre_id) => ({ work_id: workId, genre_id })))
+}
+
 export async function guardarLibroDeCatalogo(
   userId: string,
-  libro: LibroCatalogo,
-  generoIds: number[] = []
+  libro: LibroCatalogo
 ): Promise<string | null> {
   const admin = createAdminClient()
 
@@ -100,6 +145,7 @@ export async function guardarLibroDeCatalogo(
     }
   }
 
+  const generoIds = await idsDeCategorias(libro.categories)
   if (generoIds.length > 0) {
     await admin
       .from('work_genres')
