@@ -6,6 +6,11 @@ import { Reacciones } from "./reacciones";
 import { Avatar } from "./avatar";
 import { Estrellas, IconoLibro } from "./iconos";
 
+// Los dos botones de "llevármelo a mi biblioteca" van iguales: hacen cosas
+// distintas, pero son el mismo tipo de acción y compiten por el mismo sitio.
+const BOTON_APUNTAR =
+  "rounded-full border border-[#DAD2F8] px-[11px] py-[5px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] transition hover:bg-[#EDE7FB]";
+
 // Una sola tarjeta de evento para /actividad y para el resumen de la portada.
 // `compacta` esconde la reseña: en la portada solo caben tres o cuatro y la
 // reseña larga se come la sección entera.
@@ -104,22 +109,30 @@ export function EventoActividad({
           inicial={reacciones}
           yo={yo}
         />
-        {/* "Me lo apunto" no es una reacción: añade el libro a tu biblioteca
-            como "lo quiero", por la misma acción que el resto de altas, así
-            que también pasa por la pantalla de compartir (CLAUDE.md §5.8). */}
+        {/* Ninguno de los dos es una reacción: los dos añaden el libro a TU
+            biblioteca, por las mismas acciones que el resto de altas, así que
+            pasan por la pantalla de compartir (CLAUDE.md §5.8). "Me lo
+            apunto" lo deja en "lo quiero"; "También lo leí" lleva al
+            formulario de siempre, donde se rellenan valoración, reseña, nota
+            y visibilidad. Los dos avisan a quien publicó el evento. */}
         {!yaLoTengo && (
-          <form action={actualizarEstado.bind(null, evento.work_id)} className="flex-none">
-            <input type="hidden" name="estado" value="lo_quiero" />
-            {/* De qué evento viene, para avisar a quien lo publicó. */}
-            <input type="hidden" name="avisar_fuente" value={evento.kind} />
-            <input type="hidden" name="avisar_evento" value={evento.event_id} />
-            <button
-              type="submit"
-              className="rounded-full border border-[#DAD2F8] px-[11px] py-[5px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] transition hover:bg-[#EDE7FB]"
+          <div className="flex flex-none flex-wrap items-center gap-[6px]">
+            <Link
+              href={`/libros/${evento.work_id}/leido?de=${evento.kind}&ev=${evento.event_id}`}
+              className={BOTON_APUNTAR}
             >
-              Me lo apunto
-            </button>
-          </form>
+              También lo leí
+            </Link>
+            <form action={actualizarEstado.bind(null, evento.work_id)}>
+              <input type="hidden" name="estado" value="lo_quiero" />
+              {/* De qué evento viene, para avisar a quien lo publicó. */}
+              <input type="hidden" name="avisar_fuente" value={evento.kind} />
+              <input type="hidden" name="avisar_evento" value={evento.event_id} />
+              <button type="submit" className={BOTON_APUNTAR}>
+                Me lo apunto
+              </button>
+            </form>
+          </div>
         )}
       </div>
     </li>

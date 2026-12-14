@@ -6,21 +6,33 @@ import { LeidoForm } from "./leido-form";
 
 export const instant = false;
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  // `de` y `ev` los pone "También lo leí" desde una tarjeta de Actividad:
+  // dicen de qué evento viene, para avisar a quien lo publicó.
+  searchParams: Promise<{ de?: string; ev?: string }>;
+};
 
-export default async function LeidoPage({ params }: Props) {
+export default async function LeidoPage({ params, searchParams }: Props) {
   const { id } = await params;
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-[15px] px-[22px] pb-10 pt-6">
       <Suspense fallback={<p className="text-xs text-[#6B7280]">Cargando…</p>}>
-        <Contenido workId={id} />
+        <Contenido workId={id} searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function Contenido({ workId }: { workId: string }) {
+async function Contenido({
+  workId,
+  searchParams,
+}: {
+  workId: string;
+  searchParams: Promise<{ de?: string; ev?: string }>;
+}) {
   await connection();
+  const { de, ev } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -66,6 +78,8 @@ async function Contenido({ workId }: { workId: string }) {
         workId={workId}
         maxVisibilidad={maxVisibilidad}
         hoy={new Date().toISOString().slice(0, 10)}
+        avisarFuente={de}
+        avisarEvento={ev}
       />
     </>
   );

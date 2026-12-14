@@ -411,6 +411,15 @@ export async function registrarLectura(
     return { error: 'No se ha podido guardar la lectura. Inténtalo de nuevo.' }
   }
 
+  // "También lo leí" desde una tarjeta de Actividad: el mismo aviso que "Me
+  // lo apunto", porque es el mismo hecho (he añadido tu libro por ti). Que el
+  // evento estuviera de verdad en tu feed lo revalida la base.
+  const avisarFuente = String(formData.get('avisar_fuente') ?? '')
+  const avisarEvento = String(formData.get('avisar_evento') ?? '')
+  if (avisarFuente && avisarEvento) {
+    await avisarApuntado(avisarFuente, avisarEvento)
+  }
+
   await redirigirSegunCompartir(supabase, user.id, workId, 'leido', primeraSesion)
 }
 

@@ -43,7 +43,9 @@ export default async function ActividadPage({ searchParams }: Props) {
       }
       tabs={[
         { href: "/actividad", etiqueta: "Actividad", activa: !enAvisos },
-        { href: "/actividad?tab=avisos", etiqueta: "Avisos", activa: enAvisos },
+        // La etiqueta dice "Notificaciones"; el parámetro sigue siendo
+        // `avisos` para no romper los enlaces que ya haya por ahí.
+        { href: "/actividad?tab=avisos", etiqueta: "Notificaciones", activa: enAvisos },
       ]}
     >
       {enAvisos ? (

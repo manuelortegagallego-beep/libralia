@@ -15,12 +15,19 @@ export function LeidoForm({
   workId,
   maxVisibilidad,
   hoy,
+  avisarFuente,
+  avisarEvento,
 }: {
   workId: string;
   maxVisibilidad: Visibilidad;
   // La fecha de hoy la calcula el servidor: un `new Date()` dentro del
   // componente es un valor inestable y Next avisa al prerenderizar.
   hoy: string;
+  // De qué evento de Actividad viene, cuando se ha llegado por "También lo
+  // leí". Sirve para avisar a quien lo publicó; que ese evento estuviera de
+  // verdad en tu feed lo comprueba la base, no esto.
+  avisarFuente?: string;
+  avisarEvento?: string;
 }) {
   const action = registrarLectura.bind(null, workId);
   const [state, formAction, pending] = useActionState(action, undefined);
@@ -31,6 +38,13 @@ export function LeidoForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-[13px]">
+      {avisarFuente && avisarEvento && (
+        <>
+          <input type="hidden" name="avisar_fuente" value={avisarFuente} />
+          <input type="hidden" name="avisar_evento" value={avisarEvento} />
+        </>
+      )}
+
       <div className="flex flex-col gap-[7px]">
         <label className="flex items-center gap-2 text-[13px] leading-4 text-[#555064]">
           <input
