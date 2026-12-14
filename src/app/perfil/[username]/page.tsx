@@ -12,6 +12,8 @@ import {
   enviarSolicitud,
 } from "@/lib/contactos-actions";
 import { ReportarForm } from "./reportar-form";
+import { actualizarEstado } from "@/lib/libros-actions";
+import { IconoLibro, IconoMas } from "@/components/iconos";
 
 // Perfil ajeno: lo que se ve depende de quién lo mira (RLS), nunca es estático.
 export const instant = false;
@@ -36,7 +38,13 @@ type Fila = {
   id: string;
   reading_status: "to_read" | "reading" | "read" | "abandoned";
   ownership: "not_owned" | "owned" | "borrowed";
-  works: { id: string; original_title: string; title_es: string | null; first_year: number | null } | null;
+  works: {
+    id: string;
+    original_title: string;
+    title_es: string | null;
+    editions: { cover_url: string | null }[];
+    work_contributors: { role: string; position: number; persons: { name: string } | null }[];
+  } | null;
   reading_sessions: {
     id: string;
     finished_on: string | null;
@@ -131,17 +139,24 @@ async function Contenido({ username }: { username: string }) {
   const { data: libros } = await supabase
     .from("user_books")
     .select(
-      "id, reading_status, ownership, created_at, works ( id, original_title, title_es, first_year ), reading_sessions ( id, finished_on, rating, review, contains_spoilers )"
+      "id, reading_status, ownership, created_at, works ( id, original_title, title_es, editions ( cover_url ), work_contributors ( role, position, persons ( name ) ) ), reading_sessions ( id, finished_on, rating, review, contains_spoilers )"
     )
     .eq("user_id", target.id)
     .order("created_at", { ascending: false })
     .returns<Fila[]>();
 
-  const { data: listas } = await supabase
-    .from("lists")
-    .select("id, name")
-    .eq("user_id", target.id)
-    .order("created_at", { ascending: false });
+  // Qué libros de esta biblioteca tengo ya en la mía, para no ofrecer añadir
+  // lo que ya tengo. Con mi propio cliente: RLS solo me deja ver los míos.
+  const idsObras = (libros ?? []).map((l) => l.works?.id).filter(Boolean) as string[];
+  const { data: mios } = user && idsObras.length > 0
+    ? await supabase
+        .from("user_books")
+        .select("work_id")
+        .eq("user_id", user.id)
+        .in("work_id", idsObras)
+    : { data: [] as { work_id: string }[] };
+  const yaLosTengo = new Set((mios ?? []).map((m) => m.work_id));
+  const esMiPropioPerfil = user?.id === target.id;
 
   return (
     <div className="flex flex-col gap-6">
@@ -212,23 +227,6 @@ async function Contenido({ username }: { username: string }) {
         )
       )}
 
-      {listas && listas.length > 0 && (
-        <div className="flex flex-col gap-2 border-t border-gray-100 pt-4">
-          <h2 className="text-sm font-medium text-gray-700">Listas</h2>
-          <div className="flex flex-wrap gap-2">
-            {listas.map((lista) => (
-              <Link
-                key={lista.id}
-                href={`/listas/${lista.id}`}
-                className="rounded-full bg-[#EDE7FB] px-3 py-1 text-sm text-[#5B3FE0] hover:bg-[#E0D6FA]"
-              >
-                {lista.name}
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-
       <div className="flex flex-col gap-3 border-t border-gray-100 pt-4">
         <h2 className="text-sm font-medium text-gray-700">Biblioteca</h2>
         {!libros || libros.length === 0 ? (
@@ -237,14 +235,57 @@ async function Contenido({ username }: { username: string }) {
           <ul className="flex flex-col gap-3">
             {libros.map((libro) => {
               const estadoLabel = describeEstado(libro);
+              const portada = libro.works?.editions?.find((e) => e.cover_url)?.cover_url;
+              // Solo el primer autor: aquí se mira de pasada, no es la ficha.
+              const autor = (libro.works?.work_contributors ?? [])
+                .filter((c) => c.role === "author")
+                .sort((a, b) => a.position - b.position)[0]?.persons?.name;
+              const workId = libro.works?.id;
+              const puedoAnadir =
+                Boolean(user) && !esMiPropioPerfil && workId && !yaLosTengo.has(workId);
               return (
                 <li key={libro.id} className="flex flex-col gap-1.5 rounded-2xl border border-gray-100 p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-[#2B2440]">
-                      {libro.works?.title_es || libro.works?.original_title}
-                      {libro.works?.first_year ? ` (${libro.works.first_year})` : ""}
-                    </span>
-                    <span className={clasesEstado(estadoLabel)}>{estadoLabel}</span>
+                  <div className="flex items-center gap-[10px]">
+                    {portada ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
+                      <img
+                        src={portada}
+                        alt=""
+                        className="h-[63px] w-[45px] flex-none rounded-[5px] object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-[63px] w-[45px] flex-none items-center justify-center rounded-[5px] bg-[#EDE7FB] text-[#5B3FE0]">
+                        <IconoLibro />
+                      </div>
+                    )}
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <Link
+                        href={`/libros/${workId}`}
+                        className="truncate text-[13px] font-bold leading-4 text-[#2B2440] hover:underline"
+                      >
+                        {libro.works?.title_es || libro.works?.original_title}
+                      </Link>
+                      <p className="truncate text-[11px] leading-[14px] text-[#6B7280]">
+                        {autor || "Autor desconocido"}
+                      </p>
+                      <span className={`w-fit ${clasesEstado(estadoLabel)}`}>{estadoLabel}</span>
+                    </div>
+                    {puedoAnadir && (
+                      // Entra en mi biblioteca como "lo quiero": si lo veo en
+                      // la estantería de otro, no lo tengo todavía. Pasa por
+                      // la misma acción que el resto de altas, así que también
+                      // pregunta por compartirlo si procede.
+                      <form action={actualizarEstado.bind(null, workId!)} className="flex-none">
+                        <input type="hidden" name="estado" value="lo_quiero" />
+                        <button
+                          type="submit"
+                          className="flex items-center gap-[4px] rounded-full bg-[#5B3FE0] px-3 py-[7px] text-[11px] font-semibold leading-[14px] text-white transition hover:bg-[#4B32C4]"
+                        >
+                          <IconoMas />
+                          Añadir
+                        </button>
+                      </form>
+                    )}
                   </div>
                   {libro.reading_sessions.map((s) => (
                     <div key={s.id} className="text-sm text-gray-600">

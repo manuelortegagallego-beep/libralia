@@ -513,6 +513,31 @@ export async function guardarLectura(
   return { ok: true }
 }
 
+// --- Quitar un libro de mi biblioteca ---------------------------------------
+// Borra solo MI fila de user_books. La obra sigue en el catálogo para los
+// demás, pero se lleva por delante mis lecturas de ese libro (valoración,
+// reseña y nota personal), porque reading_sessions cuelga de user_books con
+// "on delete cascade". Por eso la ficha lo pide dos veces antes de hacerlo.
+// La política user_books_delete ya existía y solo deja borrar lo propio: no
+// hace falta tocar privacidad.
+export async function eliminarDeBiblioteca(workId: string) {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    redirect('/login')
+  }
+
+  await supabase.from('user_books').delete().eq('user_id', user.id).eq('work_id', workId)
+
+  // Sin revalidatePath: la biblioteca y el inicio son dinámicos (instant =
+  // false + connection()), así que ya se rehacen en cada petición. Pedir la
+  // revalidación de más hacía que Next intentara volver a prerenderizar la
+  // parte estática de la ficha y avisara de valores inestables.
+  redirect('/biblioteca?borrado=1')
+}
+
 // --- Géneros -----------------------------------------------------------------
 // Solo se pueden añadir, nunca quitar: la base de datos no tiene política de
 // borrado para work_genres (los géneros son metadatos de la obra, no de cada

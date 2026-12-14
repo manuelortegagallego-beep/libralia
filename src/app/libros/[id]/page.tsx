@@ -8,8 +8,8 @@ import {
   actualizarVisibilidadWishlist,
   anadirGeneros,
   cambiarEstadoLectura,
+  eliminarDeBiblioteca,
 } from "@/lib/libros-actions";
-import { anadirALista } from "@/lib/listas-actions";
 import { describeEstado } from "@/lib/estado-lectura";
 import { VistaPreviaGoogleBooks } from "./vista-previa-google-books";
 import { LecturaForm } from "./lectura-form";
@@ -210,24 +210,6 @@ async function MiEstado({
     ? await supabase.from("genres").select("id, slug, name_es").order("name_es")
     : { data: null }
 
-  const { data: misListas } = await supabase
-    .from("lists")
-    .select("id, name")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false });
-
-  const idsMisListas = (misListas ?? []).map((l) => l.id);
-  const { data: listasConEsteLibro } =
-    idsMisListas.length > 0
-      ? await supabase
-          .from("list_items")
-          .select("list_id")
-          .eq("work_id", workId)
-          .in("list_id", idsMisListas)
-      : { data: [] };
-  const idsConEsteLibro = new Set((listasConEsteLibro ?? []).map((li) => li.list_id));
-  const listasPendientes = (misListas ?? []).filter((l) => !idsConEsteLibro.has(l.id));
-
   const actual = describeEstado(userBook);
   const ultima = sesiones[0];
 
@@ -362,12 +344,35 @@ async function MiEstado({
         />
       )}
 
-      <AnadirAListaForm
-        workId={workId}
-        pendientes={listasPendientes}
-        tieneListas={idsMisListas.length > 0}
-      />
+      {userBook && <QuitarForm workId={workId} tieneLecturas={sesiones.length > 0} />}
     </div>
+  );
+}
+
+// Quitar el libro de mi biblioteca. Va plegado y pide confirmación porque se
+// lleva también las lecturas, con su valoración, reseña y nota personal.
+function QuitarForm({ workId, tieneLecturas }: { workId: string; tieneLecturas: boolean }) {
+  return (
+    <details className="border-t border-[#F3F4F6] pt-[13px]">
+      <summary className="w-fit cursor-pointer text-xs font-semibold leading-[15px] text-[#6B7280] hover:text-[#2B2440]">
+        Quitar de mi biblioteca
+      </summary>
+      <div className="flex flex-col gap-[9px] pt-[9px]">
+        <p className="text-xs leading-4 text-[#555064]">
+          {tieneLecturas
+            ? "Se borrarán también tus lecturas de este libro: la valoración, la reseña y la nota personal. No se puede deshacer."
+            : "El libro saldrá de tu biblioteca. Puedes volver a añadirlo cuando quieras."}
+        </p>
+        <form action={eliminarDeBiblioteca.bind(null, workId)}>
+          <button
+            type="submit"
+            className="rounded-full border border-red-200 px-3 py-[7px] text-[11px] font-semibold leading-[14px] text-red-600 transition hover:bg-red-50"
+          >
+            Sí, quitarlo
+          </button>
+        </form>
+      </div>
+    </details>
   );
 }
 
@@ -458,48 +463,6 @@ function EstadoLecturaForm({
   );
 }
 
-function AnadirAListaForm({
-  workId,
-  pendientes,
-  tieneListas,
-}: {
-  workId: string;
-  pendientes: { id: string; name: string }[];
-  tieneListas: boolean;
-}) {
-  if (!tieneListas) {
-    return (
-      <p className="border-t border-[#F3F4F6] pt-3 text-xs leading-4 text-[#6B7280]">
-        <Link href="/listas" className="font-semibold text-[#5B3FE0]">
-          Crea una lista
-        </Link>{" "}
-        para poder añadir este libro.
-      </p>
-    );
-  }
-  if (pendientes.length === 0) {
-    return null;
-  }
-  return (
-    <form
-      action={anadirALista.bind(null, workId)}
-      className="flex flex-col gap-2 border-t border-[#F3F4F6] pt-3"
-    >
-      <h2 className="text-[13px] font-bold leading-4 text-[#2B2440]">Añadir a lista</h2>
-      <div className="flex flex-wrap gap-x-4 gap-y-2">
-        {pendientes.map((lista) => (
-          <label key={lista.id} className="flex items-center gap-2 text-xs text-[#555064]">
-            <input type="checkbox" name="listas" value={lista.id} />
-            {lista.name}
-          </label>
-        ))}
-      </div>
-      <button type="submit" className={`w-fit ${BOTON_SECUNDARIO}`}>
-        Añadir
-      </button>
-    </form>
-  );
-}
 
 function GenerosForm({ workId, pendientes }: { workId: string; pendientes: Genero[] }) {
   if (pendientes.length === 0) {

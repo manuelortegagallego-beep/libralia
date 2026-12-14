@@ -24,6 +24,12 @@ type Resultado = {
   first_year: number | null;
 };
 
+// Con menos resultados propios que esto, se consulta también a Google sin
+// esperar a que el usuario lo pida: con uno o dos resultados es muy probable
+// que lo que busca no esté todavía en Libralia. Por encima, no se gasta cuota
+// salvo que lo pida con "Buscar también en Google Books".
+const POCOS_RESULTADOS = 3;
+
 const ESTADOS: Record<string, string> = {
   lo_quiero: "Quiero",
   pendiente: "Pendientes",
@@ -55,14 +61,24 @@ async function Resultados({ searchParams }: Props) {
   const propios = q.length >= 2 ? await buscar(isbn13 ?? q, isbn13) : [];
 
   // Buscar y dar de alta son el mismo flujo (CLAUDE.md §5): primero nuestra
-  // base, y solo si no encuentra nada —o si el usuario lo pide con "buscar
-  // también fuera"— se consulta el catálogo externo.
-  const consultarFuera = q.length >= 2 && (propios.length === 0 || externo === "1");
+  // base y, cuando esta devuelve poco o nada, también el catálogo externo,
+  // cuyos resultados se añaden debajo en vez de sustituir a los propios.
+  const consultarFuera =
+    q.length >= 2 && (propios.length < POCOS_RESULTADOS || externo === "1");
   const externos = !consultarFuera
     ? []
     : isbn13
       ? [await buscarEnCatalogo(isbn13)].filter((l): l is LibroCatalogo => l !== null)
       : await buscarPorTituloEnGoogleBooks(q, 8);
+
+  // Al complementar, lo de fuera que ya tenemos en casa sobra: saldría dos
+  // veces y añadirlo crearía un duplicado visual del mismo libro.
+  const titulosPropios = new Set(
+    propios.map((o) => (o.title_es || o.original_title).trim().toLowerCase())
+  );
+  const externosNuevos = externos.filter(
+    (l) => !titulosPropios.has(l.title.trim().toLowerCase())
+  );
 
   return (
     <>
@@ -128,7 +144,7 @@ async function Resultados({ searchParams }: Props) {
       {q.length === 0 && (
         <EstadoVacio
           titulo="Descubre tu próxima lectura"
-          texto="Escribe un título o un autor. Buscaremos primero en Libralia y, si no está, en el catálogo de Google Books."
+          texto="Escribe un título o un autor. Buscamos en Libralia y completamos con el catálogo de Google Books."
         />
       )}
 
@@ -166,7 +182,7 @@ async function Resultados({ searchParams }: Props) {
               </li>
             ))}
           </ul>
-          {!consultarFuera && (
+          {!consultarFuera && propios.length >= POCOS_RESULTADOS && (
             <p className="text-[11px] leading-[14px] text-[#6B7280]">
               ¿No es ninguno?{" "}
               <Link
@@ -181,11 +197,14 @@ async function Resultados({ searchParams }: Props) {
         </section>
       )}
 
-      {consultarFuera && externos.length > 0 && (
+      {consultarFuera && externosNuevos.length > 0 && (
         <section className="flex flex-col gap-3">
-          <CabeceraSeccion titulo="En el catálogo de Google Books" total={externos.length} />
+          <CabeceraSeccion
+            titulo="En el catálogo de Google Books"
+            total={externosNuevos.length}
+          />
           <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
-            {externos.map((libro, indice) => (
+            {externosNuevos.map((libro, indice) => (
               <li
                 key={`${libro.provider}-${libro.externalId}`}
                 className={indice > 0 ? "border-t border-[#F3F4F6]" : undefined}

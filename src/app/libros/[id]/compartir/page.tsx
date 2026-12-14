@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import type { EventoCompartible } from "@/lib/compartir-feed";
 import { confirmarCompartir } from "./compartir-actions";
@@ -30,6 +31,12 @@ export default async function CompartirPage({ params, searchParams }: Props) {
     notFound();
   }
   const evento = eventoRaw;
+
+  // Nunca se precalcula: depende de quién la mira. Faltaba, y al poner
+  // "compartir actividad" en marcha por defecto esta pantalla ha pasado de no
+  // verse casi nunca a verse en cada alta, sacando el aviso de Next sobre
+  // valores inestables al prerenderizar.
+  await connection();
 
   const supabase = await createClient();
   const {

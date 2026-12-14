@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
+import { usuarioAutomatico } from "@/lib/usuario";
 import { createClient } from "@/lib/supabase/server";
 import { fraunces } from "@/lib/fuentes";
 import { Pantalla } from "@/components/pantalla";
@@ -100,6 +102,13 @@ async function Contenido() {
         .returns<Terminada[]>(),
       cargarEventos(supabase, EVENTOS),
     ]);
+
+  // Quien entró con Google y todavía no ha elegido nombre de usuario no pasa
+  // de aquí: el callback ya le manda a /bienvenida, y esta segunda puerta
+  // cubre el caso de que vuelva a Inicio sin haberlo elegido.
+  if (profile && usuarioAutomatico(user.id, profile.username)) {
+    redirect("/bienvenida");
+  }
 
   const nombre = profile?.display_name || profile?.username;
   const libros = enCurso ?? [];

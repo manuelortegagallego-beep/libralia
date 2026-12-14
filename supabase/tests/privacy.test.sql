@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(40);
+select plan(42);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -475,6 +475,34 @@ select is(
    where id = 'b0000000-0000-0000-0000-00000000000a'),
   'private',
   '40. Con el perfil en privado, el libro nuevo nace privado'
+);
+
+-- --------------------------------------- compartir actividad (CLAUDE.md §4.12)
+-- Desde el 14-12-2026 una cuenta nueva nace con share_activity = true. Eso
+-- solo decide si se PREGUNTA por cada evento; compartir sigue siendo un sí
+-- explícito por alta o lectura, así que estas dos pruebas vigilan las dos
+-- mitades: que el valor por defecto no se vuelva a cambiar sin querer, y que
+-- encenderlo no marque nada como compartido por su cuenta.
+
+-- 41. Una cuenta nueva nace con "compartir mi actividad" activado
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000f', 'frank@test.local', '{"username":"frank"}');
+select is(
+  (select share_activity from public.profiles
+   where id = '00000000-0000-0000-0000-00000000000f'),
+  true,
+  '41. Una cuenta nueva nace compartiendo actividad'
+);
+
+-- 42. Pero un alta suya no entra en el feed sin confirmarlo
+insert into public.user_books (id, user_id, work_id, reading_status, ownership) values
+  ('b0000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000f',
+   '10000000-0000-0000-0000-000000000004', 'to_read', 'not_owned');
+select is(
+  (select shared_to_feed from public.user_books
+   where id = 'b0000000-0000-0000-0000-00000000000b'),
+  false,
+  '42. Con el interruptor encendido, un alta sigue naciendo sin compartir'
 );
 
 select * from finish();

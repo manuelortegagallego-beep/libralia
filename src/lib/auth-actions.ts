@@ -2,13 +2,33 @@
 
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { origenPublico } from '@/lib/origen'
 import { cumplirInvitacionPendiente } from '@/lib/invitacion-servidor'
 import { marcarRecuperacionEnCurso } from '@/lib/recuperacion'
+import {
+  ERROR_USUARIO,
+  ERROR_USUARIO_OCUPADO,
+  USERNAME_RE,
+  normalizarUsuario,
+} from '@/lib/usuario'
 
 export type AuthState = { error?: string } | undefined
 
-const USERNAME_RE = /^[a-z0-9_]{3,30}$/
+// Mira si el nombre ya está cogido antes de intentar el alta. Hace falta la
+// clave de servicio porque quien se registra todavía no tiene sesión y las
+// políticas de profiles no le dejan leer nada; se queda en el servidor, nunca
+// llega al navegador (CLAUDE.md §4.10). No añade forma de enumerar usuarios
+// que no diera ya el propio mensaje de error del registro.
+async function usuarioOcupado(username: string): Promise<boolean> {
+  const admin = createAdminClient()
+  const { data } = await admin
+    .from('profiles')
+    .select('id')
+    .eq('username', username)
+    .maybeSingle()
+  return Boolean(data)
+}
 
 export async function login(
   _prevState: AuthState,
@@ -42,23 +62,26 @@ export async function signup(
   _prevState: AuthState,
   formData: FormData
 ): Promise<AuthState> {
-  const username = String(formData.get('username') ?? '')
-    .trim()
-    .toLowerCase()
+  // Las mayúsculas no son un error: se pasan a minúscula y sigue adelante.
+  const username = normalizarUsuario(String(formData.get('username') ?? ''))
   const email = String(formData.get('email') ?? '').trim()
   const password = String(formData.get('password') ?? '')
 
   if (!USERNAME_RE.test(username)) {
-    return {
-      error:
-        'El nombre de usuario debe tener entre 3 y 30 caracteres: solo minúsculas, números o "_".',
-    }
+    return { error: ERROR_USUARIO }
   }
   if (!email || !password) {
     return { error: 'Introduce tu email y una contraseña.' }
   }
   if (password.length < 6) {
     return { error: 'La contraseña debe tener al menos 6 caracteres.' }
+  }
+
+  // Si no se mira antes, el alta revienta dentro del trigger que crea el
+  // perfil y Supabase solo devuelve "Database error saving new user", que no
+  // se puede distinguir de cualquier otro fallo de base.
+  if (await usuarioOcupado(username)) {
+    return { error: ERROR_USUARIO_OCUPADO }
   }
 
   const supabase = await createClient()
@@ -78,6 +101,62 @@ export async function signup(
     return { error: 'No se ha podido crear la cuenta. Inténtalo de nuevo.' }
   }
 
+  await cumplirInvitacionPendiente()
+  redirect('/')
+}
+
+// Quien entra con Google no ha elegido nombre de usuario: el trigger le pone
+// uno derivado de su uuid. Esta acción es la que lo sustituye por el que elija
+// en /bienvenida, con las mismas reglas que el registro normal.
+export async function elegirUsuario(
+  _prevState: AuthState,
+  formData: FormData
+): Promise<AuthState> {
+  const username = normalizarUsuario(String(formData.get('username') ?? ''))
+
+  if (!USERNAME_RE.test(username)) {
+    return { error: ERROR_USUARIO }
+  }
+
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    redirect('/login')
+  }
+
+  if (await usuarioOcupado(username)) {
+    return { error: ERROR_USUARIO_OCUPADO }
+  }
+
+  const { data: perfil } = await supabase
+    .from('profiles')
+    .select('display_name')
+    .eq('id', user.id)
+    .maybeSingle()
+
+  const { error } = await supabase
+    .from('profiles')
+    .update({
+      username,
+      // Google no manda display_name, así que el perfil nace sin nombre
+      // visible: se le pone el que acaba de elegir.
+      display_name: perfil?.display_name?.trim() ? perfil.display_name : username,
+    })
+    .eq('id', user.id)
+
+  if (error) {
+    // La carrera (que alguien coja el nombre entre la comprobación y el
+    // guardado) la corta el índice único de profiles.username.
+    if (error.code === '23505') {
+      return { error: ERROR_USUARIO_OCUPADO }
+    }
+    return { error: 'No se ha podido guardar el nombre. Inténtalo de nuevo.' }
+  }
+
+  // La invitación pendiente se cumple ahora: hasta aquí el usuario no tenía
+  // un nombre de verdad con el que aparecer en los contactos de nadie.
   await cumplirInvitacionPendiente()
   redirect('/')
 }

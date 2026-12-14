@@ -1,9 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import { Suspense, useActionState } from 'react'
+import { Suspense, useActionState, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { signup } from '@/lib/auth-actions'
+import { AYUDA_USUARIO, normalizarUsuario } from '@/lib/usuario'
 import { BotonGoogle } from '@/components/boton-google'
 import {
   BOTON_ACCESO,
@@ -20,6 +21,13 @@ const AYUDA = 'text-[11px] leading-[14px] text-[#6B7280]'
 
 export default function RegistroPage() {
   const [state, action, pending] = useActionState(signup, undefined)
+  // Campos controlados a propósito: React 19 reinicia el formulario al
+  // terminar una acción, y si el alta falla (p. ej. nombre de usuario ya
+  // cogido) el email y la contraseña se perderían y habría que escribirlo
+  // todo otra vez.
+  const [usuario, setUsuario] = useState('')
+  const [email, setEmail] = useState('')
+  const [clave, setClave] = useState('')
 
   return (
     <MarcoAcceso>
@@ -50,15 +58,16 @@ export default function RegistroPage() {
               autoComplete="username"
               minLength={3}
               maxLength={30}
-              pattern="[a-z0-9_]{3,30}"
-              title="Minúsculas, números o guion bajo (3 a 30 caracteres)"
               placeholder="martalee"
               required
+              value={usuario}
+              // Se pasa a minúscula según se escribe, para que el usuario vea
+              // el nombre que va a quedar guardado. Sin "pattern": con él, el
+              // navegador daba un error en vez de arreglarlo solo.
+              onChange={(e) => setUsuario(normalizarUsuario(e.target.value))}
               className={CAMPO_ACCESO}
             />
-            <p className={AYUDA}>
-              Minúsculas, números o &quot;_&quot;. Entre 3 y 30 caracteres.
-            </p>
+            <p className={AYUDA}>{AYUDA_USUARIO}</p>
           </div>
 
           <div className="flex flex-col gap-[6px]">
@@ -72,6 +81,8 @@ export default function RegistroPage() {
               autoComplete="email"
               placeholder="marta@ejemplo.com"
               required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               className={CAMPO_ACCESO}
             />
           </div>
@@ -88,6 +99,8 @@ export default function RegistroPage() {
               minLength={6}
               placeholder="Tu contraseña"
               required
+              value={clave}
+              onChange={(e) => setClave(e.target.value)}
               className={CAMPO_ACCESO}
             />
             <p className={AYUDA}>Al menos 6 caracteres.</p>
