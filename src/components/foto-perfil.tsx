@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { guardarAvatar, quitarAvatar } from "@/lib/avatar-actions";
 import { LADO_AVATAR, TIPO_AVATAR, iniciales } from "@/lib/avatares";
 
@@ -11,26 +11,83 @@ import { LADO_AVATAR, TIPO_AVATAR, iniciales } from "@/lib/avatares";
 // tiempo tirado, y así el servidor solo tiene que vérselas con un WebP de
 // 256x256. Sin librerías: un canvas basta. El servidor vuelve a comprobar
 // tamaño y formato, porque lo que manda el navegador no decide nada.
+// Los dos fallos se cuentan distinto al usuario: uno es la imagen y el otro
+// el navegador, y el consejo no es el mismo.
+class NoSeAbre extends Error {}
+class NoConvierte extends Error {}
+
+type Decodificada = {
+  fuente: CanvasImageSource;
+  ancho: number;
+  alto: number;
+  cerrar: () => void;
+};
+
+// Dos intentos, porque `createImageBitmap` se atraganta con dos cosas muy
+// corrientes: no sabe de HEIC/HEIF, que es lo que suelta un iPhone cuando la
+// foto llega sin convertir (al elegirla desde Archivos en vez de desde
+// Fotos), y materializa la imagen entera en memoria, así que una foto de
+// muchos megapíxeles puede tumbarlo en un móvil. Un <img> usa el
+// decodificador del sistema, que sí abre HEIC y gasta menos.
+async function decodificar(fichero: File): Promise<Decodificada> {
+  try {
+    const bitmap = await createImageBitmap(fichero);
+    return {
+      fuente: bitmap,
+      ancho: bitmap.width,
+      alto: bitmap.height,
+      cerrar: () => bitmap.close(),
+    };
+  } catch {
+    const url = URL.createObjectURL(fichero);
+    try {
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new NoSeAbre("el navegador no abre esta imagen"));
+        img.src = url;
+      });
+      if (!img.naturalWidth) throw new NoSeAbre("imagen vacía");
+      return {
+        fuente: img,
+        ancho: img.naturalWidth,
+        alto: img.naturalHeight,
+        cerrar: () => URL.revokeObjectURL(url),
+      };
+    } catch (e) {
+      URL.revokeObjectURL(url);
+      throw e instanceof NoSeAbre ? e : new NoSeAbre("no se ha podido decodificar");
+    }
+  }
+}
+
 async function recortar(fichero: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(fichero);
-  // Cuadrado central: es lo que espera quien ve un círculo.
-  const lado = Math.min(bitmap.width, bitmap.height);
-  const x = (bitmap.width - lado) / 2;
-  const y = (bitmap.height - lado) / 2;
+  const { fuente, ancho, alto, cerrar } = await decodificar(fichero);
+  try {
+    // Cuadrado central: es lo que espera quien ve un círculo.
+    const lado = Math.min(ancho, alto);
+    const x = (ancho - lado) / 2;
+    const y = (alto - lado) / 2;
 
-  const lienzo = document.createElement("canvas");
-  lienzo.width = LADO_AVATAR;
-  lienzo.height = LADO_AVATAR;
-  const ctx = lienzo.getContext("2d");
-  if (!ctx) throw new Error("sin canvas");
-  ctx.drawImage(bitmap, x, y, lado, lado, 0, 0, LADO_AVATAR, LADO_AVATAR);
-  bitmap.close();
+    const lienzo = document.createElement("canvas");
+    lienzo.width = LADO_AVATAR;
+    lienzo.height = LADO_AVATAR;
+    const ctx = lienzo.getContext("2d");
+    if (!ctx) throw new NoConvierte("sin canvas");
+    ctx.drawImage(fuente, x, y, lado, lado, 0, 0, LADO_AVATAR, LADO_AVATAR);
 
-  const blob = await new Promise<Blob | null>((resolve) =>
-    lienzo.toBlob(resolve, TIPO_AVATAR, 0.85)
-  );
-  if (!blob) throw new Error("sin blob");
-  return blob;
+    const blob = await new Promise<Blob | null>((resolve) =>
+      lienzo.toBlob(resolve, TIPO_AVATAR, 0.85)
+    );
+    // Un navegador que no sepa escribir WebP devuelve PNG sin avisar, y el
+    // servidor lo rechazaría más tarde con un mensaje que no ayuda. Mejor
+    // verlo aquí.
+    if (!blob) throw new NoConvierte("sin blob");
+    if (blob.type !== TIPO_AVATAR) throw new NoConvierte(`salió ${blob.type}`);
+    return blob;
+  } finally {
+    cerrar();
+  }
 }
 
 export function FotoPerfil({
@@ -46,28 +103,32 @@ export function FotoPerfil({
   const [vistaPrevia, setVistaPrevia] = useState<string | null>(null);
   const [preparando, setPreparando] = useState(false);
   const [fallo, setFallo] = useState<string | null>(null);
-  const formRef = useRef<HTMLFormElement>(null);
-  const fotoRef = useRef<HTMLInputElement>(null);
 
   const alElegir = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const original = e.target.files?.[0];
+    // Se vacía ya: si no, elegir dos veces la misma foto no dispara nada.
+    e.target.value = "";
     if (!original) return;
     setFallo(null);
     setPreparando(true);
     try {
       const blob = await recortar(original);
       setVistaPrevia(URL.createObjectURL(blob));
-      // El input de tipo file no se puede rellenar a mano, así que la imagen
-      // ya preparada viaja en uno propio mediante un DataTransfer.
-      const datos = new DataTransfer();
-      datos.items.add(new File([blob], "avatar.webp", { type: TIPO_AVATAR }));
-      if (fotoRef.current) fotoRef.current.files = datos.files;
-      formRef.current?.requestSubmit();
-    } catch {
-      setFallo("No hemos podido preparar esa imagen. Prueba con otra.");
+      // La imagen preparada se le pasa a la acción en un FormData hecho a
+      // mano. Antes viajaba en un input oculto que se rellenaba con un
+      // DataTransfer: eso obliga al navegador a dejar escribir `input.files`,
+      // que es justo lo que falla en algunos móviles.
+      const datos = new FormData();
+      datos.append("foto", new File([blob], "avatar.webp", { type: TIPO_AVATAR }));
+      startTransition(() => action(datos));
+    } catch (err) {
+      setFallo(
+        err instanceof NoConvierte
+          ? "Tu navegador no ha podido convertir esa imagen. Prueba con otra o desde otro navegador."
+          : "No hemos podido abrir esa imagen. Si es una foto del iPhone, elígela desde Fotos y no desde Archivos: así llega en un formato que entiende el navegador.",
+      );
     } finally {
       setPreparando(false);
-      e.target.value = "";
     }
   };
 
@@ -94,23 +155,20 @@ export function FotoPerfil({
       )}
 
       <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
-        <form ref={formRef} action={action} className="contents">
-          <input ref={fotoRef} type="file" name="foto" accept="image/webp" hidden />
-          <label className="w-fit cursor-pointer rounded-full border border-[#DAD2F8] px-[11px] py-[6px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] transition hover:bg-[#EDE7FB]">
-            <input
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={alElegir}
-              disabled={preparando || pending}
-            />
-            {preparando || pending
-              ? "Subiendo…"
-              : mostrada
-                ? "Cambiar foto"
-                : "Añadir foto"}
-          </label>
-        </form>
+        <label className="w-fit cursor-pointer rounded-full border border-[#DAD2F8] px-[11px] py-[6px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] transition hover:bg-[#EDE7FB]">
+          <input
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            onChange={alElegir}
+            disabled={preparando || pending}
+          />
+          {preparando || pending
+            ? "Subiendo…"
+            : mostrada
+              ? "Cambiar foto"
+              : "Añadir foto"}
+        </label>
 
         {mostrada && (
           <form action={quitarAvatar}>
