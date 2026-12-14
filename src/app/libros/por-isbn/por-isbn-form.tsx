@@ -9,6 +9,7 @@ import { EscanerIsbn } from './escaner-isbn'
 export function PorIsbnForm() {
   const [state, action, pending] = useActionState(buscarPorIsbn, undefined)
   const inputRef = useRef<HTMLInputElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
 
   if (state && 'existente' in state) {
     return (
@@ -45,7 +46,7 @@ export function PorIsbnForm() {
   }
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form ref={formRef} action={action} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <label htmlFor="isbn" className="text-sm font-medium text-gray-700">
           ISBN
@@ -62,9 +63,13 @@ export function PorIsbnForm() {
         />
       </div>
 
+      {/* Escanear es la acción completa, no rellenar un campo: en cuanto se
+          lee el código se busca solo. El ISBN queda a la vista en el campo
+          por si hay que corregirlo. */}
       <EscanerIsbn
         onDetected={(isbn) => {
           if (inputRef.current) inputRef.current.value = isbn
+          formRef.current?.requestSubmit()
         }}
       />
 
