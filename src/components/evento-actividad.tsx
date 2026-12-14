@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { describir, hace, inicial, type Evento } from "@/lib/actividad";
+import { type Reactor, type ReaccionesEvento } from "@/lib/reacciones";
+import { actualizarEstado } from "@/lib/libros-actions";
+import { Reacciones } from "./reacciones";
 import { Estrellas, IconoLibro } from "./iconos";
 
 // Una sola tarjeta de evento para /actividad y para el resumen de la portada.
@@ -8,10 +11,18 @@ import { Estrellas, IconoLibro } from "./iconos";
 export function EventoActividad({
   evento,
   portada,
+  reacciones,
+  yo,
+  yaLoTengo,
   compacta = false,
 }: {
   evento: Evento;
   portada: string | null;
+  reacciones: ReaccionesEvento;
+  // Quien está mirando: hace falta para pintar su propia reacción al
+  // instante, antes de que conteste el servidor.
+  yo: Reactor;
+  yaLoTengo: boolean;
   compacta?: boolean;
 }) {
   const nombre = evento.actor_display_name || `@${evento.actor_username}`;
@@ -80,6 +91,29 @@ export function EventoActividad({
             </div>
           )}
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-end justify-between gap-[6px]">
+        <Reacciones
+          fuente={evento.kind}
+          eventId={evento.event_id}
+          inicial={reacciones}
+          yo={yo}
+        />
+        {/* "Me lo apunto" no es una reacción: añade el libro a tu biblioteca
+            como "lo quiero", por la misma acción que el resto de altas, así
+            que también pasa por la pantalla de compartir (CLAUDE.md §5.8). */}
+        {!yaLoTengo && (
+          <form action={actualizarEstado.bind(null, evento.work_id)} className="flex-none">
+            <input type="hidden" name="estado" value="lo_quiero" />
+            <button
+              type="submit"
+              className="rounded-full border border-[#DAD2F8] px-[11px] py-[5px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] transition hover:bg-[#EDE7FB]"
+            >
+              Me lo apunto
+            </button>
+          </form>
+        )}
       </div>
     </li>
   );

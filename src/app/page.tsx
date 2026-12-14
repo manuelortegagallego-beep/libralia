@@ -18,6 +18,12 @@ import { BotonGoogle } from "@/components/boton-google";
 import { EventoActividad } from "@/components/evento-actividad";
 import { buscarPortadas, cargarEventos } from "@/lib/actividad";
 import {
+  cargarReacciones,
+  claveEvento,
+  obrasEnMiBiblioteca,
+  sinReacciones,
+} from "@/lib/reacciones";
+import {
   BOTON_ACCESO,
   IlustracionAcceso,
   Marca,
@@ -113,10 +119,17 @@ async function Contenido() {
   const nombre = profile?.display_name || profile?.username;
   const libros = enCurso ?? [];
   const leidos = terminadas ?? [];
-  const portadasFeed = await buscarPortadas(
-    supabase,
-    eventos.map((ev) => ev.work_id)
-  );
+  const workIdsFeed = eventos.map((ev) => ev.work_id);
+  const [portadasFeed, reacciones, yaTengo] = await Promise.all([
+    buscarPortadas(supabase, workIdsFeed),
+    cargarReacciones(supabase, eventos, user.id),
+    obrasEnMiBiblioteca(supabase, workIdsFeed, user.id),
+  ]);
+  const yo = {
+    userId: user.id,
+    username: profile?.username ?? "",
+    nombre: profile?.display_name || `@${profile?.username ?? ""}`,
+  };
 
   return (
     <Pantalla>
@@ -207,6 +220,9 @@ async function Contenido() {
                   key={`${ev.kind}-${ev.event_id}`}
                   evento={ev}
                   portada={portadasFeed.get(ev.work_id) ?? null}
+                  reacciones={reacciones.get(claveEvento(ev)) ?? sinReacciones()}
+                  yo={yo}
+                  yaLoTengo={yaTengo.has(ev.work_id)}
                   compacta
                 />
               ))}

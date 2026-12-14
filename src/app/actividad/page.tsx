@@ -6,6 +6,12 @@ import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
 import { EventoActividad } from "@/components/evento-actividad";
 import { BotonInvitar } from "@/components/boton-invitar";
 import { buscarPortadas, cargarEventos } from "@/lib/actividad";
+import {
+  cargarReacciones,
+  claveEvento,
+  obrasEnMiBiblioteca,
+  sinReacciones,
+} from "@/lib/reacciones";
 
 // Mientras el círculo sea pequeño, Actividad ofrece invitar. Pasado ese
 // número el botón desaparece: quien ya tiene gente no necesita que se lo
@@ -55,10 +61,19 @@ async function Lista() {
     );
   }
 
-  const portadas = await buscarPortadas(
-    supabase,
-    eventos.map((ev) => ev.work_id)
-  );
+  const workIds = eventos.map((ev) => ev.work_id);
+  const [portadas, reacciones, yaTengo, { data: miPerfil }] = await Promise.all([
+    buscarPortadas(supabase, workIds),
+    cargarReacciones(supabase, eventos, user.id),
+    obrasEnMiBiblioteca(supabase, workIds, user.id),
+    supabase.from("profiles").select("username, display_name").eq("id", user.id).single(),
+  ]);
+
+  const yo = {
+    userId: user.id,
+    username: miPerfil?.username ?? "",
+    nombre: miPerfil?.display_name || `@${miPerfil?.username ?? ""}`,
+  };
 
   return (
     <>
@@ -75,6 +90,9 @@ async function Lista() {
             key={`${ev.kind}-${ev.event_id}`}
             evento={ev}
             portada={portadas.get(ev.work_id) ?? null}
+            reacciones={reacciones.get(claveEvento(ev)) ?? sinReacciones()}
+            yo={yo}
+            yaLoTengo={yaTengo.has(ev.work_id)}
           />
         ))}
       </ul>

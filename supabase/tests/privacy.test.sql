@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(51);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -504,6 +504,124 @@ select is(
   false,
   '42. Con el interruptor encendido, un alta sigue naciendo sin compartir'
 );
+
+-- --------------------------------------- reacciones al feed (CLAUDE.md §4.13)
+-- Solo se puede reaccionar a un evento que de verdad está en tu feed, y la
+-- base lo vuelve a comprobar en cada escritura: no basta con que la interfaz
+-- enseñe el botón. En este punto Bob comparte actividad, su alta
+-- b...005 y su lectura c...004 están marcadas como compartidas, Alice es su
+-- contacto y Carol no conoce a nadie.
+
+-- 43. Alice, contacto de Bob, puede reaccionar a su alta
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.reaction_altas (event_id, user_id, kind)
+    values ('b0000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-00000000000a', 'like');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), 'none', '43. Alice puede reaccionar al alta de Bob, que ve en su feed');
+
+-- 44. Carol, que no es contacto de Bob, no puede reaccionar
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.reaction_altas (event_id, user_id, kind)
+    values ('b0000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-00000000000c', 'like');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '42501', '44. Carol no puede reaccionar a un evento que no ve');
+
+-- 45. Bob no puede reaccionar a su propio evento (el feed no enseña lo propio)
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.reaction_altas (event_id, user_id, kind)
+    values ('b0000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-00000000000b', 'love');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '42501', '45. Bob no puede reaccionar a su propio evento');
+
+-- 46. Nadie reacciona en nombre de otro
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.reaction_altas (event_id, user_id, kind)
+    values ('b0000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-00000000000c', 'like');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '42501', '46. Alice no puede reaccionar en nombre de Carol');
+
+-- 47. Bob, autor del evento, ve la reacción de Alice
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.reaction_altas
+  where event_id = 'b0000000-0000-0000-0000-000000000005')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '47. Bob ve quién ha reaccionado a su alta');
+
+-- 48. Carol no ve las reacciones de un evento que no ve
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.reaction_altas
+  where event_id = 'b0000000-0000-0000-0000-000000000005')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '48. Carol no ve las reacciones de un evento ajeno');
+
+-- 49. Lo mismo vale para las lecturas
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.reaction_lecturas (event_id, user_id, kind)
+    values ('c0000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-00000000000a', 'also_read');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), 'none', '49. Alice puede reaccionar a la lectura de Bob');
+
+-- 50. Bob ve el NOMBRE de quien ha reaccionado (decisión del 14-12-2026)
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.s', coalesce((select string_agg(username, ',' order by username)
+  from public.reacciones_de_eventos(
+    array['b0000000-0000-0000-0000-000000000005']::uuid[],
+    array['c0000000-0000-0000-0000-000000000004']::uuid[])), ''), true); end $$;
+reset role;
+select is(current_setting('test.s'), 'alice,alice', '50. Bob ve el nombre de quien reacciona a sus eventos');
+
+-- 51. Carol no saca ningún nombre de un evento que no ve
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.s', coalesce((select string_agg(username, ',' order by username)
+  from public.reacciones_de_eventos(
+    array['b0000000-0000-0000-0000-000000000005']::uuid[],
+    array['c0000000-0000-0000-0000-000000000004']::uuid[])), ''), true); end $$;
+reset role;
+select is(current_setting('test.s'), '', '51. Carol no saca nombres de un evento que no ve');
 
 select * from finish();
 rollback;

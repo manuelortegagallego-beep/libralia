@@ -11,6 +11,8 @@ import {
   eliminarDeBiblioteca,
 } from "@/lib/libros-actions";
 import { asegurarCategorias } from "@/lib/catalogo-alta";
+import { cargarReacciones } from "@/lib/reacciones";
+import { ReaccionesRecibidas } from "@/components/reacciones-recibidas";
 import { describeEstado } from "@/lib/estado-lectura";
 import { VistaPreviaGoogleBooks } from "./vista-previa-google-books";
 import { LecturaForm } from "./lectura-form";
@@ -43,6 +45,11 @@ type GeneroAsignado = {
 type Visibilidad = "private" | "contacts" | "public";
 
 export default async function LibroPage({ params }: Props) {
+  // La ficha consulta Supabase ya en la cabecera (título, portada, autores),
+  // así que no hay nada que prerenderizar: sin esto, Next intenta hacer
+  // estática esta parte y avisa de "unstable value Date.now()" al construir
+  // el cliente de Supabase. La página ya era dinámica (instant = false).
+  await connection();
   const { id } = await params;
   const supabase = await createClient();
 
@@ -218,6 +225,21 @@ async function MiEstado({
   const actual = describeEstado(userBook);
   const ultima = sesiones[0];
 
+  // Lo que te han dejado otros sobre ESTE libro. El feed solo enseña lo de
+  // los demás, así que la ficha propia es donde el autor se entera de que han
+  // reaccionado. La RPC solo devuelve lo de eventos que puedes ver o que son
+  // tuyos: aquí siempre es lo segundo.
+  const reacciones = userBook
+    ? await cargarReacciones(
+        supabase,
+        [
+          { kind: "alta" as const, event_id: userBook.id },
+          ...(ultima ? [{ kind: "lectura" as const, event_id: ultima.id }] : []),
+        ],
+        user.id
+      )
+    : new Map();
+
   return (
     <div className="flex flex-col gap-[13px]">
       {etiquetasGeneros}
@@ -294,6 +316,13 @@ async function MiEstado({
             hoy={new Date().toISOString().slice(0, 10)}
           />
         </>
+      )}
+
+      {userBook && (
+        <ReaccionesRecibidas
+          alta={reacciones.get(`alta-${userBook.id}`)}
+          lectura={ultima ? reacciones.get(`lectura-${ultima.id}`) : undefined}
+        />
       )}
 
       {sesiones.length > 1 && (
