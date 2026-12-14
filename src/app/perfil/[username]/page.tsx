@@ -14,6 +14,8 @@ import {
 import { ReportarForm } from "./reportar-form";
 import { actualizarEstado } from "@/lib/libros-actions";
 import { IconoLibro, IconoMas } from "@/components/iconos";
+import { Avatar } from "@/components/avatar";
+import { firmarAvatar } from "@/lib/avatares";
 
 // Perfil ajeno: lo que se ve depende de quién lo mira (RLS), nunca es estático.
 export const instant = false;
@@ -63,7 +65,7 @@ async function Contenido({ username }: { username: string }) {
 
   const { data: target } = await supabase
     .from("profiles")
-    .select("id, username, display_name, bio")
+    .select("id, username, display_name, bio, avatar_url")
     .eq("username", username.toLowerCase())
     .maybeSingle();
 
@@ -156,15 +158,28 @@ async function Contenido({ username }: { username: string }) {
         .in("work_id", idsObras)
     : { data: [] as { work_id: string }[] };
   const yaLosTengo = new Set((mios ?? []).map((m) => m.work_id));
+  // Solo se firma la foto de un perfil que ya se ha podido leer: si no
+  // llegamos hasta aquí, la política del bucket tampoco lo dejaría.
+  const suFoto = await firmarAvatar(supabase, target.avatar_url);
   const esMiPropioPerfil = user?.id === target.id;
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold text-[#2B2440]">
-          {target.display_name || `@${target.username}`}
-        </h1>
-        <p className="text-sm text-gray-500">@{target.username}</p>
+        <div className="flex items-center gap-3">
+          <Avatar
+            url={suFoto}
+            displayName={target.display_name}
+            username={target.username}
+            tamano="grande"
+          />
+          <div className="flex min-w-0 flex-col">
+            <h1 className="truncate text-2xl font-semibold text-[#2B2440]">
+              {target.display_name || `@${target.username}`}
+            </h1>
+            <p className="text-sm text-gray-500">@{target.username}</p>
+          </div>
+        </div>
         {target.bio && <p className="mt-2 whitespace-pre-wrap text-gray-700">{target.bio}</p>}
       </div>
 

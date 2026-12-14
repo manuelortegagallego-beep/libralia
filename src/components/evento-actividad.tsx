@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { describir, hace, inicial, type Evento } from "@/lib/actividad";
+import { describir, hace, type Evento } from "@/lib/actividad";
 import { type Reactor, type ReaccionesEvento } from "@/lib/reacciones";
 import { actualizarEstado } from "@/lib/libros-actions";
 import { Reacciones } from "./reacciones";
+import { Avatar } from "./avatar";
 import { Estrellas, IconoLibro } from "./iconos";
 
 // Una sola tarjeta de evento para /actividad y para el resumen de la portada.
@@ -11,6 +12,7 @@ import { Estrellas, IconoLibro } from "./iconos";
 export function EventoActividad({
   evento,
   portada,
+  fotoActor,
   reacciones,
   yo,
   yaLoTengo,
@@ -18,6 +20,9 @@ export function EventoActividad({
 }: {
   evento: Evento;
   portada: string | null;
+  // URL ya firmada de la foto del contacto, o null si no tiene (entonces se
+  // pinta el monograma).
+  fotoActor: string | null;
   reacciones: ReaccionesEvento;
   // Quien está mirando: hace falta para pintar su propia reacción al
   // instante, antes de que conteste el servidor.
@@ -30,12 +35,11 @@ export function EventoActividad({
   return (
     <li className="flex flex-col gap-[9px] rounded-2xl border border-[#F3F4F6] px-[11px] py-[10px]">
       <div className="flex items-center gap-2">
-        <span
-          aria-hidden
-          className="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-full bg-[#EDE7FB] text-xs font-bold leading-[15px] text-[#5B3FE0]"
-        >
-          {inicial(nombre)}
-        </span>
+        <Avatar
+          url={fotoActor}
+          displayName={evento.actor_display_name}
+          username={evento.actor_username}
+        />
         <Link
           href={`/perfil/${evento.actor_username}`}
           className="min-w-0 flex-1 truncate text-[13px] font-bold leading-4 text-[#2B2440] hover:underline"

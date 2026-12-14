@@ -1,0 +1,106 @@
+'use server'
+
+import { redirect } from 'next/navigation'
+import { revalidatePath } from 'next/cache'
+import { createClient } from '@/lib/supabase/server'
+import { BUCKET_AVATARES, MAXIMO_BYTES, TIPO_AVATAR } from '@/lib/avatares'
+
+export type AvatarState = { error?: string; ok?: boolean } | undefined
+
+// La foto llega ya recortada y en WebP desde el navegador, pero eso no se da
+// por bueno: lo que decide es el servidor (CLAUDE.md §10). Se comprueba el
+// tamaño y, sobre todo, que los bytes empiecen de verdad por la firma de un
+// WebP, porque el content-type lo pone quien envía.
+async function esWebp(fichero: File): Promise<boolean> {
+  const cabecera = new Uint8Array(await fichero.slice(0, 12).arrayBuffer())
+  const texto = (desde: number, hasta: number) =>
+    String.fromCharCode(...cabecera.slice(desde, hasta))
+  return texto(0, 4) === 'RIFF' && texto(8, 12) === 'WEBP'
+}
+
+export async function guardarAvatar(
+  _prevState: AvatarState,
+  formData: FormData
+): Promise<AvatarState> {
+  const fichero = formData.get('foto')
+  if (!(fichero instanceof File) || fichero.size === 0) {
+    return { error: 'Elige una imagen.' }
+  }
+  if (fichero.size > MAXIMO_BYTES) {
+    return { error: 'La imagen pesa demasiado. Prueba con otra.' }
+  }
+  if (!(await esWebp(fichero))) {
+    return { error: 'Esa imagen no se ha podido preparar. Prueba con otra.' }
+  }
+
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    redirect('/login')
+  }
+
+  const { data: perfil } = await supabase
+    .from('profiles')
+    .select('avatar_url')
+    .eq('id', user.id)
+    .single()
+  const anterior = perfil?.avatar_url ?? null
+
+  // Nombre nuevo en cada cambio: con uno fijo, el navegador seguiría
+  // enseñando la foto vieja hasta que caducara su copia.
+  const ruta = `${user.id}/${crypto.randomUUID()}.webp`
+
+  // Se sube con el cliente del usuario, no con service_role: así manda la
+  // política de storage.objects, que solo deja escribir en la carpeta propia.
+  const { error: errorSubida } = await supabase.storage
+    .from(BUCKET_AVATARES)
+    .upload(ruta, fichero, { contentType: TIPO_AVATAR, upsert: false })
+
+  if (errorSubida) {
+    return { error: 'No se ha podido guardar la foto. Inténtalo de nuevo.' }
+  }
+
+  const { error } = await supabase
+    .from('profiles')
+    .update({ avatar_url: ruta })
+    .eq('id', user.id)
+
+  if (error) {
+    // Si el perfil no se ha podido actualizar, la imagen subida no la
+    // referencia nadie: se quita para no dejar basura en el bucket.
+    await supabase.storage.from(BUCKET_AVATARES).remove([ruta])
+    return { error: 'No se ha podido guardar la foto. Inténtalo de nuevo.' }
+  }
+
+  if (anterior && anterior !== ruta) {
+    await supabase.storage.from(BUCKET_AVATARES).remove([anterior])
+  }
+
+  revalidatePath('/perfil')
+  return { ok: true }
+}
+
+export async function quitarAvatar(): Promise<void> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    redirect('/login')
+  }
+
+  const { data: perfil } = await supabase
+    .from('profiles')
+    .select('avatar_url')
+    .eq('id', user.id)
+    .single()
+
+  await supabase.from('profiles').update({ avatar_url: null }).eq('id', user.id)
+  if (perfil?.avatar_url) {
+    await supabase.storage.from(BUCKET_AVATARES).remove([perfil.avatar_url])
+  }
+
+  revalidatePath('/perfil')
+}

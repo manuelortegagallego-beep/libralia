@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(51);
+select plan(56);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -622,6 +622,65 @@ do $$ begin perform set_config('test.s', coalesce((select string_agg(username, '
     array['c0000000-0000-0000-0000-000000000004']::uuid[])), ''), true); end $$;
 reset role;
 select is(current_setting('test.s'), '', '51. Carol no saca nombres de un evento que no ve');
+
+-- --------------------------------------- foto de perfil (CLAUDE.md §4.14)
+-- El bucket "avatars" es privado: la foto se sirve con una URL firmada que
+-- solo se consigue si las políticas de storage.objects dejan leer el objeto,
+-- y esas usan la misma regla que el perfil (private.can_view sobre
+-- profile_visibility, que nace en 'contacts').
+insert into storage.objects (bucket_id, name) values
+  ('avatars', '00000000-0000-0000-0000-00000000000a/foto.webp');
+
+-- 52. Alice ve su propia foto
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from storage.objects
+  where bucket_id = 'avatars'
+    and name = '00000000-0000-0000-0000-00000000000a/foto.webp')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '52. Alice ve su propia foto de perfil');
+
+-- 53. Bob, contacto de Alice, ve su foto (perfil en 'contacts')
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from storage.objects
+  where bucket_id = 'avatars'
+    and name = '00000000-0000-0000-0000-00000000000a/foto.webp')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '53. Bob (contacto) ve la foto de Alice');
+
+-- 54. Carol, desconocida, no la ve
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from storage.objects
+  where bucket_id = 'avatars'
+    and name = '00000000-0000-0000-0000-00000000000a/foto.webp')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '54. Carol, desconocida, no ve la foto de Alice');
+
+-- 55. Dave, bloqueado, tampoco (aunque fuera contacto antes)
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from storage.objects
+  where bucket_id = 'avatars'
+    and name = '00000000-0000-0000-0000-00000000000a/foto.webp')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '55. Dave (bloqueado) no ve la foto de Alice');
+
+-- 56. Nadie escribe en la carpeta de otro
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into storage.objects (bucket_id, name)
+    values ('avatars', '00000000-0000-0000-0000-00000000000a/intruso.webp');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '42501', '56. Carol no puede subir una foto a la carpeta de Alice');
 
 select * from finish();
 rollback;

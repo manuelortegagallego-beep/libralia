@@ -87,6 +87,27 @@ export async function buscarPortadas(
   return portadas;
 }
 
+// Las vistas del feed tampoco llevan la foto del contacto, por lo mismo que
+// no llevan portada: se pide aparte a profiles, con el cliente del usuario y
+// solo de los actores que RLS ya ha dejado pasar. Devuelve rutas del bucket;
+// firmarlas es cosa de quien las pinta.
+export async function buscarFotosDeActores(
+  supabase: SupabaseClient,
+  usernames: string[]
+): Promise<Map<string, string>> {
+  const unicos = [...new Set(usernames)];
+  if (unicos.length === 0) return new Map();
+
+  const { data } = await supabase
+    .from("profiles")
+    .select("username, avatar_url")
+    .in("username", unicos)
+    .not("avatar_url", "is", null)
+    .returns<{ username: string; avatar_url: string }[]>();
+
+  return new Map((data ?? []).map((f) => [f.username, f.avatar_url]));
+}
+
 export function inicial(nombre: string): string {
   const limpio = nombre.replace(/^@/, "").trim();
   return limpio ? limpio[0].toUpperCase() : "?";

@@ -4,6 +4,9 @@ import { connection } from 'next/server'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { PerfilForm } from './perfil-form'
+import { FotoPerfil } from '@/components/foto-perfil'
+import { Avatar } from '@/components/avatar'
+import { firmarAvatar } from '@/lib/avatares'
 import { Pantalla, tabsPerfil } from '@/components/pantalla'
 import { IconoAtras, IconoChevron, IconoLapiz, IconoLibro } from '@/components/iconos'
 
@@ -61,13 +64,17 @@ async function Contenido({ editando }: { editando: boolean }) {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('username, display_name, bio, default_visibility, share_activity')
+    .select('username, display_name, bio, default_visibility, share_activity, avatar_url')
     .eq('id', user.id)
     .single()
 
   if (!profile) {
     redirect('/login')
   }
+
+  // El bucket es privado: la ruta guardada no sirve de nada en el navegador
+  // hasta que se firma aquí, con el cliente del usuario (CLAUDE.md §4.14).
+  const miFoto = await firmarAvatar(supabase, profile.avatar_url)
 
   if (editando) {
     return (
@@ -79,6 +86,11 @@ async function Contenido({ editando }: { editando: boolean }) {
           <IconoAtras />
           Mi perfil
         </Link>
+        <FotoPerfil
+          url={miFoto}
+          displayName={profile.display_name}
+          username={profile.username}
+        />
         <PerfilForm profile={profile} />
       </>
     )
@@ -143,9 +155,12 @@ async function Contenido({ editando }: { editando: boolean }) {
     <>
       <section className="flex flex-col gap-3 rounded-2xl border border-[#F3F4F6] p-[17px]">
         <div className="flex items-center gap-3">
-          <span className="flex h-[54px] w-[54px] flex-none items-center justify-center rounded-full bg-[#EDE7FB] text-[17px] font-bold leading-[21px] text-[#5B3FE0]">
-            {iniciales(profile.display_name, profile.username)}
-          </span>
+          <Avatar
+            url={miFoto}
+            displayName={profile.display_name}
+            username={profile.username}
+            tamano="grande"
+          />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <p className="truncate text-[17px] font-bold leading-[21px] text-[#2B2440]">
               {nombre}
@@ -272,14 +287,5 @@ function Dato({ valor, etiqueta }: { valor: number; etiqueta: string }) {
   )
 }
 
-// Monograma: dos iniciales del nombre mostrado, o la del usuario si no lo hay.
-function iniciales(displayName: string, username: string): string {
-  const partes = displayName.trim().split(/\s+/).filter(Boolean)
-  if (partes.length >= 2) {
-    return (partes[0][0] + partes[1][0]).toUpperCase()
-  }
-  if (partes.length === 1) {
-    return partes[0].slice(0, 2).toUpperCase()
-  }
-  return username.slice(0, 2).toUpperCase()
-}
+// El monograma vive ahora en src/lib/avatares.ts, junto a la foto: lo
+// comparten el perfil, el perfil público y las tarjetas de Actividad.

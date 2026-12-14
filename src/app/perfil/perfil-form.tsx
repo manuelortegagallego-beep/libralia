@@ -1,8 +1,9 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useState } from 'react'
 import { actualizarPerfil } from '@/lib/perfil-actions'
 import { ToggleVisibilidad } from '@/components/toggle-visibilidad'
+import { AYUDA_USUARIO, normalizarUsuario } from '@/lib/usuario'
 
 type Profile = {
   username: string
@@ -19,6 +20,9 @@ const AYUDA = 'text-[11px] leading-[14px] text-[#6B7280]'
 
 export function PerfilForm({ profile }: { profile: Profile }) {
   const [state, action, pending] = useActionState(actualizarPerfil, undefined)
+  // Controlado para poder pasar a minúsculas según se teclea, como en el
+  // registro: escribir en mayúsculas no es un error que haya que avisar.
+  const [usuario, setUsuario] = useState(profile.username)
 
   return (
     <form action={action} className="flex flex-col gap-[13px]">
@@ -33,15 +37,13 @@ export function PerfilForm({ profile }: { profile: Profile }) {
           autoComplete="username"
           minLength={3}
           maxLength={30}
-          pattern="[a-z0-9_]{3,30}"
-          title="Minúsculas, números o guion bajo (3 a 30 caracteres)"
-          defaultValue={profile.username}
+          value={usuario}
+          onChange={(e) => setUsuario(normalizarUsuario(e.target.value))}
           required
           className={CAMPO}
         />
         <p className={AYUDA}>
-          Minúsculas, números o &quot;_&quot;. Entre 3 y 30 caracteres. Es tu enlace público:
-          /perfil/{profile.username}
+          {AYUDA_USUARIO} Es tu enlace público: /perfil/{usuario || profile.username}
         </p>
       </div>
 

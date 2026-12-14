@@ -5,7 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
 import { EventoActividad } from "@/components/evento-actividad";
 import { BotonInvitar } from "@/components/boton-invitar";
-import { buscarPortadas, cargarEventos } from "@/lib/actividad";
+import { buscarFotosDeActores, buscarPortadas, cargarEventos } from "@/lib/actividad";
+import { firmarAvatares } from "@/lib/avatares";
 import {
   cargarReacciones,
   claveEvento,
@@ -62,6 +63,12 @@ async function Lista() {
   }
 
   const workIds = eventos.map((ev) => ev.work_id);
+  const fotos = await buscarFotosDeActores(
+    supabase,
+    eventos.map((ev) => ev.actor_username)
+  );
+  const firmadas = await firmarAvatares(supabase, [...fotos.values()]);
+
   const [portadas, reacciones, yaTengo, { data: miPerfil }] = await Promise.all([
     buscarPortadas(supabase, workIds),
     cargarReacciones(supabase, eventos, user.id),
@@ -90,6 +97,7 @@ async function Lista() {
             key={`${ev.kind}-${ev.event_id}`}
             evento={ev}
             portada={portadas.get(ev.work_id) ?? null}
+            fotoActor={firmadas.get(fotos.get(ev.actor_username) ?? "") ?? null}
             reacciones={reacciones.get(claveEvento(ev)) ?? sinReacciones()}
             yo={yo}
             yaLoTengo={yaTengo.has(ev.work_id)}
