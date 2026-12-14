@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { guardarLectura } from "@/lib/libros-actions";
 import { SelectorEstrellas } from "@/components/selector-estrellas";
 import { ToggleVisibilidad } from "@/components/toggle-visibilidad";
@@ -19,6 +19,8 @@ export function LecturaForm({
   spoilers,
   visibilidad,
   maxVisibilidad,
+  finishedOn,
+  hoy,
 }: {
   workId: string;
   // La base solo deja valorar, reseñar y anotar lecturas terminadas
@@ -31,9 +33,14 @@ export function LecturaForm({
   spoilers: boolean;
   visibilidad: Visibilidad;
   maxVisibilidad: Visibilidad;
+  // Puede ser null: desde el 14-12-2026 un libro se marca como leído sin
+  // fecha salvo que el usuario la sepa. Aquí se puede añadir después.
+  finishedOn: string | null;
+  hoy: string;
 }) {
   const action = guardarLectura.bind(null, workId);
   const [state, formAction, pending] = useActionState(action, undefined);
+  const [conFecha, setConFecha] = useState(Boolean(finishedOn));
 
   return (
     <form action={formAction} className="flex flex-col gap-[13px]">
@@ -43,6 +50,35 @@ export function LecturaForm({
           La valoración, la reseña y la nota personal se guardan al marcarlo
           como leído.
         </p>
+      )}
+
+      {terminada && (
+        <div className="flex flex-col gap-[7px]">
+          <label className="flex items-center gap-2 text-[13px] leading-4 text-[#555064]">
+            <input
+              type="checkbox"
+              checked={conFecha}
+              onChange={(e) => setConFecha(e.target.checked)}
+              className="accent-[#5B3FE0]"
+            />
+            Sé cuándo lo terminé
+          </label>
+          {conFecha && (
+            <div className="flex flex-col gap-[5px]">
+              <label htmlFor="finished_on" className={ETIQUETA_SECCION}>
+                Fecha de fin
+              </label>
+              <input
+                id="finished_on"
+                name="finished_on"
+                type="date"
+                max={hoy}
+                defaultValue={finishedOn ?? hoy}
+                className={CAMPO}
+              />
+            </div>
+          )}
+        </div>
       )}
 
       {terminada && (

@@ -319,8 +319,11 @@ export async function registrarLectura(
   const visibilidadRaw = String(formData.get('visibility') ?? '').trim()
   const spoilers = formData.get('contains_spoilers') === 'on'
 
-  const finishedOn = finishedOnRaw || hoyISO()
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(finishedOn)) {
+  // Sin fecha se guarda null, no "hoy": mucha gente no recuerda cuándo
+  // terminó un libro y poner la fecha del alta ensuciaría las estadísticas
+  // con un dato inventado. La columna finished_on ya era nullable.
+  const finishedOn = finishedOnRaw || null
+  if (finishedOn !== null && !/^\d{4}-\d{2}-\d{2}$/.test(finishedOn)) {
     return { error: 'La fecha no es válida.' }
   }
 
@@ -418,6 +421,14 @@ export async function guardarLectura(
   const personalNote = String(formData.get('personal_note') ?? '').trim()
   const visibilidadRaw = String(formData.get('visibility') ?? '').trim()
   const spoilers = formData.get('contains_spoilers') === 'on'
+  // Vacío o ausente significa "sin fecha", no "no la toques": el formulario de
+  // la ficha enseña el campo solo si el usuario marca que sabe cuándo lo
+  // terminó, así que desmarcarlo tiene que poder borrar la fecha.
+  const finishedOnRaw = String(formData.get('finished_on') ?? '').trim()
+  if (finishedOnRaw && !/^\d{4}-\d{2}-\d{2}$/.test(finishedOnRaw)) {
+    return { error: 'La fecha no es válida.' }
+  }
+  const finishedOn = finishedOnRaw || null
 
   let rating: number | null = null
   if (ratingRaw) {
@@ -464,7 +475,7 @@ export async function guardarLectura(
 
   const { data: ultima } = await supabase
     .from('reading_sessions')
-    .select('id, outcome')
+    .select('id, outcome, started_on')
     .eq('user_book_id', userBook.id)
     .order('created_at', { ascending: false })
     .limit(1)
@@ -485,6 +496,14 @@ export async function guardarLectura(
     return { error: MENSAJE_SOLO_TERMINADA }
   }
 
+  // La fecha solo se toca en una lectura terminada: mientras sigue abierta o
+  // abandonada el formulario no enseña el campo, y un FormData sin campo no
+  // puede borrar lo que ya hubiera.
+  const terminada = ultima.outcome === 'finished'
+  if (terminada && finishedOn && ultima.started_on && finishedOn < ultima.started_on) {
+    return { error: 'La fecha de fin no puede ser anterior a la de inicio.' }
+  }
+
   const { error } = await supabase
     .from('reading_sessions')
     .update({
@@ -493,6 +512,7 @@ export async function guardarLectura(
       personal_note: personalNote || null,
       contains_spoilers: spoilers,
       visibility: visibilidad,
+      ...(terminada ? { finished_on: finishedOn } : {}),
     })
     .eq('id', ultima.id)
 

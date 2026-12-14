@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { registrarLectura } from "@/lib/libros-actions";
 import { SelectorEstrellas } from "@/components/selector-estrellas";
@@ -24,20 +24,42 @@ export function LeidoForm({
 }) {
   const action = registrarLectura.bind(null, workId);
   const [state, formAction, pending] = useActionState(action, undefined);
+  // Un libro se guarda SIN fecha de fin: mucha gente no se acuerda de cuándo
+  // lo terminó y obligarles a poner una fecha falsa ensucia las estadísticas.
+  // Quien la sepa, la añade con este interruptor.
+  const [conFecha, setConFecha] = useState(false);
 
   return (
     <form action={formAction} className="flex flex-col gap-[13px]">
-      <div className="flex flex-col gap-[5px]">
-        <label htmlFor="finished_on" className={ETIQUETA}>
-          Fecha de fin
+      <div className="flex flex-col gap-[7px]">
+        <label className="flex items-center gap-2 text-[13px] leading-4 text-[#555064]">
+          <input
+            type="checkbox"
+            checked={conFecha}
+            onChange={(e) => setConFecha(e.target.checked)}
+            className="accent-[#5B3FE0]"
+          />
+          Sé cuándo lo terminé
         </label>
-        <input
-          id="finished_on"
-          name="finished_on"
-          type="date"
-          defaultValue={hoy}
-          className={CAMPO}
-        />
+        {conFecha ? (
+          <div className="flex flex-col gap-[5px]">
+            <label htmlFor="finished_on" className={ETIQUETA}>
+              Fecha de fin
+            </label>
+            <input
+              id="finished_on"
+              name="finished_on"
+              type="date"
+              max={hoy}
+              defaultValue={hoy}
+              className={CAMPO}
+            />
+          </div>
+        ) : (
+          <p className="text-[11px] leading-[14px] text-[#6B7280]">
+            Se guardará sin fecha. Puedes añadirla luego desde la ficha.
+          </p>
+        )}
       </div>
 
       <fieldset className="flex flex-col gap-[5px]">

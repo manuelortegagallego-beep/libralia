@@ -290,6 +290,8 @@ async function MiEstado({
             spoilers={Boolean(ultima.contains_spoilers)}
             visibilidad={(ultima.visibility ?? userBook.visibility) as Visibilidad}
             maxVisibilidad={userBook.visibility as Visibilidad}
+            finishedOn={ultima.finished_on}
+            hoy={new Date().toISOString().slice(0, 10)}
           />
         </>
       )}
