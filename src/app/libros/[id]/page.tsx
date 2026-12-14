@@ -10,6 +10,7 @@ import {
   cambiarEstadoLectura,
   eliminarDeBiblioteca,
 } from "@/lib/libros-actions";
+import { asegurarCategorias } from "@/lib/catalogo-alta";
 import { describeEstado } from "@/lib/estado-lectura";
 import { VistaPreviaGoogleBooks } from "./vista-previa-google-books";
 import { LecturaForm } from "./lectura-form";
@@ -147,6 +148,10 @@ async function MiEstado({
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  // Si la obra entró en Libralia antes de que guardáramos categorías, se le
+  // pone ahora (ver asegurarCategorias): una sola consulta a Google, cacheada.
+  await asegurarCategorias(workId, fuente);
 
   const { data: generosDeLaObra } = await supabase
     .from("work_genres")

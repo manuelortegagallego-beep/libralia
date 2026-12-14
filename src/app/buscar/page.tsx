@@ -9,6 +9,7 @@ import {
   type LibroCatalogo,
 } from "@/lib/catalogo";
 import { anadirDesdeCatalogo } from "@/lib/busqueda-actions";
+import { actualizarEstado } from "@/lib/libros-actions";
 import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
 import { IconoBuscar, IconoChevron, IconoLibro } from "@/components/iconos";
 
@@ -157,28 +158,7 @@ async function Resultados({ searchParams }: Props) {
                 key={obra.id}
                 className={indice > 0 ? "border-t border-[#F3F4F6]" : undefined}
               >
-                <Link
-                  href={`/libros/${obra.id}`}
-                  className="flex items-center gap-[10px] py-[9px] transition hover:opacity-80"
-                >
-                  <div className="flex h-[63px] w-[45px] flex-none items-center justify-center rounded-[5px] bg-[#EDE7FB] text-[#5B3FE0]">
-                    <IconoLibro />
-                  </div>
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
-                      {obra.title_es || obra.original_title}
-                      {obra.first_year ? ` · ${obra.first_year}` : ""}
-                    </span>
-                    {obra.title_es && obra.title_es !== obra.original_title && (
-                      <span className="truncate text-[11px] leading-[14px] text-[#6B7280]">
-                        {obra.original_title}
-                      </span>
-                    )}
-                  </div>
-                  <span className="flex-none text-[#9CA3AF]">
-                    <IconoChevron />
-                  </span>
-                </Link>
+                <FichaPropia obra={obra} estado={destino} />
               </li>
             ))}
           </ul>
@@ -255,6 +235,83 @@ function enlaceBuscar(q: string, estado: string | undefined, externo: boolean): 
   if (estado) params.set("estado", estado);
   if (externo) params.set("externo", "1");
   return `/buscar?${params.toString()}`;
+}
+
+// Un resultado que ya está en Libralia. Si la búsqueda traía destino
+// (`?estado=`), al elegirlo entra en esa pestaña de la biblioteca igual que
+// un resultado de Google: antes solo abría la ficha, así que el destino se
+// perdía y el libro no llegaba a entrar en ninguna parte.
+function FichaPropia({
+  obra,
+  estado,
+}: {
+  obra: Resultado;
+  estado: string | undefined;
+}) {
+  const cuerpo = (
+    <>
+      <div className="flex h-[63px] w-[45px] flex-none items-center justify-center rounded-[5px] bg-[#EDE7FB] text-[#5B3FE0]">
+        <IconoLibro />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
+          {obra.title_es || obra.original_title}
+          {obra.first_year ? ` · ${obra.first_year}` : ""}
+        </span>
+        {obra.title_es && obra.title_es !== obra.original_title && (
+          <span className="truncate text-[11px] leading-[14px] text-[#6B7280]">
+            {obra.original_title}
+          </span>
+        )}
+      </div>
+    </>
+  );
+
+  // "Leído" necesita fecha, valoración y reseña: va a su formulario, igual
+  // que desde la ficha.
+  if (estado === "leido") {
+    return (
+      <Link
+        href={`/libros/${obra.id}/leido`}
+        className="flex items-center gap-[10px] py-[9px] transition hover:opacity-80"
+      >
+        {cuerpo}
+        <span className="flex-none text-[#9CA3AF]">
+          <IconoChevron />
+        </span>
+      </Link>
+    );
+  }
+
+  if (estado === "lo_quiero" || estado === "pendiente") {
+    return (
+      <form
+        action={actualizarEstado.bind(null, obra.id)}
+        className="flex items-center gap-[10px] py-[9px]"
+      >
+        <input type="hidden" name="estado" value={estado} />
+        {cuerpo}
+        <button
+          type="submit"
+          className="flex-none rounded-full bg-[#5B3FE0] px-3 py-[7px] text-[11px] font-semibold leading-[14px] text-white transition hover:bg-[#4B32C4]"
+        >
+          Añadir
+        </button>
+      </form>
+    );
+  }
+
+  return (
+    <Link
+      href={`/libros/${obra.id}`}
+      className="flex items-center gap-[10px] py-[9px] transition hover:opacity-80"
+    >
+      {cuerpo}
+      <span className="flex-none text-[#9CA3AF]">
+        <IconoChevron />
+      </span>
+    </Link>
+  );
 }
 
 function FichaExterna({

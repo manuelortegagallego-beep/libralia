@@ -162,6 +162,42 @@ function extraerAnio(publishedDate: string | undefined): number | null {
   return m ? Number(m[0]) : null
 }
 
+// Solo las categorías de un volumen concreto, para completar obras que
+// entraron en Libralia antes de que las guardáramos. Primero por id de
+// volumen (exacto) y, si no lo hay, por ISBN.
+export async function categoriasDeGoogle(
+  volumenId: string | null,
+  isbn13: string | null
+): Promise<string[]> {
+  const apiKey = process.env.GOOGLE_BOOKS_API_KEY
+  if (!apiKey) return []
+
+  const urls = [
+    volumenId
+      ? `https://www.googleapis.com/books/v1/volumes/${encodeURIComponent(volumenId)}?country=ES&key=${apiKey}`
+      : null,
+    isbn13
+      ? `https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn13}&country=ES&key=${apiKey}`
+      : null,
+  ].filter((u): u is string => u !== null)
+
+  for (const url of urls) {
+    try {
+      // Cacheado un día: así una obra gasta como mucho una llamada diaria
+      // por mucho que se abra su ficha.
+      const res = await fetch(url, { next: { revalidate: 86400 } })
+      if (!res.ok) continue
+      const data = (await res.json()) as VolumenGoogleBooks & RespuestaGoogleBooks
+      const cats = data.volumeInfo?.categories ?? data.items?.[0]?.volumeInfo?.categories
+      if (cats && cats.length > 0) return cats
+    } catch {
+      continue
+    }
+  }
+
+  return []
+}
+
 type RespuestaPreview = {
   items?: { id: string; accessInfo?: { embeddable?: boolean } }[]
 }

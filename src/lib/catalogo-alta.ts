@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import type { LibroCatalogo } from '@/lib/catalogo'
 import { generosDesdeCategorias } from '@/lib/catalogo/categorias'
+import { categoriasDeGoogle } from '@/lib/catalogo/google-books'
 
 // Altas con procedencia de catálogo (data_source = 'catalog'). RLS se las
 // prohíbe a propósito a los usuarios normales (la política works_insert exige
@@ -96,6 +97,61 @@ export async function completarCategorias(
   await admin
     .from('work_genres')
     .insert(generoIds.map((genre_id) => ({ work_id: workId, genre_id })))
+}
+
+// Última red: una obra que ya estaba en Libralia sin categoría no pasa por
+// ningún alta (se elige de la lista "En Libralia" y se va derecho a la ficha),
+// así que se quedaría sin ella para siempre. Al abrir su ficha se le pregunta
+// a Google una vez y se guarda.
+//
+// No se desboca: solo se intenta con obras de catálogo que no tengan ninguna
+// categoría, y la consulta a Google va por el `fetch` cacheado 24 h, así que
+// una obra gasta como mucho una llamada al día aunque la abran cien veces.
+export async function asegurarCategorias(
+  workId: string,
+  dataSource: string | null
+): Promise<boolean> {
+  if (dataSource !== 'catalog') return false
+
+  const admin = createAdminClient()
+
+  const { data: tiene } = await admin
+    .from('work_genres')
+    .select('work_id')
+    .eq('work_id', workId)
+    .limit(1)
+  if (tiene && tiene.length > 0) return false
+
+  const { data: externo } = await admin
+    .from('external_identifiers')
+    .select('identifier')
+    .eq('entity_type', 'work')
+    .eq('entity_id', workId)
+    .eq('provider', 'google_books')
+    .maybeSingle()
+
+  const { data: edicion } = await admin
+    .from('editions')
+    .select('isbn13')
+    .eq('work_id', workId)
+    .not('isbn13', 'is', null)
+    .limit(1)
+    .maybeSingle()
+
+  const categorias = await categoriasDeGoogle(
+    externo?.identifier ?? null,
+    edicion?.isbn13 ?? null
+  )
+  if (categorias.length === 0) return false
+
+  const generoIds = await idsDeCategorias(categorias)
+  if (generoIds.length === 0) return false
+
+  await admin
+    .from('work_genres')
+    .insert(generoIds.map((genre_id) => ({ work_id: workId, genre_id })))
+
+  return true
 }
 
 export async function guardarLibroDeCatalogo(
