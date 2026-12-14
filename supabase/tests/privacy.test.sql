@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(56);
+select plan(63);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -681,6 +681,97 @@ do $$ begin
 end $$;
 reset role;
 select is(current_setting('test.err'), '42501', '56. Carol no puede subir una foto a la carpeta de Alice');
+
+-- --------------------------------------- notificaciones (CLAUDE.md §4.15)
+-- Nacen de triggers, nunca de la API: la tabla no tiene política de insert.
+-- Solo las ve su destinatario. Se usan Eve y Frank, que no arrastran
+-- contactos de las pruebas anteriores.
+
+-- 57. Al mandar una solicitud, le llega una notificación a quien la recibe
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000e","role":"authenticated"}', true); end $$;
+insert into public.contacts (requester_id, addressee_id, status)
+values ('00000000-0000-0000-0000-00000000000e', '00000000-0000-0000-0000-00000000000f', 'pending');
+reset role;
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000f","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.notifications
+  where kind = 'contact_request'
+    and actor_id = '00000000-0000-0000-0000-00000000000e')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '57. La solicitud de contacto avisa a quien la recibe');
+
+-- 58. Quien la manda no ve la notificación del otro
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000e","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.notifications)::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '58. Eve no ve las notificaciones que ha provocado');
+
+-- 59. Nadie puede escribir una notificación desde la API
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000e","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.notifications (user_id, actor_id, kind)
+    values ('00000000-0000-0000-0000-00000000000f', '00000000-0000-0000-0000-00000000000e', 'apuntado');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '42501', '59. Nadie puede crear una notificación desde la API');
+
+-- 60. El destinatario puede marcarla como leída
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000f","role":"authenticated"}', true); end $$;
+update public.notifications set read_at = now()
+  where user_id = '00000000-0000-0000-0000-00000000000f';
+do $$ begin perform set_config('test.n', (select count(*) from public.notifications
+  where user_id = '00000000-0000-0000-0000-00000000000f' and read_at is not null)::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '60. Puedes marcar como leída tu notificación');
+
+-- 61. Pero no la de otro: el update no alcanza a ninguna fila
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000f","role":"authenticated"}', true); end $$;
+update public.notifications set read_at = null
+  where user_id = '00000000-0000-0000-0000-00000000000f';
+reset role;
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+update public.notifications set read_at = now();
+reset role;
+select is(
+  (select count(*)::int from public.notifications
+   where user_id = '00000000-0000-0000-0000-00000000000f' and read_at is not null),
+  0,
+  '61. Carol no puede marcar como leídas las notificaciones de Frank'
+);
+
+-- 62. Aceptar la solicitud avisa a quien la mandó
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000f","role":"authenticated"}', true); end $$;
+update public.contacts set status = 'accepted'
+  where requester_id = '00000000-0000-0000-0000-00000000000e'
+    and addressee_id = '00000000-0000-0000-0000-00000000000f';
+reset role;
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000e","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.notifications
+  where kind = 'contact_accepted')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '62. Aceptar la solicitud avisa a quien la mandó');
+
+-- 63. Una reacción avisa al dueño del evento (Alice reaccionó en el caso 43)
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.notifications
+  where kind in ('reaction_alta', 'reaction_lectura')
+    and actor_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 2, '63. Las reacciones avisan al dueño del alta y de la lectura');
 
 select * from finish();
 rollback;

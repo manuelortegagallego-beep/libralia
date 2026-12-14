@@ -110,6 +110,9 @@ export function EventoActividad({
         {!yaLoTengo && (
           <form action={actualizarEstado.bind(null, evento.work_id)} className="flex-none">
             <input type="hidden" name="estado" value="lo_quiero" />
+            {/* De qué evento viene, para avisar a quien lo publicó. */}
+            <input type="hidden" name="avisar_fuente" value={evento.kind} />
+            <input type="hidden" name="avisar_evento" value={evento.event_id} />
             <button
               type="submit"
               className="rounded-full border border-[#DAD2F8] px-[11px] py-[5px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] transition hover:bg-[#EDE7FB]"

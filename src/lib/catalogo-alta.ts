@@ -107,6 +107,9 @@ export async function completarCategorias(
 // No se desboca: solo se intenta con obras de catálogo que no tengan ninguna
 // categoría, y la consulta a Google va por el `fetch` cacheado 24 h, así que
 // una obra gasta como mucho una llamada al día aunque la abran cien veces.
+// Ya no se llama desde la ficha (14-12-2026, ver el comentario allí): costaba
+// una llamada a Google en cada visita y no rellenaba nada que no estuviera ya
+// cubierto por el alta. Se mantiene por si hace falta un relleno al vuelo.
 export async function asegurarCategorias(
   workId: string,
   dataSource: string | null

@@ -2,9 +2,11 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { usuarioActual } from "@/lib/sesion";
 import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
 import { EventoActividad } from "@/components/evento-actividad";
 import { BotonInvitar } from "@/components/boton-invitar";
+import { ListaNotificaciones } from "./lista-notificaciones";
 import { buscarFotosDeActores, buscarPortadas, cargarEventos } from "@/lib/actividad";
 import { firmarAvatares } from "@/lib/avatares";
 import {
@@ -22,15 +24,42 @@ const CONTACTOS_PARA_DEJAR_DE_INVITAR = 10;
 // La actividad depende de quién ha iniciado sesión y de sus contactos: nunca es estática.
 export const instant = false;
 
-export default function ActividadPage() {
+type Props = { searchParams: Promise<{ tab?: string }> };
+
+// Dos pestañas, como se planteó desde el principio: lo que hace tu círculo y
+// lo que te han hecho a ti. Sin contador de no leídas en la barra inferior
+// por ahora: obligaría a una consulta de conteo en TODAS las pantallas, y
+// justo acabamos de quitar viajes de encima. El punto morado de cada aviso ya
+// distingue lo nuevo al entrar.
+export default async function ActividadPage({ searchParams }: Props) {
+  const { tab } = await searchParams;
+  const enAvisos = tab === "avisos";
+
   return (
-    <Pantalla titulo="Actividad" subtitulo="Lo último de tu círculo lector.">
-      <Suspense fallback={null}>
-        <BotonInvitar maximoContactos={CONTACTOS_PARA_DEJAR_DE_INVITAR} />
-      </Suspense>
-      <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
-        <Lista />
-      </Suspense>
+    <Pantalla
+      titulo="Actividad"
+      subtitulo={
+        enAvisos ? "Lo que te han hecho a ti." : "Lo último de tu círculo lector."
+      }
+      tabs={[
+        { href: "/actividad", etiqueta: "Actividad", activa: !enAvisos },
+        { href: "/actividad?tab=avisos", etiqueta: "Avisos", activa: enAvisos },
+      ]}
+    >
+      {enAvisos ? (
+        <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
+          <ListaNotificaciones />
+        </Suspense>
+      ) : (
+        <>
+          <Suspense fallback={null}>
+            <BotonInvitar maximoContactos={CONTACTOS_PARA_DEJAR_DE_INVITAR} />
+          </Suspense>
+          <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
+            <Lista />
+          </Suspense>
+        </>
+      )}
     </Pantalla>
   );
 }
@@ -38,9 +67,7 @@ export default function ActividadPage() {
 async function Lista() {
   await connection();
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await usuarioActual();
   if (!user) {
     redirect("/login");
   }

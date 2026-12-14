@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { usuarioActual } from "@/lib/sesion";
 import { enlaceDeInvitacion, mensajeDeInvitacion } from "@/lib/invitacion";
 import { InvitarAmigo } from "./invitar-amigo";
 
@@ -17,9 +18,7 @@ export async function BotonInvitar({
 }) {
   await connection();
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await usuarioActual();
   if (!user) return null;
 
   if (maximoContactos !== undefined) {

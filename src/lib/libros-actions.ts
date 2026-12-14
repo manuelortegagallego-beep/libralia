@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { normalizarIsbn } from '@/lib/catalogo'
 import { esPrimeraSesionDeLectura, redirigirSegunCompartir } from '@/lib/compartir-feed'
+import { avisarApuntado } from '@/lib/notificaciones-actions'
 
 export type LibroState = { error?: string; ok?: boolean } | undefined
 
@@ -191,6 +192,17 @@ export async function actualizarEstado(workId: string, formData: FormData) {
     redirect('/login')
   }
   const esPrimeraAlta = await aplicarEstadoBiblioteca(workId, user.id, estado)
+
+  // "Me lo apunto" desde una tarjeta del feed: avisa a quien lo publicó. La
+  // fila de user_books no dice de dónde ha salido la idea, así que el evento
+  // lo trae la pantalla; que ese evento estuviera de verdad en tu feed lo
+  // comprueba la base (avisar_apuntado), no esto.
+  const avisarFuente = String(formData.get('avisar_fuente') ?? '')
+  const avisarEvento = String(formData.get('avisar_evento') ?? '')
+  if (avisarFuente && avisarEvento) {
+    await avisarApuntado(avisarFuente, avisarEvento)
+  }
+
   await redirigirSegunCompartir(supabase, user.id, workId, 'alta', esPrimeraAlta)
 }
 

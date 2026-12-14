@@ -10,7 +10,6 @@ import {
   cambiarEstadoLectura,
   eliminarDeBiblioteca,
 } from "@/lib/libros-actions";
-import { asegurarCategorias } from "@/lib/catalogo-alta";
 import { cargarReacciones } from "@/lib/reacciones";
 import { ReaccionesRecibidas } from "@/components/reacciones-recibidas";
 import { describeEstado } from "@/lib/estado-lectura";
@@ -156,14 +155,28 @@ async function MiEstado({
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Si la obra entró en Libralia antes de que guardáramos categorías, se le
-  // pone ahora (ver asegurarCategorias): una sola consulta a Google, cacheada.
-  await asegurarCategorias(workId, fuente);
+  // Aquí había una llamada a asegurarCategorias, retirada el 14-12-2026 por
+  // lo que costaba: tres consultas más una llamada a Google Books en CADA
+  // visita a la ficha de una obra sin categoría (medido: ~1 s la primera
+  // vez, y se repetía en cada instancia nueva del servidor). Y no servía
+  // para nada: las altas por catálogo ya guardan la categoría
+  // (completarCategorias), y de las obras viejas solo quedan sin ella las
+  // que Google no sabe categorizar, o sea justo aquellas en las que volver
+  // a preguntar nunca iba a devolver nada. Para rellenos puntuales está
+  // scripts/rellenar-categorias.mjs.
 
-  const { data: generosDeLaObra } = await supabase
-    .from("work_genres")
-    .select("genres ( id, slug, name_es )")
-    .eq("work_id", workId);
+  // Estas dos no dependen una de otra: pedirlas a la vez ahorra un viaje.
+  const [{ data: generosDeLaObra }, { data: userBook }] = await Promise.all([
+    supabase.from("work_genres").select("genres ( id, slug, name_es )").eq("work_id", workId),
+    user
+      ? supabase
+          .from("user_books")
+          .select("id, reading_status, ownership, visibility, wishlist_visibility")
+          .eq("work_id", workId)
+          .eq("user_id", user.id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
 
   const generosAsignados = ((generosDeLaObra ?? []) as unknown as GeneroAsignado[])
     .map((wg) => wg.genres)
@@ -196,31 +209,25 @@ async function MiEstado({
     );
   }
 
-  const { data: userBook } = await supabase
-    .from("user_books")
-    .select("id, reading_status, ownership, visibility, wishlist_visibility")
-    .eq("work_id", workId)
-    .eq("user_id", user.id)
-    .maybeSingle();
+  // Solo las altas manuales ofrecen elegir categoría a mano: las que vienen
+  // del catálogo la traen ya puesta del proveedor y el usuario no la toca.
+  const necesitaTodosGeneros = user.id === creadoPor && !verificado && fuente === "user"
 
-  const sesiones = userBook
-    ? (
-        await supabase
+  const [sesionesRes, { data: todosGeneros }] = await Promise.all([
+    userBook
+      ? supabase
           .from("reading_sessions")
           .select(
             "id, started_on, finished_on, outcome, rating, review, visibility, contains_spoilers, personal_note"
           )
           .eq("user_book_id", userBook.id)
           .order("created_at", { ascending: false })
-      ).data ?? []
-    : [];
-
-  // Solo las altas manuales ofrecen elegir categoría a mano: las que vienen
-  // del catálogo la traen ya puesta del proveedor y el usuario no la toca.
-  const necesitaTodosGeneros = user.id === creadoPor && !verificado && fuente === "user"
-  const { data: todosGeneros } = necesitaTodosGeneros
-    ? await supabase.from("genres").select("id, slug, name_es").order("name_es")
-    : { data: null }
+      : Promise.resolve({ data: [] }),
+    necesitaTodosGeneros
+      ? supabase.from("genres").select("id, slug, name_es").order("name_es")
+      : Promise.resolve({ data: null }),
+  ]);
+  const sesiones = sesionesRes.data ?? [];
 
   const actual = describeEstado(userBook);
   const ultima = sesiones[0];
