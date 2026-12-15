@@ -140,17 +140,9 @@ export function IconoCandado({ className = "h-[13px] w-[13px]" }: Props) {
   );
 }
 
-// 21×21, grosor 1.4875. El de la marca en la cabecera de Inicio.
-export function IconoLibroAbierto({ className = "h-[21px] w-[21px]" }: Props) {
-  return (
-    <Trazo
-      tam={21}
-      grosor={1.4875}
-      className={className}
-      d="M10.5 17.5C12.25 15.75 14.875 14.875 18.375 15.75V4.375C14.875 3.5 12.25 4.375 10.5 6.125C8.75 4.375 6.125 3.5 2.625 4.375V15.75C6.125 14.875 8.75 15.75 10.5 17.5ZM10.5 6.125V17.5"
-    />
-  );
-}
+// `IconoLibroAbierto` (21×21, grosor 1.4875) era la marca de la cabecera de
+// Inicio y de las pantallas sin sesión. Se borró el 14-12-2026 al pasar la
+// marca a la ilustración de `public/img/logo-libro.png`: ver `LogoLibro`.
 
 const ESTRELLA =
   "M7 1.63333L8.63333 4.92917L12.2675 5.45417L9.63083 8.02083L10.255 11.6375L7 9.93417L3.745 11.6375L4.36917 8.02083L1.7325 5.45417L5.36667 4.92917L7 1.63333Z";

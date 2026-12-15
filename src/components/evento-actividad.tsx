@@ -2,7 +2,9 @@ import Link from "next/link";
 import { describir, hace, type Evento } from "@/lib/actividad";
 import { type Reactor, type ReaccionesEvento } from "@/lib/reacciones";
 import { actualizarEstado } from "@/lib/libros-actions";
+import { type Comentario } from "@/lib/comentarios";
 import { Reacciones } from "./reacciones";
+import { Comentarios } from "./comentarios";
 import { Avatar } from "./avatar";
 import { Estrellas, IconoLibro } from "./iconos";
 
@@ -19,6 +21,7 @@ export function EventoActividad({
   portada,
   fotoActor,
   reacciones,
+  comentarios = [],
   yo,
   yaLoTengo,
   compacta = false,
@@ -29,6 +32,9 @@ export function EventoActividad({
   // pinta el monograma).
   fotoActor: string | null;
   reacciones: ReaccionesEvento;
+  // Los comentarios ya cargados del evento. En la portada no se pintan: la
+  // sección solo enseña tres eventos y la caja de escribir se la comería.
+  comentarios?: Comentario[];
   // Quien está mirando: hace falta para pintar su propia reacción al
   // instante, antes de que conteste el servidor.
   yo: Reactor;
@@ -135,6 +141,18 @@ export function EventoActividad({
           </div>
         )}
       </div>
+
+      {!compacta && (
+        <Comentarios
+          fuente={evento.kind}
+          eventId={evento.event_id}
+          inicial={comentarios}
+          yo={yo}
+          // En el feed nunca ves tus propios eventos, así que aquí nadie es el
+          // dueño: moderar su muro se hace desde la ficha de su libro.
+          puedoModerar={false}
+        />
+      )}
     </li>
   );
 }

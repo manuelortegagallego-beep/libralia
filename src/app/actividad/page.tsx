@@ -15,6 +15,7 @@ import {
   obrasEnMiBiblioteca,
   sinReacciones,
 } from "@/lib/reacciones";
+import { cargarComentarios } from "@/lib/comentarios";
 
 // Mientras el círculo sea pequeño, Actividad ofrece invitar. Pasado ese
 // número el botón desaparece: quien ya tiene gente no necesita que se lo
@@ -98,9 +99,10 @@ async function Lista() {
   );
   const firmadas = await firmarAvatares(supabase, [...fotos.values()]);
 
-  const [portadas, reacciones, yaTengo, { data: miPerfil }] = await Promise.all([
+  const [portadas, reacciones, comentarios, yaTengo, { data: miPerfil }] = await Promise.all([
     buscarPortadas(supabase, workIds),
     cargarReacciones(supabase, eventos, user.id),
+    cargarComentarios(supabase, eventos),
     obrasEnMiBiblioteca(supabase, workIds, user.id),
     supabase.from("profiles").select("username, display_name").eq("id", user.id).single(),
   ]);
@@ -128,6 +130,7 @@ async function Lista() {
             portada={portadas.get(ev.work_id) ?? null}
             fotoActor={firmadas.get(fotos.get(ev.actor_username) ?? "") ?? null}
             reacciones={reacciones.get(claveEvento(ev)) ?? sinReacciones()}
+            comentarios={comentarios.get(claveEvento(ev)) ?? []}
             yo={yo}
             yaLoTengo={yaTengo.has(ev.work_id)}
           />

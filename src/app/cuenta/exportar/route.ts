@@ -35,12 +35,34 @@ export async function GET() {
     .eq('user_id', user.id)
     .order('created_at', { ascending: true })
 
+  // Los comentarios que ha escrito esta persona en la actividad de otros
+  // también son suyos (RGPD, CLAUDE.md §9). Van en dos tablas, una por tipo
+  // de evento; se exportan juntos con una marca de dónde salieron.
+  const [{ data: comAltas }, { data: comLecturas }] = await Promise.all([
+    supabase
+      .from('comment_altas')
+      .select('id, event_id, body, spoiler, created_at')
+      .eq('author_id', user.id)
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('comment_lecturas')
+      .select('id, event_id, body, spoiler, created_at')
+      .eq('author_id', user.id)
+      .order('created_at', { ascending: true }),
+  ])
+
+  const comentarios = [
+    ...(comAltas ?? []).map((c) => ({ ...c, sobre: 'alta' })),
+    ...(comLecturas ?? []).map((c) => ({ ...c, sobre: 'lectura' })),
+  ].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
+
   const datos = {
     exportado_el: new Date().toISOString(),
     cuenta: { email: user.email, creada_el: user.created_at },
     perfil: profile,
     libros: libros ?? [],
     lecturas: lecturas ?? [],
+    comentarios,
   }
 
   return new NextResponse(JSON.stringify(datos, null, 2), {

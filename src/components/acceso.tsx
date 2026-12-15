@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { fraunces } from "@/lib/fuentes";
-import { IconoAtras, IconoLibroAbierto } from "@/components/iconos";
+import { IconoAtras } from "@/components/iconos";
+import { LogoLibro } from "@/components/logo-libro";
 
 // Las tres pantallas sin sesión (home, login y registro) comparten marco,
 // marca e ilustración: antes la home usaba las imágenes de public/img y
@@ -41,14 +42,16 @@ export function BotonVolver() {
 export function Marca({ grande = false }: { grande?: boolean }) {
   return (
     <div className="flex flex-col items-center gap-1 text-center">
+      {/* Casi sin relleno: el PNG ya trae su propio margen transparente
+          alrededor del libro, y sumarle el del recuadro dejaba el dibujo
+          diminuto. La caja sigue midiendo 58 px en grande y 43 en pequeño,
+          como cuando era un icono de línea. */}
       <span
-        className={`flex items-center text-[#5B3FE0] ${
-          grande ? "rounded-[19px] bg-white/60 p-[13px]" : "rounded-[14px] bg-white/60 p-[9px]"
+        className={`flex items-center ${
+          grande ? "rounded-[19px] bg-white/60 p-[2px]" : "rounded-[14px] bg-white/60 p-[2px]"
         }`}
       >
-        <IconoLibroAbierto
-          className={grande ? "h-8 w-8" : "h-[25px] w-[25px]"}
-        />
+        <LogoLibro tam={grande ? 54 : 39} />
       </span>
       <p
         className={`${fraunces.className} font-semibold text-[#2B2440] ${

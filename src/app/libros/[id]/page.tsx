@@ -12,6 +12,8 @@ import {
 } from "@/lib/libros-actions";
 import { cargarReacciones } from "@/lib/reacciones";
 import { ReaccionesRecibidas } from "@/components/reacciones-recibidas";
+import { cargarComentarios } from "@/lib/comentarios";
+import { Comentarios } from "@/components/comentarios";
 import { describeEstado } from "@/lib/estado-lectura";
 import { VistaPreviaGoogleBooks } from "./vista-previa-google-books";
 import { LecturaForm } from "./lectura-form";
@@ -236,16 +238,37 @@ async function MiEstado({
   // los demás, así que la ficha propia es donde el autor se entera de que han
   // reaccionado. La RPC solo devuelve lo de eventos que puedes ver o que son
   // tuyos: aquí siempre es lo segundo.
-  const reacciones = userBook
-    ? await cargarReacciones(
-        supabase,
-        [
-          { kind: "alta" as const, event_id: userBook.id },
-          ...(ultima ? [{ kind: "lectura" as const, event_id: ultima.id }] : []),
-        ],
-        user.id
-      )
-    : new Map();
+  const misEventos = userBook
+    ? [
+        { kind: "alta" as const, event_id: userBook.id },
+        ...(ultima ? [{ kind: "lectura" as const, event_id: ultima.id }] : []),
+      ]
+    : [];
+
+  const [reacciones, comentarios, perfilPropio] = userBook
+    ? await Promise.all([
+        cargarReacciones(supabase, misEventos, user.id),
+        cargarComentarios(supabase, misEventos),
+        supabase.from("profiles").select("username, display_name").eq("id", user.id).single(),
+      ])
+    : [new Map(), new Map<string, never[]>(), { data: null }];
+
+  const miPerfil = perfilPropio.data;
+  const yo = {
+    userId: user.id,
+    username: miPerfil?.username ?? "",
+    nombre: miPerfil?.display_name || `@${miPerfil?.username ?? ""}`,
+  };
+
+  // Los comentarios de tu alta y de tu última lectura van juntos: en la ficha
+  // no tiene sentido separar "lo que te dijeron del alta" de "lo que te
+  // dijeron de la lectura". Se responde sobre la lectura si la hay.
+  const comentariosRecibidos = userBook
+    ? [
+        ...(comentarios.get(`alta-${userBook.id}`) ?? []),
+        ...(ultima ? (comentarios.get(`lectura-${ultima.id}`) ?? []) : []),
+      ].sort((a, b) => a.creadoEn.localeCompare(b.creadoEn))
+    : [];
 
   return (
     <div className="flex flex-col gap-[13px]">
@@ -330,6 +353,24 @@ async function MiEstado({
           alta={reacciones.get(`alta-${userBook.id}`)}
           lectura={ultima ? reacciones.get(`lectura-${ultima.id}`) : undefined}
         />
+      )}
+
+      {/* Lo que te han comentado en Actividad. Aquí es donde el autor se
+          entera y responde: el feed solo enseña lo de los demás. Puede borrar
+          cualquiera, que es su muro; la política lo vuelve a comprobar. */}
+      {userBook && comentariosRecibidos.length > 0 && (
+        <div className="flex flex-col gap-[5px]">
+          <p className="text-[13px] font-bold leading-4 text-[#2B2440]">
+            Comentarios de tus contactos
+          </p>
+          <Comentarios
+            fuente={ultima ? "lectura" : "alta"}
+            eventId={ultima ? ultima.id : userBook.id}
+            inicial={comentariosRecibidos}
+            yo={yo}
+            puedoModerar
+          />
+        </div>
       )}
 
       {sesiones.length > 1 && (

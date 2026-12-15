@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(63);
+select plan(74);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -772,6 +772,160 @@ do $$ begin perform set_config('test.n', (select count(*) from public.notificati
     and actor_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
 reset role;
 select is(current_setting('test.n')::int, 2, '63. Las reacciones avisan al dueño del alta y de la lectura');
+
+-- 64. El aviso guarda QUÉ reacción fue, para poder decir "también le gusta"
+-- en vez de "ha reaccionado". Alice dio 'like' al alta de Bob en el caso 43.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.txt', (select reaction_kind::text from public.notifications
+  where kind = 'reaction_alta'
+    and actor_id = '00000000-0000-0000-0000-00000000000a'), true); end $$;
+reset role;
+select is(current_setting('test.txt'), 'like', '64. El aviso guarda el tipo de reacción');
+
+-- 65. Cambiar de reacción cambia el aviso: es un update, no una fila nueva
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+update public.reaction_altas set kind = 'love'
+  where event_id = 'b0000000-0000-0000-0000-000000000005'
+    and user_id = '00000000-0000-0000-0000-00000000000a';
+reset role;
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.txt', (select reaction_kind::text from public.notifications
+  where kind = 'reaction_alta'
+    and actor_id = '00000000-0000-0000-0000-00000000000a'), true); end $$;
+reset role;
+select is(current_setting('test.txt'), 'love', '65. Cambiar de reacción actualiza el aviso');
+
+-- 66. Y retirarla se lleva el aviso: si ya no le gusta, no puede seguir
+-- diciendo que le gusta.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+delete from public.reaction_altas
+  where event_id = 'b0000000-0000-0000-0000-000000000005'
+    and user_id = '00000000-0000-0000-0000-00000000000a';
+reset role;
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.notifications
+  where kind = 'reaction_alta'
+    and actor_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '66. Quitar la reacción retira el aviso');
+
+-- ------------------------------------ comentarios en Actividad (§4.16)
+-- Carol se hace contacto de Bob, pero NO de Alice: es la pieza que hace
+-- falta para probar la decisión del 15-12-2026, que quien ve un evento ve
+-- todos sus comentarios aunque no conozca a quien los escribió.
+insert into public.contacts (requester_id, addressee_id, status) values
+  ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c', 'accepted');
+
+-- 67. Alice, que ve el alta de Bob en su feed, puede comentarla
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.comment_altas (id, event_id, author_id, body, spoiler)
+    values ('e0000000-0000-0000-0000-000000000001',
+            'b0000000-0000-0000-0000-000000000005',
+            '00000000-0000-0000-0000-00000000000a', 'Que ganas de leerlo', false);
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), 'none', '67. Alice puede comentar un evento que ve en su feed');
+
+-- 68. Y el comentario avisa al dueño del evento
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.notifications
+  where kind = 'comment_alta'
+    and user_id = '00000000-0000-0000-0000-00000000000b'
+    and actor_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '68. Comentar avisa al dueño del evento');
+
+-- 69. Carol, contacto de Bob pero NO de Alice, lee el comentario de Alice.
+-- Decisión expresa del 15-12-2026: comentar es público dentro del círculo
+-- del autor del evento.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.s', coalesce((select string_agg(username, ',' order by username)
+  from public.comentarios_de_eventos(
+    array['b0000000-0000-0000-0000-000000000005']::uuid[], '{}'::uuid[])), ''), true); end $$;
+reset role;
+select is(current_setting('test.s'), 'alice', '69. Quien ve el evento ve los comentarios de quien no es contacto suyo');
+
+-- 70. Eve, que no ve ese evento, no puede comentarlo
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000e","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.comment_altas (event_id, author_id, body)
+    values ('b0000000-0000-0000-0000-000000000005',
+            '00000000-0000-0000-0000-00000000000e', 'Hola');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '42501', '70. Quien no ve el evento no puede comentarlo');
+
+-- 71. Nadie comenta en nombre de otro
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.comment_altas (event_id, author_id, body)
+    values ('b0000000-0000-0000-0000-000000000005',
+            '00000000-0000-0000-0000-00000000000c', 'No soy yo');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '42501', '71. Nadie comenta en nombre de otro');
+
+-- 72. El límite de 240 lo impone la base, no el formulario
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.comment_altas (event_id, author_id, body)
+    values ('b0000000-0000-0000-0000-000000000005',
+            '00000000-0000-0000-0000-00000000000a', repeat('a', 241));
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '23514', '72. Más de 240 caracteres: lo rechaza la base');
+
+-- 73. Carol no puede borrar el comentario de Alice: no es suyo ni es su evento
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+with borradas as (
+  delete from public.comment_altas
+  where id = 'e0000000-0000-0000-0000-000000000001' returning 1)
+select set_config('test.n', (select count(*) from borradas)::text, true);
+reset role;
+select is(current_setting('test.n')::int, 0, '73. Nadie borra el comentario de otro en un evento ajeno');
+
+-- 74. Bob, dueño del evento, sí: es su muro
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+with borradas as (
+  delete from public.comment_altas
+  where id = 'e0000000-0000-0000-0000-000000000001' returning 1)
+select set_config('test.n', (select count(*) from borradas)::text, true);
+reset role;
+select is(current_setting('test.n')::int, 1, '74. El dueño del evento puede borrar un comentario ajeno del suyo');
 
 select * from finish();
 rollback;

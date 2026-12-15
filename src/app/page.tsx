@@ -7,13 +7,8 @@ import { usuarioAutomatico } from "@/lib/usuario";
 import { createClient } from "@/lib/supabase/server";
 import { fraunces } from "@/lib/fuentes";
 import { Pantalla } from "@/components/pantalla";
-import {
-  IconoCorazon,
-  IconoLibro,
-  IconoLibroAbierto,
-  IconoMas,
-  IconoReloj,
-} from "@/components/iconos";
+import { IconoCorazon, IconoLibro, IconoMas, IconoReloj } from "@/components/iconos";
+import { LogoLibro } from "@/components/logo-libro";
 import { BotonGoogle } from "@/components/boton-google";
 import { EventoActividad } from "@/components/evento-actividad";
 import { buscarFotosDeActores, buscarPortadas, cargarEventos } from "@/lib/actividad";
@@ -144,9 +139,7 @@ async function Contenido() {
       <div className="flex flex-col gap-[22px]">
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-[7px]">
-            <span className="text-[#5B3FE0]">
-              <IconoLibroAbierto />
-            </span>
+            <LogoLibro tam={44} />
             <p className={`${fraunces.className} text-[25px] font-semibold leading-[31px] text-[#2B2440]`}>
               Libralia
             </p>
