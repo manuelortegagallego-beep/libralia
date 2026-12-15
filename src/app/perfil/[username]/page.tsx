@@ -136,14 +136,40 @@ async function Contenido({
       );
     }
 
+    // La presentación: lo justo para reconocer a alguien y decidir si le
+    // mandas la solicitud. `tarjetas_de_perfil` es security definer y devuelve
+    // solo nombre, usuario, bio y la ruta de la foto (CLAUDE.md §4.17); de su
+    // biblioteca y sus lecturas no se enseña nada, como hasta ahora.
+    const { data: presentacion } = await supabase.rpc("tarjetas_de_perfil", {
+      p_ids: [tarjeta.id],
+    });
+    const bio = presentacion?.[0]?.bio ?? null;
+
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-semibold text-[#2B2440]">
-          {tarjeta.display_name || `@${tarjeta.username}`}
-        </h1>
-        <p className="text-sm text-gray-500">@{tarjeta.username}</p>
+        <div className="flex items-center gap-3">
+          {/* Sin foto a propósito: la firma del objeto la decide
+              can_view_avatar, que sigue mirando el profile_visibility del
+              dueño, así que a un desconocido le toca el monograma. Cambiarlo
+              es tocar las políticas de storage (casos 52-56), decisión aparte. */}
+          <Avatar
+            url={null}
+            displayName={tarjeta.display_name}
+            username={tarjeta.username}
+            tamano="grande"
+          />
+          <div className="flex min-w-0 flex-col">
+            <h1 className="truncate text-2xl font-semibold text-[#2B2440]">
+              {tarjeta.display_name || `@${tarjeta.username}`}
+            </h1>
+            <p className="text-sm text-gray-500">@{tarjeta.username}</p>
+          </div>
+        </div>
+
+        {bio && <p className="whitespace-pre-wrap text-gray-700">{bio}</p>}
+
         <p className="text-sm text-gray-600">
-          Este perfil es privado. Puedes enviarle una solicitud de contacto.
+          No compartís contactos todavía. Envíale una solicitud para ver su biblioteca.
         </p>
         <form action={enviarSolicitud.bind(null, tarjeta.id, tarjeta.username)}>
           <BotonPrimario>Añadir contacto</BotonPrimario>
