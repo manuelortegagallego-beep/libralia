@@ -145,13 +145,13 @@ export function Tabs({ tabs }: { tabs: Tab[] }) {
 
 // Las tres pantallas de Perfil son rutas distintas que comparten pestañas,
 // en vez de una sola página con estado: así cada una sigue siendo enlazable.
-export function tabsPerfil(
-  actual: "perfil" | "cuenta" | "contactos" | "estadisticas"
-): Tab[] {
+// Contactos salió de aquí el 15-12-2026: tiene cuatro secciones propias y dos
+// filas de pestañas no caben en 390 px. Se llega desde el contador
+// "Contactos" de Mi perfil y desde Actividad.
+export function tabsPerfil(actual: "perfil" | "cuenta" | "estadisticas"): Tab[] {
   return [
     { href: "/perfil", etiqueta: "Mi perfil", activa: actual === "perfil" },
     { href: "/cuenta", etiqueta: "Mi cuenta", activa: actual === "cuenta" },
-    { href: "/contactos", etiqueta: "Contactos", activa: actual === "contactos" },
     { href: "/estadisticas", etiqueta: "Estadísticas", activa: actual === "estadisticas" },
   ];
 }

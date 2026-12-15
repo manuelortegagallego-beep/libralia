@@ -89,7 +89,7 @@ async function Lista() {
             &quot;compartir actividad&quot; en su perfil.
           </>
         }
-        accion={<BotonPrincipal href="/contactos">Buscar contactos</BotonPrincipal>}
+        accion={<BotonPrincipal href="/contactos?tab=buscar">Buscar contactos</BotonPrincipal>}
       />
     );
   }

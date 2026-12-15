@@ -10,7 +10,7 @@ import { IconoLibro, IconoMas } from "@/components/iconos";
 // La biblioteca es siempre la del usuario que la ve: nunca es estática.
 export const instant = false;
 
-type Props = { searchParams: Promise<{ estado?: string }> };
+type Props = { searchParams: Promise<{ estado?: string; categoria?: string }> };
 
 // Las tres pestañas parten la biblioteca entera sin solaparse: "Mis lecturas"
 // recoge también los que estás leyendo y los abandonados (todo lo que has
@@ -48,12 +48,15 @@ function tabActual(estado: string | undefined): ValorTab {
 }
 
 export default async function BibliotecaPage({ searchParams }: Props) {
-  const { estado } = await searchParams;
+  const { estado, categoria } = await searchParams;
   const actual = tabActual(estado);
   const estadoAlta = TABS.find((t) => t.valor === actual)!.estadoAlta;
 
+  // El filtro por categoría viaja entre pestañas: si llegas desde "Mis
+  // categorías favoritas" y cambias de pestaña, sigue filtrando.
+  const cola = categoria ? `&categoria=${encodeURIComponent(categoria)}` : "";
   const tabs: Tab[] = TABS.map((t) => ({
-    href: `/biblioteca?estado=${t.valor}`,
+    href: `/biblioteca?estado=${t.valor}${cola}`,
     etiqueta: t.etiqueta,
     activa: t.valor === actual,
   }));
@@ -72,6 +75,20 @@ export default async function BibliotecaPage({ searchParams }: Props) {
         </Link>
       }
     >
+      {categoria && (
+        <div className="flex flex-wrap items-center gap-[7px]">
+          <span className="rounded-full bg-[#EDE7FB] px-[10px] py-[6px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0]">
+            {categoria}
+          </span>
+          <Link
+            href={`/biblioteca?estado=${actual}`}
+            className="text-[11px] font-semibold leading-[14px] text-[#6B7280] hover:underline"
+          >
+            Quitar filtro
+          </Link>
+        </div>
+      )}
+
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Lista searchParams={searchParams} />
       </Suspense>
@@ -104,7 +121,7 @@ async function Lista({ searchParams }: Props) {
   // Fuerza esta sección a ejecutarse siempre en cada petición (nunca en el
   // prerenderizado estático): depende de la sesión del usuario que la ve.
   await connection();
-  const { estado } = await searchParams;
+  const { estado, categoria } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -131,10 +148,32 @@ async function Lista({ searchParams }: Props) {
     query = query.eq("reading_status", "to_read").eq("ownership", "not_owned");
   }
 
-  const { data: libros } = await query.returns<Fila[]>();
+  const { data: todos } = await query.returns<Fila[]>();
 
-  if (!libros || libros.length === 0) {
+  // El filtro por categoría se aplica en memoria sobre lo que ya ha vuelto:
+  // las categorías llegan anidadas en el mismo select, así que filtrarlas en
+  // Postgres obligaría a un join aparte para ahorrar unas pocas filas.
+  const libros = categoria
+    ? (todos ?? []).filter((l) =>
+        (l.works?.work_genres ?? []).some((wg) => wg.genres?.name_es === categoria)
+      )
+    : (todos ?? []);
+
+  if (libros.length === 0) {
     const pestana = TABS.find((t) => t.valor === actual)!;
+    if (categoria) {
+      return (
+        <EstadoVacio
+          titulo="Nada en esa categoría"
+          texto={`No tienes libros de «${categoria}» en esta pestaña.`}
+          accion={
+            <BotonPrincipal href={`/biblioteca?estado=${actual}`}>
+              Ver toda la pestaña
+            </BotonPrincipal>
+          }
+        />
+      );
+    }
     return (
       <EstadoVacio
         titulo={pestana.vacioTitulo}

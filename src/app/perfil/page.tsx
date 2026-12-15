@@ -8,7 +8,13 @@ import { FotoPerfil } from '@/components/foto-perfil'
 import { Avatar } from '@/components/avatar'
 import { firmarAvatar } from '@/lib/avatares'
 import { Pantalla, tabsPerfil } from '@/components/pantalla'
-import { IconoAtras, IconoChevron, IconoLapiz, IconoLibro } from '@/components/iconos'
+import {
+  Estrellas,
+  IconoAtras,
+  IconoChevron,
+  IconoLapiz,
+  IconoLibro,
+} from '@/components/iconos'
 
 export const instant = false
 
@@ -49,6 +55,23 @@ type FilaLibro = {
 }
 
 type FilaGenero = { genre_id: number; genres: { name_es: string } | null }
+
+type FilaPuntuada = {
+  rating: number | null
+  finished_on: string | null
+  user_books: {
+    works: {
+      id: string
+      original_title: string
+      title_es: string | null
+      editions: { cover_url: string | null }[]
+    } | null
+  } | null
+}
+
+type LibroFavorito = { workId: string; titulo: string; nota: number; portada: string | null }
+
+type FilaAutor = { works: { work_contributors: Contribuidor[] } | null }
 
 async function Contenido({ editando }: { editando: boolean }) {
   // Depende de la sesión del usuario que la ve: nunca es estática.
@@ -149,6 +172,60 @@ async function Contenido({ editando }: { editando: boolean }) {
     .slice(0, 3)
     .map(([nombre]) => nombre)
 
+  // "Mis libros favoritos": los mejor valorados por ti. La valoración está en
+  // la lectura, no en el libro (CLAUDE.md §3), así que se lee de
+  // reading_sessions; si has releído algo y lo has puntuado dos veces, vale
+  // la nota más alta. Solo lo tuyo: RLS ya lo garantiza, y el filtro por
+  // user_id ahorra el viaje.
+  const { data: puntuadas } = await supabase
+    .from('reading_sessions')
+    .select(
+      'rating, finished_on, user_books!inner ( works ( id, original_title, title_es, editions ( cover_url ) ) )'
+    )
+    .eq('user_id', user.id)
+    .not('rating', 'is', null)
+    .returns<FilaPuntuada[]>()
+
+  const mejorPorObra = new Map<string, LibroFavorito>()
+  for (const s of puntuadas ?? []) {
+    const obra = s.user_books?.works
+    if (!obra || s.rating === null) continue
+    const previo = mejorPorObra.get(obra.id)
+    if (!previo || s.rating > previo.nota) {
+      mejorPorObra.set(obra.id, {
+        workId: obra.id,
+        titulo: obra.title_es || obra.original_title,
+        nota: s.rating,
+        portada: obra.editions?.find((e) => e.cover_url)?.cover_url ?? null,
+      })
+    }
+  }
+  const librosFavoritos = [...mejorPorObra.values()]
+    .sort((a, b) => b.nota - a.nota || a.titulo.localeCompare(b.titulo, 'es'))
+    .slice(0, 5)
+
+  // "Mis autores favoritos": los que más has TERMINADO (decisión del
+  // 15-12-2026). Contar los que tienes en la estantería premiaría a un autor
+  // del que acumulas pendientes sin haber leído ninguno.
+  const { data: terminados } = await supabase
+    .from('user_books')
+    .select('works ( work_contributors ( role, position, persons ( name ) ) )')
+    .eq('user_id', user.id)
+    .eq('reading_status', 'read')
+    .returns<FilaAutor[]>()
+
+  const porAutor = new Map<string, number>()
+  for (const fila of terminados ?? []) {
+    const autor = (fila.works?.work_contributors ?? [])
+      .filter((c) => c.role === 'author')
+      .sort((a, b) => a.position - b.position)[0]?.persons?.name
+    if (autor) porAutor.set(autor, (porAutor.get(autor) ?? 0) + 1)
+  }
+  const autoresFavoritos = [...porAutor.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'))
+    .slice(0, 5)
+    .map(([nombre, cuantos]) => ({ nombre, cuantos }))
+
   const nombre = profile.display_name || `@${profile.username}`
 
   return (
@@ -187,9 +264,15 @@ async function Contenido({ editando }: { editando: boolean }) {
         <div className="h-px w-full bg-[#F3F4F6]" />
 
         <dl className="flex gap-2">
-          <Dato valor={enBiblioteca.count ?? 0} etiqueta="En biblioteca" />
-          <Dato valor={leidos.count ?? 0} etiqueta="Leído" />
-          <Dato valor={contactos.count ?? 0} etiqueta="Contactos" />
+          <Dato valor={enBiblioteca.count ?? 0} etiqueta="En biblioteca" href="/biblioteca" />
+          <Dato
+            valor={leidos.count ?? 0}
+            etiqueta="Leído"
+            href="/biblioteca?estado=lecturas"
+          />
+          {/* Contactos dejó de ser pestaña de Perfil: este contador es ahora
+              la puerta de entrada a su pantalla. */}
+          <Dato valor={contactos.count ?? 0} etiqueta="Contactos" href="/contactos" />
         </dl>
       </section>
 
@@ -199,15 +282,90 @@ async function Contenido({ editando }: { editando: boolean }) {
             Mis categorías favoritas
           </h2>
           <div className="flex flex-wrap gap-[6px]">
+            {/* Cada chip filtra tu biblioteca por esa categoría. */}
             {favoritos.map((g) => (
-              <span
+              <Link
                 key={g}
-                className="rounded-full bg-[#EDE7FB] px-[10px] py-[6px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0]"
+                href={`/biblioteca?categoria=${encodeURIComponent(g)}`}
+                className="rounded-full bg-[#EDE7FB] px-[10px] py-[6px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] transition hover:bg-[#DAD2F8]"
               >
                 {g}
-              </span>
+              </Link>
             ))}
           </div>
+        </section>
+      )}
+
+      {librosFavoritos.length > 0 && (
+        <section className="flex flex-col gap-[10px]">
+          <h2 className="text-[17px] font-bold leading-[21px] text-[#2B2440]">
+            Mis libros favoritos
+          </h2>
+          <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
+            {librosFavoritos.map((libro, i) => (
+              <li key={libro.workId} className={i > 0 ? 'border-t border-[#F3F4F6]' : undefined}>
+                <Link
+                  href={`/libros/${libro.workId}`}
+                  className="flex items-center gap-[10px] py-[9px] transition hover:opacity-80"
+                >
+                  {libro.portada ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
+                    <img
+                      src={libro.portada}
+                      alt=""
+                      className="h-[56px] w-[40px] flex-none rounded-[5px] object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-[56px] w-[40px] flex-none items-center justify-center rounded-[5px] bg-[#EDE7FB] text-[#5B3FE0]">
+                      <IconoLibro className="h-4 w-4" />
+                    </div>
+                  )}
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <p className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
+                      {libro.titulo}
+                    </p>
+                    <Estrellas valor={libro.nota} />
+                  </div>
+                  <IconoChevron className="h-[15px] w-[15px] flex-none text-[#6B7280]" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {autoresFavoritos.length > 0 && (
+        <section className="flex flex-col gap-[10px]">
+          <h2 className="text-[17px] font-bold leading-[21px] text-[#2B2440]">
+            Mis autores favoritos
+          </h2>
+          <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
+            {autoresFavoritos.map((autor, i) => (
+              <li
+                key={autor.nombre}
+                className={`flex flex-wrap items-center justify-between gap-[6px] py-[10px] ${
+                  i > 0 ? 'border-t border-[#F3F4F6]' : ''
+                }`}
+              >
+                <div className="flex min-w-0 flex-col gap-[2px]">
+                  <p className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
+                    {autor.nombre}
+                  </p>
+                  <p className="text-[11px] leading-[14px] text-[#6B7280]">
+                    {autor.cuantos === 1 ? '1 libro leído' : `${autor.cuantos} libros leídos`}
+                  </p>
+                </div>
+                {/* Lleva al buscador con la búsqueda ya hecha, que consulta la
+                    base propia y Google Books a la vez (CLAUDE.md §5.2). */}
+                <Link
+                  href={`/buscar?q=${encodeURIComponent(autor.nombre)}`}
+                  className="flex-none rounded-full border border-[#DAD2F8] px-[11px] py-[5px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] transition hover:bg-[#EDE7FB]"
+                >
+                  Buscar más títulos
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -273,15 +431,20 @@ async function Contenido({ editando }: { editando: boolean }) {
   )
 }
 
-function Dato({ valor, etiqueta }: { valor: number; etiqueta: string }) {
+function Dato({ valor, etiqueta, href }: { valor: number; etiqueta: string; href: string }) {
   return (
     <div className="flex flex-1 flex-col items-center gap-[2px]">
       <dt className="sr-only">{etiqueta}</dt>
-      <dd className="flex flex-col items-center gap-[2px]">
-        <span className="text-[21px] font-bold leading-[26px] text-[#5B3FE0]">{valor}</span>
-        <span className="text-[10px] font-medium leading-[13px] text-[#6B7280]">
-          {etiqueta}
-        </span>
+      <dd>
+        <Link
+          href={href}
+          className="flex flex-col items-center gap-[2px] rounded-xl px-2 py-1 transition hover:bg-[#FAFAFA]"
+        >
+          <span className="text-[21px] font-bold leading-[26px] text-[#5B3FE0]">{valor}</span>
+          <span className="text-[10px] font-medium leading-[13px] text-[#6B7280]">
+            {etiqueta}
+          </span>
+        </Link>
       </dd>
     </div>
   )
