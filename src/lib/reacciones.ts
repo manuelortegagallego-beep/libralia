@@ -6,10 +6,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 // las políticas de reaction_altas/reaction_lecturas vuelven a comprobar que el
 // evento está en el feed de quien escribe. Aquí solo se pinta.
 
+// Cada reacción tiene su color, como en el diseño: el pulgar azul, el corazón
+// rojo y el libro verde. `fondo` solo se usa cuando la reacción es tuya, para
+// que se vea cuál has pulsado sin cambiar de icono.
 export const TIPOS_REACCION = [
-  { kind: "like", emoji: "👍", etiqueta: "Me gusta" },
-  { kind: "love", emoji: "❤️", etiqueta: "Me encanta" },
-  { kind: "also_read", emoji: "📖", etiqueta: "Yo también lo leí" },
+  { kind: "like", etiqueta: "Me gusta", color: "#3B82F6", fondo: "#EFF6FF" },
+  { kind: "love", etiqueta: "Me encanta", color: "#EF4444", fondo: "#FEF2F2" },
+  { kind: "also_read", etiqueta: "Yo también lo leí", color: "#10B981", fondo: "#ECFDF5" },
 ] as const;
 
 export type KindReaccion = (typeof TIPOS_REACCION)[number]["kind"];

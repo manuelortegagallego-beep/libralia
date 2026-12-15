@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { usuarioActual } from "@/lib/sesion";
 import { EstadoVacio } from "@/components/pantalla";
 import { NotificacionFila } from "@/components/notificacion";
-import { cargarNotificaciones } from "@/lib/notificaciones";
+import { cargarNotificaciones, esSolicitud } from "@/lib/notificaciones";
 import { marcarNotificacionesLeidas } from "@/lib/notificaciones-actions";
 import { firmarAvatares } from "@/lib/avatares";
 
@@ -47,15 +47,36 @@ export async function ListaNotificaciones() {
     await marcarNotificacionesLeidas();
   }
 
+  // Dos grupos: lo que pasa alrededor de tus libros y las solicitudes de
+  // contacto, que piden una respuesta y no se mezclan bien con lo demás. Un
+  // grupo vacío no pinta ni su titular.
+  const grupos = [
+    {
+      titulo: "Interacciones",
+      filas: notificaciones.filter((n) => !esSolicitud(n)),
+    },
+    {
+      titulo: "Solicitudes de contacto",
+      filas: notificaciones.filter(esSolicitud),
+    },
+  ].filter((g) => g.filas.length > 0);
+
   return (
-    <ul className="flex flex-col gap-[10px]">
-      {notificaciones.map((n) => (
-        <NotificacionFila
-          key={n.id}
-          notificacion={n}
-          foto={firmadas.get(n.actor?.avatar_url ?? "") ?? null}
-        />
+    <>
+      {grupos.map((g) => (
+        <section key={g.titulo} className="flex flex-col gap-[9px]">
+          <h2 className="text-[15px] font-bold leading-[19px] text-[#2B2440]">{g.titulo}</h2>
+          <ul className="flex flex-col gap-[10px]">
+            {g.filas.map((n) => (
+              <NotificacionFila
+                key={n.id}
+                notificacion={n}
+                foto={firmadas.get(n.actor?.avatar_url ?? "") ?? null}
+              />
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </>
   );
 }

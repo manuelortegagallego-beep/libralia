@@ -3,13 +3,15 @@ import { hace } from "@/lib/actividad";
 import {
   describeNotificacion,
   enlaceNotificacion,
-  nombreActor,
   type Notificacion,
 } from "@/lib/notificaciones";
+import { TIPOS_REACCION } from "@/lib/reacciones";
 import { Avatar } from "./avatar";
+import { IconoReaccion } from "./iconos";
 
-// Una notificación. Misma forma que las tarjetas de Actividad para que la
-// pestaña de al lado no parezca otra app: cara, nombre, frase y cuándo.
+// Una notificación: cara, frase y cuándo. El nombre va DENTRO de la frase,
+// en negrita ("A Maripaz también le gusta «X»."), no en una línea aparte:
+// así se lee de un vistazo, que es lo único que se hace en esta pestaña.
 export function NotificacionFila({
   notificacion,
   foto,
@@ -18,23 +20,39 @@ export function NotificacionFila({
   // URL ya firmada de la foto del actor, si la tiene y se puede ver.
   foto: string | null;
 }) {
-  const nombre = nombreActor(notificacion.actor);
+  const { antes, nombre, despues } = describeNotificacion(notificacion);
   const destino = enlaceNotificacion(notificacion);
   const sinLeer = !notificacion.read_at;
+  const tipo = notificacion.reaction_kind
+    ? TIPOS_REACCION.find((t) => t.kind === notificacion.reaction_kind)
+    : undefined;
 
   const contenido = (
     <>
-      <Avatar
-        url={foto}
-        displayName={notificacion.actor?.display_name ?? null}
-        username={notificacion.actor?.username ?? "?"}
-      />
-      <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
-        <p className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">{nombre}</p>
-        <p className="text-[11px] leading-[14px] text-[#6B7280]">
-          {describeNotificacion(notificacion)}
-        </p>
+      <div className="relative flex-none">
+        <Avatar
+          url={foto}
+          displayName={notificacion.actor?.display_name ?? null}
+          username={notificacion.actor?.username ?? "?"}
+        />
+        {/* La reacción, como chapa sobre la cara: dice de qué va el aviso
+            antes de leerlo. Solo la llevan las de reacción. */}
+        {tipo && (
+          <span
+            style={{ color: tipo.color, backgroundColor: tipo.fondo }}
+            className="absolute -bottom-[2px] -left-[3px] flex h-[15px] w-[15px] items-center justify-center rounded-full border border-white"
+          >
+            <IconoReaccion kind={tipo.kind} relleno className="h-[9px] w-[9px]" />
+          </span>
+        )}
       </div>
+
+      <p className="min-w-0 flex-1 text-[12px] leading-[16px] text-[#555064]">
+        {antes}
+        <span className="font-bold text-[#2B2440]">{nombre}</span>
+        {despues}
+      </p>
+
       <div className="flex flex-none flex-col items-end gap-[4px]">
         <time
           dateTime={notificacion.created_at}

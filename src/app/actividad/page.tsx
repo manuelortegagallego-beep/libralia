@@ -40,7 +40,9 @@ export default async function ActividadPage({ searchParams }: Props) {
     <Pantalla
       titulo="Actividad"
       subtitulo={
-        enAvisos ? "Lo que te han hecho a ti." : "Lo último de tu círculo lector."
+        enAvisos
+          ? "Reacciones y solicitudes de tu círculo lector."
+          : "Lo último de tu círculo lector."
       }
       tabs={[
         { href: "/actividad", etiqueta: "Actividad", activa: !enAvisos },

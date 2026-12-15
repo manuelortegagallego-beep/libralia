@@ -4,6 +4,8 @@
 // `currentColor`, y la app ya usaba iconos inline (CLAUDE.md §12). La
 // geometría es la del diseño, sin retocar.
 
+import type { KindReaccion } from "@/lib/reacciones";
+
 type Props = { className?: string };
 
 function Trazo({
@@ -226,6 +228,81 @@ export function IconoLibro({ className = "h-5 w-5" }: Props) {
       <path d="M12 6.46v12.79" />
     </svg>
   );
+}
+
+// --------------------------------------------------- reacciones (§4.13)
+// Los tres tipos de reacción, como iconos de línea y no como emojis: el
+// emoji lo dibuja cada sistema a su manera y en Windows salía de colores
+// chillones. Cada uno se pinta en su color (ver TIPOS_REACCION) y hereda
+// `currentColor`; `relleno` los pinta macizos cuando la reacción es tuya.
+type PropsReaccion = { className?: string; relleno?: boolean };
+
+function TrazoReaccion({
+  d,
+  className,
+  relleno,
+}: {
+  d: string;
+  className: string;
+  relleno: boolean;
+}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill={relleno ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+
+export function IconoPulgar({ className = "h-4 w-4", relleno = false }: PropsReaccion) {
+  return (
+    <TrazoReaccion
+      className={className}
+      relleno={relleno}
+      d="M7 11v9H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3Zm0 0 4.2-7.6a1 1 0 0 1 1.8.2l.4 1.4a4 4 0 0 1-.3 3H18a2 2 0 0 1 1.95 2.45l-1.4 6A2 2 0 0 1 16.6 20H7"
+    />
+  );
+}
+
+export function IconoCorazonReaccion({ className = "h-4 w-4", relleno = false }: PropsReaccion) {
+  return (
+    <TrazoReaccion
+      className={className}
+      relleno={relleno}
+      d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"
+    />
+  );
+}
+
+export function IconoLibroAbierto({ className = "h-4 w-4", relleno = false }: PropsReaccion) {
+  return (
+    <TrazoReaccion
+      className={className}
+      relleno={relleno}
+      d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3H3Z"
+    />
+  );
+}
+
+// El icono que toca según el tipo de reacción. Un solo sitio donde se
+// decide, porque lo usan las tarjetas de Actividad, la ficha del libro y las
+// notificaciones.
+export function IconoReaccion({
+  kind,
+  className = "h-4 w-4",
+  relleno = false,
+}: PropsReaccion & { kind: KindReaccion }) {
+  if (kind === "like") return <IconoPulgar className={className} relleno={relleno} />;
+  if (kind === "love") return <IconoCorazonReaccion className={className} relleno={relleno} />;
+  return <IconoLibroAbierto className={className} relleno={relleno} />;
 }
 
 // Compartir / invitar: dos personas, una con un "+".

@@ -67,32 +67,43 @@ export function nombreActor(actor: Actor | null): string {
   return actor.display_name || `@${actor.username}`;
 }
 
+// La frase lleva el nombre dentro, no encima: una notificación se lee de un
+// vistazo y "A Maripaz también le gusta «X»." se entiende sola, mientras que
+// un nombre suelto arriba obliga a juntar dos líneas. Por eso se devuelve
+// partida en tres: lo que va antes del nombre, el nombre y lo que va después.
+// La tarjeta pinta el nombre en negrita y el resto en gris.
+export type FraseNotificacion = { antes: string; nombre: string; despues: string };
+
 // Qué dice el aviso según la reacción, en vez del genérico "ha reaccionado":
 // saber si le ha gustado, le ha encantado o lo ha leído él también es justo
 // lo que hace que merezca la pena abrir la pestaña.
-const FRASE_REACCION: Record<KindReaccion, (titulo: string) => string> = {
-  like: (t) => `También le gusta «${t}»`,
-  love: (t) => `También le encanta «${t}»`,
-  also_read: (t) => `También ha leído «${t}»`,
-};
+const FRASE_REACCION: Record<KindReaccion, (titulo: string) => Omit<FraseNotificacion, "nombre">> =
+  {
+    like: (t) => ({ antes: "A ", despues: ` también le gusta «${t}».` }),
+    love: (t) => ({ antes: "A ", despues: ` también le encanta «${t}».` }),
+    also_read: (t) => ({ antes: "", despues: ` también ha leído «${t}».` }),
+  };
 
-// La frase empieza por el verbo: el nombre del actor va delante, en su propia
-// línea, igual que en las tarjetas de Actividad. Por eso aquí no se repite:
-// la fila entera se lee "Maripaz · También le gusta «Los renglones torcidos»".
-export function describeNotificacion(n: Notificacion): string {
+export function describeNotificacion(n: Notificacion): FraseNotificacion {
+  const nombre = nombreActor(n.actor);
   switch (n.kind) {
     case "contact_request":
-      return "Te ha enviado una solicitud de contacto";
+      return { antes: "", nombre, despues: " te ha enviado una solicitud de contacto." };
     case "contact_accepted":
-      return "Ha aceptado tu solicitud de contacto";
+      return { antes: "", nombre, despues: " ha aceptado tu solicitud de contacto." };
     case "reaction_alta":
     case "reaction_lectura": {
       const titulo = tituloObra(n.work);
-      if (n.reaction_kind) return FRASE_REACCION[n.reaction_kind](titulo);
+      if (n.reaction_kind) return { ...FRASE_REACCION[n.reaction_kind](titulo), nombre };
       // Avisos de antes del 14-12-2026, guardados sin el tipo de reacción.
-      return n.kind === "reaction_alta"
-        ? `Ha reaccionado a «${titulo}», de tu biblioteca`
-        : `Ha reaccionado a tu lectura de «${titulo}»`;
+      return {
+        antes: "",
+        nombre,
+        despues:
+          n.kind === "reaction_alta"
+            ? ` ha reaccionado a «${titulo}», de tu biblioteca.`
+            : ` ha reaccionado a tu lectura de «${titulo}».`,
+      };
     }
     // El mismo texto para los dos: una notificación de comentario le llega al
     // dueño del evento y también a quien ya había comentado ahí, y "ha
@@ -100,10 +111,21 @@ export function describeNotificacion(n: Notificacion): string {
     // para el segundo.
     case "comment_alta":
     case "comment_lectura":
-      return `Ha comentado en «${tituloObra(n.work)}»`;
+      return { antes: "", nombre, despues: ` ha comentado en «${tituloObra(n.work)}».` };
     case "apuntado":
-      return `Se ha apuntado «${tituloObra(n.work)}» desde tu actividad`;
+      return {
+        antes: "",
+        nombre,
+        despues: ` se ha apuntado «${tituloObra(n.work)}» desde tu actividad.`,
+      };
   }
+}
+
+// Las notificaciones van en dos grupos, como en el diseño: lo que pasa
+// alrededor de tus libros y las solicitudes de contacto, que son otra cosa y
+// piden una respuesta.
+export function esSolicitud(n: Notificacion): boolean {
+  return n.kind === "contact_request" || n.kind === "contact_accepted";
 }
 
 // A dónde lleva pulsarla: al perfil de quien la provoca si va de contactos, y

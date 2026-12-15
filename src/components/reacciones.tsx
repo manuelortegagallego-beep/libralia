@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { reaccionar } from "@/lib/reacciones-actions";
+import { IconoReaccion } from "./iconos";
 import {
   TIPOS_REACCION,
   type KindReaccion,
@@ -67,13 +68,12 @@ export function Reacciones({
               aria-pressed={mia}
               aria-label={t.etiqueta}
               title={t.etiqueta}
-              className={`flex items-center gap-1 rounded-full border px-[9px] py-[4px] text-[11px] leading-[14px] transition ${
-                mia
-                  ? "border-[#DAD2F8] bg-[#EDE7FB] font-semibold text-[#5B3FE0]"
-                  : "border-[#F3F4F6] text-[#6B7280] hover:border-[#DAD2F8]"
+              style={{ color: t.color, backgroundColor: mia ? t.fondo : undefined }}
+              className={`flex items-center gap-[4px] rounded-full px-[8px] py-[5px] text-[11px] font-semibold leading-[14px] transition ${
+                mia ? "" : "hover:bg-[#FAFAFA]"
               }`}
             >
-              <span aria-hidden>{t.emoji}</span>
+              <IconoReaccion kind={t.kind} relleno={mia} className="h-[17px] w-[17px]" />
               {gente.length > 0 && <span>{gente.length}</span>}
             </button>
           );
@@ -84,17 +84,26 @@ export function Reacciones({
         const gente = estado.porTipo[t.kind];
         if (gente.length === 0) return null;
         return (
-          <p key={t.kind} className="text-[11px] leading-[14px] text-[#6B7280]">
-            <span aria-hidden>{t.emoji} </span>
+          <p
+            key={t.kind}
+            className="flex flex-wrap items-center gap-[4px] text-[11px] leading-[14px] text-[#6B7280]"
+          >
+            {/* El icono va en su color también aquí: es lo que ata la línea
+                de nombres con el botón de arriba. El nombre, en gris. */}
+            <span style={{ color: t.color }} className="flex-none">
+              <IconoReaccion kind={t.kind} className="h-[13px] w-[13px]" />
+            </span>
             <span className="sr-only">{t.etiqueta}: </span>
-            {gente.map((r, i) => (
-              <span key={r.userId}>
-                {i > 0 && ", "}
-                <Link href={`/perfil/${r.username}`} className="hover:underline">
-                  {r.userId === yo.userId ? "Tú" : r.nombre}
-                </Link>
-              </span>
-            ))}
+            <span className="min-w-0">
+              {gente.map((r, i) => (
+                <span key={r.userId}>
+                  {i > 0 && ", "}
+                  <Link href={`/perfil/${r.username}`} className="hover:underline">
+                    {r.userId === yo.userId ? "Tú" : r.nombre}
+                  </Link>
+                </span>
+              ))}
+            </span>
           </p>
         );
       })}
