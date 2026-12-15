@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { BarraInferior } from "./barra-inferior";
+import { CaraPerfil } from "./cara-perfil";
 import { IconoMas } from "./iconos";
 
 export type Tab = { href: string; etiqueta: string; activa: boolean };
@@ -14,6 +15,7 @@ export function Pantalla({
   titulo,
   subtitulo,
   cabecera = false,
+  marca,
   tabs,
   accion,
   children,
@@ -23,12 +25,26 @@ export function Pantalla({
   titulo?: string;
   subtitulo?: string;
   cabecera?: boolean;
+  // Lo que va a la derecha de la cara. Solo Inicio lo usa, para el logo y el
+  // nombre: en las demás pantallas la marca ya está en la pestaña del
+  // navegador y repetirla en cada lista sería ruido.
+  marca?: ReactNode;
   tabs?: Tab[];
   accion?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-[15px] px-[22px] pb-28 pt-4">
+      {/* La cara va en todas las pantallas con navegación, porque es la
+          única puerta de Perfil (ver cara-perfil.tsx). En Inicio es la
+          cabecera de la pantalla y va grande, a la altura del logo; en el
+          resto es cromo y va pequeña, para no comerse 44 px de alto en cada
+          lista. */}
+      <header className="flex items-center justify-between gap-3">
+        <CaraPerfil tamano={marca ? "medio" : "pequeno"} />
+        {marca}
+      </header>
+
       {cabecera && <CabeceraIlustrada />}
 
       {titulo && (

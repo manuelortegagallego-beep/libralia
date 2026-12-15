@@ -16,6 +16,7 @@ import { ReportarForm } from "./reportar-form";
 import { actualizarEstado } from "@/lib/libros-actions";
 import { IconoLibro, IconoMas } from "@/components/iconos";
 import { Avatar } from "@/components/avatar";
+import { CaraPerfil } from "@/components/cara-perfil";
 import { firmarAvatar } from "@/lib/avatares";
 
 // Perfil ajeno: lo que se ve depende de quién lo mira (RLS), nunca es estático.
@@ -53,6 +54,11 @@ export default async function PerfilPublicoPage({ params, searchParams }: Props)
   const { username } = await params;
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-5 px-5 pb-28 pt-6">
+      {/* Esta pantalla lleva marco propio, así que la cara se pone a mano:
+          va donde la barra inferior, que es la regla (ver cara-perfil.tsx). */}
+      <header className="flex items-center">
+        <CaraPerfil />
+      </header>
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Contenido username={username} searchParams={searchParams} />
       </Suspense>

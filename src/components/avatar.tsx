@@ -17,12 +17,16 @@ export function Avatar({
   displayName,
   username,
   tamano = "pequeno",
+  onError,
 }: {
   // URL ya firmada (las rutas del bucket privado se firman en el servidor).
   url: string | null;
   displayName: string | null;
   username: string;
   tamano?: TamanoAvatar;
+  // Solo lo pasa quien pinta la cara desde el cliente, para caer al
+  // monograma si la firma ha caducado (ver cara-perfil.tsx).
+  onError?: () => void;
 }) {
   const { lado, texto } = TAMANOS[tamano];
 
@@ -34,6 +38,7 @@ export function Avatar({
         alt=""
         width={lado}
         height={lado}
+        onError={onError}
         className="flex-none rounded-full bg-[#EDE7FB] object-cover"
         style={{ width: lado, height: lado }}
       />

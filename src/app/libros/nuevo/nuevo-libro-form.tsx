@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { crearLibro } from '@/lib/libros-actions'
 import { BarraInferior } from '@/components/barra-inferior'
+import { CaraPerfil } from '@/components/cara-perfil'
 
 type Genero = { id: number; slug: string; name_es: string }
 
@@ -19,6 +20,9 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-5 px-5 pb-28 pt-6">
+      <header className="flex items-center">
+        <CaraPerfil />
+      </header>
 
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold text-[#2B2440]">Añadir un libro a mano</h1>

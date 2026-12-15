@@ -9,7 +9,6 @@ import { fraunces } from "@/lib/fuentes";
 import { Pantalla } from "@/components/pantalla";
 import { IconoCorazon, IconoLibro, IconoMas, IconoReloj } from "@/components/iconos";
 import { LogoLibro } from "@/components/logo-libro";
-import { Avatar } from "@/components/avatar";
 import { BotonGoogle } from "@/components/boton-google";
 import { EventoActividad } from "@/components/evento-actividad";
 import { buscarFotosDeActores, buscarPortadas, cargarEventos } from "@/lib/actividad";
@@ -84,11 +83,7 @@ async function Contenido() {
 
   const [{ data: profile }, { data: enCurso }, { data: terminadas }, eventos] =
     await Promise.all([
-      supabase
-        .from("profiles")
-        .select("username, display_name, avatar_url")
-        .eq("id", user.id)
-        .single(),
+      supabase.from("profiles").select("username, display_name").eq("id", user.id).single(),
       supabase
         .from("user_books")
         .select(`id, updated_at, works ( ${OBRA} )`)
@@ -125,9 +120,7 @@ async function Contenido() {
     supabase,
     eventos.map((ev) => ev.actor_username)
   );
-  // La foto propia va en la misma firma que las del feed: una llamada menos.
-  const firmadas = await firmarAvatares(supabase, [...fotos.values(), profile?.avatar_url]);
-  const miFoto = firmadas.get(profile?.avatar_url ?? "") ?? null;
+  const firmadas = await firmarAvatares(supabase, [...fotos.values()]);
   const [portadasFeed, reacciones, yaTengo] = await Promise.all([
     buscarPortadas(supabase, workIdsFeed),
     cargarReacciones(supabase, eventos, user.id),
@@ -140,35 +133,22 @@ async function Contenido() {
   };
 
   return (
-    <Pantalla>
+    // La cara la pinta el marco, igual que en el resto de pantallas; aquí va
+    // grande y acompañada de la marca, que ocupa el hueco que dejó el chip
+    // "TU ESPACIO LECTOR" (retirado el 15-12-2026).
+    <Pantalla
+      marca={
+        <div className="flex items-center gap-[7px]">
+          <LogoLibro tam={44} />
+          <p className={`${fraunces.className} text-[25px] font-semibold leading-[31px] text-[#2B2440]`}>
+            Libralia
+          </p>
+        </div>
+      }
+    >
       {/* Inicio usa su propio ritmo vertical (22 px), más amplio que el del
           resto de pantallas, así que va todo en un único hijo del marco. */}
       <div className="flex flex-col gap-[22px]">
-        {/* Tu cara a la izquierda y la marca a la derecha, donde estaba el
-            chip "TU ESPACIO LECTOR" (retirado el 15-12-2026). La cara es la
-            puerta de Perfil, que salió de la barra inferior para dejarle el
-            sitio a Contactos. */}
-        <header className="flex items-center justify-between gap-3">
-          <Link
-            href="/perfil"
-            aria-label="Ir a mi perfil"
-            className="flex-none rounded-full transition hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B3FE0]"
-          >
-            <Avatar
-              url={miFoto}
-              displayName={profile?.display_name ?? null}
-              username={profile?.username ?? ""}
-              tamano="medio"
-            />
-          </Link>
-          <div className="flex items-center gap-[7px]">
-            <LogoLibro tam={44} />
-            <p className={`${fraunces.className} text-[25px] font-semibold leading-[31px] text-[#2B2440]`}>
-              Libralia
-            </p>
-          </div>
-        </header>
-
         <section className="flex items-center gap-[7px] overflow-hidden rounded-[20px] bg-[linear-gradient(117.5deg,#F6F0FF_0%,#E3D6FA_93.458%)] py-5 pl-[17px]">
           <div className="flex min-w-0 flex-1 flex-col gap-[7px]">
             <p className="text-[26px] font-bold leading-8 text-[#2B2440]">Hola, {nombre}</p>
