@@ -21,7 +21,22 @@ export const LADO_AVATAR = 256;
 // 15-40 KB; 300 KB deja margen de sobra sin dejar pasar un disparate.
 export const MAXIMO_BYTES = 300 * 1024;
 
+// Dos formatos, no uno. Safari **no sabe escribir WebP desde un canvas**: ni
+// en el Mac ni en el iPhone, en ninguna versión. `toBlob` no avisa, devuelve
+// un PNG, y como el bucket solo admitía WebP ningún iPhone podía poner foto
+// (15-12-2026, fallo real en la beta, usando la PWA). Así que se intenta
+// WebP y, si el navegador no sabe, JPEG, que sí sabe todo el mundo. Lo que
+// importa es que sea una imagen de 256x256 por debajo del tope, no el códec:
+// un JPEG de ese tamaño pesa 15-30 KB, del mismo orden que el WebP.
 export const TIPO_AVATAR = "image/webp";
+export const TIPO_AVATAR_RESERVA = "image/jpeg";
+export const TIPOS_AVATAR = [TIPO_AVATAR, TIPO_AVATAR_RESERVA] as const;
+export type TipoAvatar = (typeof TIPOS_AVATAR)[number];
+
+export const EXTENSION_AVATAR: Record<TipoAvatar, string> = {
+  "image/webp": "webp",
+  "image/jpeg": "jpg",
+};
 
 // Monograma: dos iniciales del nombre mostrado, o las del usuario si no lo
 // hay. Es lo que se enseña mientras no haya foto.

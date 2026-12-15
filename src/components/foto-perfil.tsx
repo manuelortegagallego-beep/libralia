@@ -2,13 +2,19 @@
 
 import { startTransition, useActionState, useState } from "react";
 import { guardarAvatar, quitarAvatar } from "@/lib/avatar-actions";
-import { LADO_AVATAR, TIPO_AVATAR, iniciales } from "@/lib/avatares";
+import {
+  EXTENSION_AVATAR,
+  LADO_AVATAR,
+  TIPOS_AVATAR,
+  iniciales,
+  type TipoAvatar,
+} from "@/lib/avatares";
 
 // Elegir foto de perfil.
 //
 // El recorte y la compresión se hacen aquí, en el navegador, por dos motivos:
 // la foto de un móvil pesa varios MB y subirla entera por una red mala es
-// tiempo tirado, y así el servidor solo tiene que vérselas con un WebP de
+// tiempo tirado, y así el servidor solo tiene que vérselas con una imagen de
 // 256x256. Sin librerías: un canvas basta. El servidor vuelve a comprobar
 // tamaño y formato, porque lo que manda el navegador no decide nada.
 // Los dos fallos se cuentan distinto al usuario: uno es la imagen y el otro
@@ -74,17 +80,24 @@ async function recortar(fichero: File): Promise<Blob> {
     lienzo.height = LADO_AVATAR;
     const ctx = lienzo.getContext("2d");
     if (!ctx) throw new NoConvierte("sin canvas");
+    // Fondo blanco antes de dibujar: si la imagen tiene transparencia y se
+    // acaba guardando en JPEG, que no sabe de alfa, lo transparente saldría
+    // negro.
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, LADO_AVATAR, LADO_AVATAR);
     ctx.drawImage(fuente, x, y, lado, lado, 0, 0, LADO_AVATAR, LADO_AVATAR);
 
-    const blob = await new Promise<Blob | null>((resolve) =>
-      lienzo.toBlob(resolve, TIPO_AVATAR, 0.85)
-    );
-    // Un navegador que no sepa escribir WebP devuelve PNG sin avisar, y el
-    // servidor lo rechazaría más tarde con un mensaje que no ayuda. Mejor
-    // verlo aquí.
-    if (!blob) throw new NoConvierte("sin blob");
-    if (blob.type !== TIPO_AVATAR) throw new NoConvierte(`salió ${blob.type}`);
-    return blob;
+    // WebP primero y JPEG de reserva. Un navegador que no sepa escribir el
+    // formato que le pides devuelve PNG sin avisar (lo dice el estándar), así
+    // que no basta con que haya blob: hay que mirar su `type`. Safari es ese
+    // caso para WebP, y por eso ningún iPhone podía poner foto.
+    for (const tipo of TIPOS_AVATAR) {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        lienzo.toBlob(resolve, tipo, 0.85)
+      );
+      if (blob && blob.type === tipo) return blob;
+    }
+    throw new NoConvierte("ni webp ni jpeg");
   } finally {
     cerrar();
   }
@@ -119,7 +132,8 @@ export function FotoPerfil({
       // DataTransfer: eso obliga al navegador a dejar escribir `input.files`,
       // que es justo lo que falla en algunos móviles.
       const datos = new FormData();
-      datos.append("foto", new File([blob], "avatar.webp", { type: TIPO_AVATAR }));
+      const extension = EXTENSION_AVATAR[blob.type as TipoAvatar];
+      datos.append("foto", new File([blob], `avatar.${extension}`, { type: blob.type }));
       startTransition(() => action(datos));
     } catch (err) {
       setFallo(

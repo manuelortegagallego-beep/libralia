@@ -3,19 +3,33 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { BUCKET_AVATARES, MAXIMO_BYTES, TIPO_AVATAR } from '@/lib/avatares'
+import {
+  BUCKET_AVATARES,
+  EXTENSION_AVATAR,
+  MAXIMO_BYTES,
+  TIPO_AVATAR,
+  TIPO_AVATAR_RESERVA,
+  type TipoAvatar,
+} from '@/lib/avatares'
 
 export type AvatarState = { error?: string; ok?: boolean } | undefined
 
-// La foto llega ya recortada y en WebP desde el navegador, pero eso no se da
-// por bueno: lo que decide es el servidor (CLAUDE.md §10). Se comprueba el
-// tamaño y, sobre todo, que los bytes empiecen de verdad por la firma de un
-// WebP, porque el content-type lo pone quien envía.
-async function esWebp(fichero: File): Promise<boolean> {
+// La foto llega ya recortada desde el navegador, pero eso no se da por bueno:
+// lo que decide es el servidor (CLAUDE.md §10). Se comprueba el tamaño y,
+// sobre todo, que los bytes empiecen de verdad por la firma de un WebP o de
+// un JPEG, porque el content-type lo pone quien envía. El formato no se
+// pregunta, se deduce: así el nombre del objeto y su content-type dicen lo
+// que la imagen es de verdad.
+async function tipoDeImagen(fichero: File): Promise<TipoAvatar | null> {
   const cabecera = new Uint8Array(await fichero.slice(0, 12).arrayBuffer())
   const texto = (desde: number, hasta: number) =>
     String.fromCharCode(...cabecera.slice(desde, hasta))
-  return texto(0, 4) === 'RIFF' && texto(8, 12) === 'WEBP'
+  if (texto(0, 4) === 'RIFF' && texto(8, 12) === 'WEBP') return TIPO_AVATAR
+  // SOI + el primer marcador: todo JPEG empieza por FF D8 FF.
+  if (cabecera[0] === 0xff && cabecera[1] === 0xd8 && cabecera[2] === 0xff) {
+    return TIPO_AVATAR_RESERVA
+  }
+  return null
 }
 
 export async function guardarAvatar(
@@ -29,7 +43,8 @@ export async function guardarAvatar(
   if (fichero.size > MAXIMO_BYTES) {
     return { error: 'La imagen pesa demasiado. Prueba con otra.' }
   }
-  if (!(await esWebp(fichero))) {
+  const tipo = await tipoDeImagen(fichero)
+  if (!tipo) {
     return { error: 'Esa imagen no se ha podido preparar. Prueba con otra.' }
   }
 
@@ -50,13 +65,13 @@ export async function guardarAvatar(
 
   // Nombre nuevo en cada cambio: con uno fijo, el navegador seguiría
   // enseñando la foto vieja hasta que caducara su copia.
-  const ruta = `${user.id}/${crypto.randomUUID()}.webp`
+  const ruta = `${user.id}/${crypto.randomUUID()}.${EXTENSION_AVATAR[tipo]}`
 
   // Se sube con el cliente del usuario, no con service_role: así manda la
   // política de storage.objects, que solo deja escribir en la carpeta propia.
   const { error: errorSubida } = await supabase.storage
     .from(BUCKET_AVATARES)
-    .upload(ruta, fichero, { contentType: TIPO_AVATAR, upsert: false })
+    .upload(ruta, fichero, { contentType: tipo, upsert: false })
 
   if (errorSubida) {
     return { error: 'No se ha podido guardar la foto. Inténtalo de nuevo.' }
