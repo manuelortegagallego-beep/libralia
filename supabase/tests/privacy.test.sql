@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(74);
+select plan(78);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -926,6 +926,80 @@ with borradas as (
 select set_config('test.n', (select count(*) from borradas)::text, true);
 reset role;
 select is(current_setting('test.n')::int, 1, '74. El dueño del evento puede borrar un comentario ajeno del suyo');
+
+-- ---------------------------------------------------------------------
+-- 75-78. La notificación de un comentario sabe en qué evento fue
+--
+-- Hace falta para poder llevar al hilo: el que no es dueño del evento tiene
+-- la conversación en el muro de otro, no en su biblioteca. Tener el uuid no
+-- autoriza a nada —la pantalla del hilo lo vuelve a preguntar a las vistas
+-- del feed—, así que esto no cambia quién ve qué; lo que se comprueba aquí es
+-- que el dato se guarda bien y que no deja basura al borrarse el evento.
+-- ---------------------------------------------------------------------
+
+-- 75. El aviso del dueño apunta al alta donde se comentó (la de Alice, 67)
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.s', coalesce((select alta_id::text from public.notifications
+  where kind = 'comment_alta'
+    and user_id = '00000000-0000-0000-0000-00000000000b'
+    and actor_id = '00000000-0000-0000-0000-00000000000a'), 'nada'), true); end $$;
+reset role;
+select is(current_setting('test.s'), 'b0000000-0000-0000-0000-000000000005',
+  '75. El aviso de un comentario guarda el alta en la que fue');
+
+-- 76. En una lectura se guarda la lectura, y el hueco del alta queda vacío
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+insert into public.comment_lecturas (id, event_id, author_id, body)
+values ('e0000000-0000-0000-0000-000000000002',
+        'c0000000-0000-0000-0000-000000000004',
+        '00000000-0000-0000-0000-00000000000a', 'Me lo apunto');
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.s', coalesce((select lectura_id::text || ' / ' || coalesce(alta_id::text, 'sin alta')
+  from public.notifications
+  where kind = 'comment_lectura'
+    and user_id = '00000000-0000-0000-0000-00000000000b'
+    and actor_id = '00000000-0000-0000-0000-00000000000a'), 'nada'), true); end $$;
+reset role;
+select is(current_setting('test.s'), 'c0000000-0000-0000-0000-000000000004 / sin alta',
+  '76. En una lectura se guarda la lectura y el alta queda vacía');
+
+-- 77. Quien ya había comentado recibe el aviso apuntando al MISMO hilo, que es
+-- el caso que no llevaba a ninguna parte: Carol comenta donde Alice ya estaba,
+-- y Alice, que no es contacto de Carol ni tiene ese libro, tiene que poder
+-- llegar a la conversación.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+insert into public.comment_lecturas (event_id, author_id, body)
+values ('c0000000-0000-0000-0000-000000000004',
+        '00000000-0000-0000-0000-00000000000c', 'Yo tambien');
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.s', coalesce((select lectura_id::text from public.notifications
+  where kind = 'comment_lectura'
+    and user_id = '00000000-0000-0000-0000-00000000000a'
+    and actor_id = '00000000-0000-0000-0000-00000000000c'), 'nada'), true); end $$;
+reset role;
+select is(current_setting('test.s'), 'c0000000-0000-0000-0000-000000000004',
+  '77. Quien ya había comentado recibe el aviso con el hilo donde fue');
+
+-- 78. Borrado el evento, el aviso sobrevive y solo pierde el enlace. Es la
+-- razón por la que la tabla nació sin esta columna: una notificación apuntando
+-- a nada no sirve. `on delete set null` lo resuelve sin borrar el aviso.
+-- DESTRUCTIVO: se lleva por delante el alta de Bob y su lectura en cascada.
+-- Va el último a propósito; lo que se añada después necesitará sus propios datos.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+delete from public.user_books where id = 'b0000000-0000-0000-0000-000000000005';
+do $$ begin perform set_config('test.s', coalesce((select count(*)::text || ' avisos, enlace: ' ||
+    coalesce(max(alta_id::text), 'vacio')
+  from public.notifications
+  where kind = 'comment_alta'
+    and user_id = '00000000-0000-0000-0000-00000000000b'
+    and actor_id = '00000000-0000-0000-0000-00000000000a'), 'nada'), true); end $$;
+reset role;
+select is(current_setting('test.s'), '1 avisos, enlace: vacio',
+  '78. Borrado el evento, el aviso sigue ahí y solo pierde el enlace');
 
 select * from finish();
 rollback;

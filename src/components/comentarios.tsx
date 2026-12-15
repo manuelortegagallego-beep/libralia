@@ -28,48 +28,37 @@ export function Comentarios({
   puedoModerar: boolean;
 }) {
   const [lista, setLista] = useState(inicial);
-  const [texto, setTexto] = useState("");
-  const [spoiler, setSpoiler] = useState(false);
-  const [abierto, setAbierto] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
-  const restantes = MAX_COMENTARIO - texto.trim().length;
-
-  const publicar = () => {
-    const limpio = texto.trim();
-    if (limpio.length === 0 || limpio.length > MAX_COMENTARIO) return;
-
+  // Lo que se pinta es optimista: el comentario aparece antes de que conteste
+  // la base. Si dice que no, se quita y la caja devuelve el texto a su autor,
+  // que para eso lo había escrito.
+  const publicar = async (texto: string, spoiler: boolean): Promise<string | null> => {
     // Id provisional hasta que conteste la base; se sustituye al volver.
     const provisional = `nuevo-${Date.now()}`;
     const optimista: Comentario = {
       id: provisional,
       fuente,
-      texto: limpio,
+      texto,
       spoiler,
       creadoEn: new Date().toISOString(),
       autorId: yo.userId,
       username: yo.username,
       nombre: yo.nombre,
     };
-    const previo = lista;
-    setLista([...lista, optimista]);
-    setTexto("");
-    setSpoiler(false);
+    setLista((actual) => [...actual, optimista]);
     setError(null);
 
-    startTransition(async () => {
-      const r = await comentarEvento(fuente, eventId, limpio, optimista.spoiler);
-      if (r?.error) {
-        setLista(previo);
-        setTexto(limpio);
-        setError(r.error);
-        return;
-      }
-      if (r?.id) {
-        setLista((actual) => actual.map((c) => (c.id === provisional ? { ...c, id: r.id! } : c)));
-      }
-    });
+    const r = await comentarEvento(fuente, eventId, texto, spoiler);
+    if (r?.error) {
+      setLista((actual) => actual.filter((c) => c.id !== provisional));
+      return r.error;
+    }
+    if (r?.id) {
+      setLista((actual) => actual.map((c) => (c.id === provisional ? { ...c, id: r.id! } : c)));
+    }
+    return null;
   };
 
   const borrar = (c: Comentario) => {
@@ -132,71 +121,138 @@ export function Comentarios({
         </ul>
       )}
 
-      {abierto ? (
-        <div className="flex flex-col gap-[5px]">
-          <label className="sr-only" htmlFor={`comentario-${fuente}-${eventId}`}>
-            Escribe un comentario
-          </label>
-          <textarea
-            id={`comentario-${fuente}-${eventId}`}
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            maxLength={MAX_COMENTARIO}
-            rows={2}
-            autoFocus
-            placeholder="Escribe un comentario"
-            className="w-full rounded-xl border border-[#F3F4F6] bg-[#FAFAFA] p-[10px] text-[12px] leading-[16px] text-[#2B2440]"
-          />
-          <div className="flex flex-wrap items-center justify-between gap-[6px]">
-            <label className="flex items-center gap-[5px] text-[11px] leading-[14px] text-[#6B7280]">
-              <input
-                type="checkbox"
-                checked={spoiler}
-                onChange={(e) => setSpoiler(e.target.checked)}
-                className="accent-[#5B3FE0]"
-              />
-              Contiene spoiler
-            </label>
-            <div className="flex items-center gap-[8px]">
-              <span
-                className={`text-[11px] leading-[14px] ${
-                  restantes < 0 ? "text-red-600" : "text-[#6B7280]"
-                }`}
-              >
-                {restantes}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setAbierto(false);
-                  setTexto("");
-                  setSpoiler(false);
-                }}
-                className="text-[11px] leading-[14px] text-[#6B7280] hover:underline"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={publicar}
-                disabled={texto.trim().length === 0}
-                className="rounded-full bg-[#5B3FE0] px-[11px] py-[5px] text-[11px] font-semibold leading-[14px] text-white transition hover:bg-[#4B32C4] disabled:opacity-40"
-              >
-                Publicar
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : (
+      <CajaComentario
+        idCampo={`comentario-${fuente}-${eventId}`}
+        etiquetaAbrir={lista.length > 0 ? "Añadir un comentario" : "Comentar"}
+        onPublicar={publicar}
+      />
+
+      {error && (
+        <p role="alert" className="text-[11px] leading-[14px] text-red-600">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// La caja de escribir, aparte porque la usan dos sitios: el hilo de un evento
+// y la respuesta desde una notificación. Se encarga de su propio ciclo —abrir,
+// contar, publicar, devolver el texto si falla— y deja al de fuera decidir qué
+// significa publicar, que es lo único que cambia entre los dos.
+export function CajaComentario({
+  idCampo,
+  etiquetaAbrir,
+  onPublicar,
+}: {
+  idCampo: string;
+  etiquetaAbrir: string;
+  // Devuelve el error a enseñar, o null si ha ido bien.
+  onPublicar: (texto: string, spoiler: boolean) => Promise<string | null>;
+}) {
+  const [texto, setTexto] = useState("");
+  const [spoiler, setSpoiler] = useState(false);
+  const [abierto, setAbierto] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+
+  const restantes = MAX_COMENTARIO - texto.trim().length;
+
+  const publicar = () => {
+    const limpio = texto.trim();
+    if (limpio.length === 0 || limpio.length > MAX_COMENTARIO) return;
+    const eraSpoiler = spoiler;
+
+    // Se vacía antes de que conteste la base, para que la caja no parezca
+    // colgada; si falla, vuelve lo escrito tal cual estaba.
+    setTexto("");
+    setSpoiler(false);
+    setError(null);
+
+    startTransition(async () => {
+      const err = await onPublicar(limpio, eraSpoiler);
+      if (err) {
+        setTexto(limpio);
+        setSpoiler(eraSpoiler);
+        setError(err);
+      }
+    });
+  };
+
+  if (!abierto) {
+    return (
+      <>
         <button
           type="button"
           onClick={() => setAbierto(true)}
           className="self-start text-[11px] font-semibold leading-[14px] text-[#5B3FE0] hover:underline"
         >
-          {lista.length > 0 ? "Añadir un comentario" : "Comentar"}
+          {etiquetaAbrir}
         </button>
-      )}
+        {error && (
+          <p role="alert" className="text-[11px] leading-[14px] text-red-600">
+            {error}
+          </p>
+        )}
+      </>
+    );
+  }
 
+  return (
+    <div className="flex flex-col gap-[5px]">
+      <label className="sr-only" htmlFor={idCampo}>
+        Escribe un comentario
+      </label>
+      <textarea
+        id={idCampo}
+        value={texto}
+        onChange={(e) => setTexto(e.target.value)}
+        maxLength={MAX_COMENTARIO}
+        rows={2}
+        autoFocus
+        placeholder="Escribe un comentario"
+        className="w-full rounded-xl border border-[#F3F4F6] bg-[#FAFAFA] p-[10px] text-[12px] leading-[16px] text-[#2B2440]"
+      />
+      <div className="flex flex-wrap items-center justify-between gap-[6px]">
+        <label className="flex items-center gap-[5px] text-[11px] leading-[14px] text-[#6B7280]">
+          <input
+            type="checkbox"
+            checked={spoiler}
+            onChange={(e) => setSpoiler(e.target.checked)}
+            className="accent-[#5B3FE0]"
+          />
+          Contiene spoiler
+        </label>
+        <div className="flex items-center gap-[8px]">
+          <span
+            className={`text-[11px] leading-[14px] ${
+              restantes < 0 ? "text-red-600" : "text-[#6B7280]"
+            }`}
+          >
+            {restantes}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setAbierto(false);
+              setTexto("");
+              setSpoiler(false);
+              setError(null);
+            }}
+            className="text-[11px] leading-[14px] text-[#6B7280] hover:underline"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={publicar}
+            disabled={texto.trim().length === 0}
+            className="rounded-full bg-[#5B3FE0] px-[11px] py-[5px] text-[11px] font-semibold leading-[14px] text-white transition hover:bg-[#4B32C4] disabled:opacity-40"
+          >
+            Publicar
+          </button>
+        </div>
+      </div>
       {error && (
         <p role="alert" className="text-[11px] leading-[14px] text-red-600">
           {error}

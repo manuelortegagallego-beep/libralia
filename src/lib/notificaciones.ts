@@ -30,7 +30,24 @@ export type Notificacion = {
   // Qué reacción la provocó. Null en las que no son de reacción, y también
   // en las anteriores al 14-12-2026, que se guardaron sin este dato.
   reaction_kind: KindReaccion | null;
+  // En qué evento se comentó, para poder llevar al hilo. Solo lo llevan los
+  // avisos de comentario, y se queda a null si el evento se borró después
+  // (on delete set null): entonces el aviso se sigue leyendo, sin enlace.
+  alta_id: string | null;
+  lectura_id: string | null;
 };
+
+// De dónde cuelga el hilo de un aviso de comentario, o null si no es de
+// comentario o el evento ya no existe.
+export function eventoDeNotificacion(
+  n: Notificacion
+): { fuente: "alta" | "lectura"; id: string } | null {
+  if (n.kind === "comment_alta" && n.alta_id) return { fuente: "alta", id: n.alta_id };
+  if (n.kind === "comment_lectura" && n.lectura_id) {
+    return { fuente: "lectura", id: n.lectura_id };
+  }
+  return null;
+}
 
 export async function cargarNotificaciones(
   supabase: SupabaseClient,
@@ -40,7 +57,7 @@ export async function cargarNotificaciones(
   const { data } = await supabase
     .from("notifications")
     .select(
-      `id, kind, created_at, read_at, reaction_kind,
+      `id, kind, created_at, read_at, reaction_kind, alta_id, lectura_id,
        actor:profiles!notifications_actor_id_fkey ( username, display_name, avatar_url ),
        work:works ( id, original_title, title_es )`
     )
@@ -128,11 +145,19 @@ export function esSolicitud(n: Notificacion): boolean {
   return n.kind === "contact_request" || n.kind === "contact_accepted";
 }
 
-// A dónde lleva pulsarla: al perfil de quien la provoca si va de contactos, y
-// al libro si va de un libro.
+// A dónde lleva pulsarla: al perfil de quien la provoca si va de contactos, al
+// hilo si alguien ha comentado, y al libro en lo demás.
+//
+// El hilo hace falta porque un comentario avisa a dos clases de persona: al
+// dueño del evento, que lo tiene en la ficha de su libro, y a quien ya había
+// comentado ahí, que lo tiene en el muro de otro y en su biblioteca no está.
+// El segundo caso se quedaba sin sitio al que ir. La pantalla del hilo sirve a
+// los dos: si el evento resulta ser tuyo, te manda a tu ficha.
 export function enlaceNotificacion(n: Notificacion): string | null {
   if (n.kind === "contact_request" || n.kind === "contact_accepted") {
     return n.actor ? `/perfil/${n.actor.username}` : null;
   }
+  const evento = eventoDeNotificacion(n);
+  if (evento) return `/actividad/${evento.fuente}/${evento.id}`;
   return n.work ? `/libros/${n.work.id}` : null;
 }

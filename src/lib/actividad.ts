@@ -30,6 +30,11 @@ export type Lectura = {
 
 export type Evento = ({ kind: "alta" } & Alta) | ({ kind: "lectura" } & Lectura);
 
+const CAMPOS_ALTA =
+  "event_id, actor_username, actor_display_name, work_id, titulo, reading_status, ownership, event_at";
+const CAMPOS_LECTURA =
+  "event_id, actor_username, actor_display_name, work_id, titulo, outcome, rating, review, contains_spoilers, event_at";
+
 export async function cargarEventos(
   supabase: SupabaseClient,
   limite: number
@@ -37,17 +42,13 @@ export async function cargarEventos(
   const [{ data: altas }, { data: lecturas }] = await Promise.all([
     supabase
       .from("feed_altas")
-      .select(
-        "event_id, actor_username, actor_display_name, work_id, titulo, reading_status, ownership, event_at"
-      )
+      .select(CAMPOS_ALTA)
       .order("event_at", { ascending: false })
       .limit(limite)
       .returns<Alta[]>(),
     supabase
       .from("feed_lecturas")
-      .select(
-        "event_id, actor_username, actor_display_name, work_id, titulo, outcome, rating, review, contains_spoilers, event_at"
-      )
+      .select(CAMPOS_LECTURA)
       .order("event_at", { ascending: false })
       .limit(limite)
       .returns<Lectura[]>(),
@@ -61,6 +62,38 @@ export async function cargarEventos(
   ]
     .sort((a, b) => b.event_at.localeCompare(a.event_at))
     .slice(0, limite);
+}
+
+// Un evento suelto, para la pantalla de su hilo.
+//
+// La autorización no hace falta escribirla: feed_altas/feed_lecturas son
+// security_invoker, así que preguntar por un event_id que no está en TU feed
+// devuelve cero filas igual que si no existiera. Es la misma condición que
+// vuelven a comprobar las políticas de comentarios al escribir, sin una
+// función nueva ni una matriz de permisos nueva que mantener.
+//
+// Devuelve null también cuando el evento es tuyo: el feed solo enseña lo de
+// los demás (CLAUDE.md §4.9), y para lo tuyo el sitio es la ficha de tu libro.
+export async function cargarEvento(
+  supabase: SupabaseClient,
+  fuente: "alta" | "lectura",
+  eventId: string
+): Promise<Evento | null> {
+  if (fuente === "alta") {
+    const { data } = await supabase
+      .from("feed_altas")
+      .select(CAMPOS_ALTA)
+      .eq("event_id", eventId)
+      .maybeSingle<Alta>();
+    return data ? { kind: "alta", ...data } : null;
+  }
+
+  const { data } = await supabase
+    .from("feed_lecturas")
+    .select(CAMPOS_LECTURA)
+    .eq("event_id", eventId)
+    .maybeSingle<Lectura>();
+  return data ? { kind: "lectura", ...data } : null;
 }
 
 // Las vistas del feed no llevan portada: se pide aparte, con el cliente del

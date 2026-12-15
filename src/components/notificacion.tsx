@@ -3,11 +3,13 @@ import { hace } from "@/lib/actividad";
 import {
   describeNotificacion,
   enlaceNotificacion,
+  eventoDeNotificacion,
   type Notificacion,
 } from "@/lib/notificaciones";
 import { TIPOS_REACCION } from "@/lib/reacciones";
 import { Avatar } from "./avatar";
 import { IconoReaccion } from "./iconos";
+import { ResponderNotificacion } from "./responder-notificacion";
 
 // Una notificación: cara, frase y cuándo. El nombre va DENTRO de la frase,
 // en negrita ("A Maripaz también le gusta «X»."), no en una línea aparte:
@@ -71,18 +73,35 @@ export function NotificacionFila({
     </>
   );
 
-  const clases = `flex items-center gap-[9px] rounded-2xl border px-[11px] py-[10px] ${
+  const marco = `rounded-2xl border px-[11px] py-[10px] ${
     sinLeer ? "border-[#DAD2F8] bg-[#FBFAFE]" : "border-[#F3F4F6]"
   }`;
+  const fila = "flex items-center gap-[9px]";
+
+  // Los avisos de comentario llevan debajo la caja de responder. Entonces la
+  // fila NO puede ser un enlace entero: un botón dentro de un <a> es HTML
+  // inválido y el teclado se pierde. El enlace se queda en la parte de arriba,
+  // que es la que se lee, y la respuesta va fuera de él.
+  const evento = eventoDeNotificacion(notificacion);
+  if (evento && destino) {
+    return (
+      <li className={`${marco} flex flex-col gap-[8px]`}>
+        <Link href={destino} className={`${fila} -m-[4px] rounded-xl p-[4px] transition hover:bg-[#FAFAFA]`}>
+          {contenido}
+        </Link>
+        <ResponderNotificacion fuente={evento.fuente} eventId={evento.id} hilo={destino} />
+      </li>
+    );
+  }
 
   return (
     <li>
       {destino ? (
-        <Link href={destino} className={`${clases} transition hover:bg-[#FAFAFA]`}>
+        <Link href={destino} className={`${marco} ${fila} transition hover:bg-[#FAFAFA]`}>
           {contenido}
         </Link>
       ) : (
-        <div className={clases}>{contenido}</div>
+        <div className={`${marco} ${fila}`}>{contenido}</div>
       )}
     </li>
   );
