@@ -3,16 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// Toda la navegación de la app vive aquí: no hay menú superior. Perfil
-// agrupa mi perfil, mi cuenta y contactos (ver tabsPerfil en pantalla.tsx);
-// añadir un libro se hace desde Buscar o desde cada pestaña de Biblioteca,
-// porque buscar y dar de alta son el mismo flujo (CLAUDE.md §5).
+// Toda la navegación de la app vive aquí: no hay menú superior. Añadir un
+// libro se hace desde Buscar o desde cada pestaña de Biblioteca, porque
+// buscar y dar de alta son el mismo flujo (CLAUDE.md §5).
+//
+// Contactos ocupa desde el 15-12-2026 el sitio que tenía Perfil: a Perfil se
+// entra por la cara de la cabecera de Inicio, que es donde está la foto y por
+// tanto donde se espera pulsar para verse a uno mismo.
 const PESTANAS = [
   { href: "/", icono: "inicio", etiqueta: "Inicio", prefijos: [] as string[] },
   { href: "/biblioteca", icono: "biblioteca", etiqueta: "Biblioteca", prefijos: ["/biblioteca"] },
   { href: "/buscar", icono: "buscar", etiqueta: "Buscar", prefijos: ["/buscar", "/libros"] },
   { href: "/actividad", icono: "actividad", etiqueta: "Actividad", prefijos: ["/actividad"] },
-  { href: "/perfil", icono: "perfil", etiqueta: "Perfil", prefijos: ["/perfil", "/cuenta", "/contactos", "/estadisticas"] },
+  { href: "/contactos", icono: "contactos", etiqueta: "Contactos", prefijos: ["/contactos"] },
 ] as const;
 
 const ACTIVO = "#5B3FE0";
@@ -74,8 +77,23 @@ const TRAZOS: Record<string, string> = {
   buscar:
     "M14.4375 14.4375L18.375 18.375M16.625 9.625C16.625 11.4815 15.8875 13.262 14.5747 14.5747C13.262 15.8875 11.4815 16.625 9.625 16.625C7.76848 16.625 5.98801 15.8875 4.67525 14.5747C3.3625 13.262 2.625 11.4815 2.625 9.625C2.625 7.76848 3.3625 5.98801 4.67525 4.67525C5.98801 3.3625 7.76848 2.625 9.625 2.625C11.4815 2.625 13.262 3.3625 14.5747 4.67525C15.8875 5.98801 16.625 7.76848 16.625 9.625Z",
   actividad: "M2.625 10.5H6.125L8.75 4.375L12.25 16.625L14.875 10.5H18.375",
-  perfil:
-    "M17.5 18.375V16.625C17.5 15.6967 17.1313 14.8065 16.4749 14.1501C15.8185 13.4937 14.9283 13.125 14 13.125H7C6.07174 13.125 5.1815 13.4937 4.52513 14.1501C3.86875 14.8065 3.5 15.6967 3.5 16.625V18.375M14 6.125C14 7.05326 13.6313 7.9435 12.9749 8.59987C12.3185 9.25625 11.4283 9.625 10.5 9.625C9.57174 9.625 8.6815 9.25625 8.02513 8.59987C7.36875 7.9435 7 7.05326 7 6.125C7 5.19674 7.36875 4.3065 8.02513 3.65013C8.6815 2.99375 9.57174 2.625 10.5 2.625C11.4283 2.625 12.3185 2.99375 12.9749 3.65013C13.6313 4.3065 14 5.19674 14 6.125Z",
+  // Tres caras, con el mismo lenguaje de trazo que el icono de persona que
+  // había antes (misma familia de Lucide): una entera en el centro y dos a
+  // medias a los lados, que es como se dibuja un grupo sin que a 21 px se
+  // convierta en una mancha. Un solo `d` con varios subtrazos: sin relleno,
+  // equivale a varios <path> y evita tocar el componente.
+  contactos: [
+    // La del centro, entera: el mismo dibujo que tenía "perfil", al 80 %.
+    "M13.3 5.8a2.8 2.8 0 1 1-5.6 0 2.8 2.8 0 1 1 5.6 0",
+    "M6.3 18.375v-3.675a2.8 2.8 0 0 1 2.8-2.8h2.8a2.8 2.8 0 0 1 2.8 2.8v3.675",
+    // La de la derecha, con la cabeza casi cerrada (el hueco mira al centro,
+    // como si la tapara el de delante) y solo el hombro.
+    "M15.08 6.2A2.1 2.1 0 1 1 15.08 8.6",
+    "M19 18.375v-2.6a2.6 2.6 0 0 0-1.9-2.5",
+    // La de la izquierda, en espejo.
+    "M5.92 6.2A2.1 2.1 0 1 0 5.92 8.6",
+    "M2 18.375v-2.6a2.6 2.6 0 0 1 1.9-2.5",
+  ].join(" "),
 };
 
 function Icono({ nombre, activa }: { nombre: string; activa: boolean }) {

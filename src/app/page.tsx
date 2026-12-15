@@ -9,6 +9,7 @@ import { fraunces } from "@/lib/fuentes";
 import { Pantalla } from "@/components/pantalla";
 import { IconoCorazon, IconoLibro, IconoMas, IconoReloj } from "@/components/iconos";
 import { LogoLibro } from "@/components/logo-libro";
+import { Avatar } from "@/components/avatar";
 import { BotonGoogle } from "@/components/boton-google";
 import { EventoActividad } from "@/components/evento-actividad";
 import { buscarFotosDeActores, buscarPortadas, cargarEventos } from "@/lib/actividad";
@@ -83,7 +84,11 @@ async function Contenido() {
 
   const [{ data: profile }, { data: enCurso }, { data: terminadas }, eventos] =
     await Promise.all([
-      supabase.from("profiles").select("username, display_name").eq("id", user.id).single(),
+      supabase
+        .from("profiles")
+        .select("username, display_name, avatar_url")
+        .eq("id", user.id)
+        .single(),
       supabase
         .from("user_books")
         .select(`id, updated_at, works ( ${OBRA} )`)
@@ -120,7 +125,9 @@ async function Contenido() {
     supabase,
     eventos.map((ev) => ev.actor_username)
   );
-  const firmadas = await firmarAvatares(supabase, [...fotos.values()]);
+  // La foto propia va en la misma firma que las del feed: una llamada menos.
+  const firmadas = await firmarAvatares(supabase, [...fotos.values(), profile?.avatar_url]);
+  const miFoto = firmadas.get(profile?.avatar_url ?? "") ?? null;
   const [portadasFeed, reacciones, yaTengo] = await Promise.all([
     buscarPortadas(supabase, workIdsFeed),
     cargarReacciones(supabase, eventos, user.id),
@@ -137,16 +144,29 @@ async function Contenido() {
       {/* Inicio usa su propio ritmo vertical (22 px), más amplio que el del
           resto de pantallas, así que va todo en un único hijo del marco. */}
       <div className="flex flex-col gap-[22px]">
-        <header className="flex items-center justify-between">
+        {/* Tu cara a la izquierda y la marca a la derecha, donde estaba el
+            chip "TU ESPACIO LECTOR" (retirado el 15-12-2026). La cara es la
+            puerta de Perfil, que salió de la barra inferior para dejarle el
+            sitio a Contactos. */}
+        <header className="flex items-center justify-between gap-3">
+          <Link
+            href="/perfil"
+            aria-label="Ir a mi perfil"
+            className="flex-none rounded-full transition hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B3FE0]"
+          >
+            <Avatar
+              url={miFoto}
+              displayName={profile?.display_name ?? null}
+              username={profile?.username ?? ""}
+              tamano="medio"
+            />
+          </Link>
           <div className="flex items-center gap-[7px]">
             <LogoLibro tam={44} />
             <p className={`${fraunces.className} text-[25px] font-semibold leading-[31px] text-[#2B2440]`}>
               Libralia
             </p>
           </div>
-          <span className="rounded-full bg-[#EDE7FB] px-[10px] py-[6px] text-[9px] font-bold leading-[11px] text-[#5B3FE0]">
-            TU ESPACIO LECTOR
-          </span>
         </header>
 
         <section className="flex items-center gap-[7px] overflow-hidden rounded-[20px] bg-[linear-gradient(117.5deg,#F6F0FF_0%,#E3D6FA_93.458%)] py-5 pl-[17px]">
