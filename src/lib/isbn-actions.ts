@@ -5,7 +5,6 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { buscarEnCatalogo, normalizarIsbn, type LibroCatalogo } from '@/lib/catalogo'
 import { completarCategorias, idsDeCategorias } from '@/lib/catalogo-alta'
-import { redirigirSegunCompartir } from '@/lib/compartir-feed'
 
 export type BuscarIsbnState =
   | { error: string }
@@ -124,8 +123,8 @@ export async function crearLibroDesdeCatalogo(
     if (estado === 'leido') {
       redirect(`/libros/${yaExiste.work_id}/leido`)
     }
-    const esPrimeraAlta = await anadirAMiBiblioteca(user.id, yaExiste.work_id, estado)
-    await redirigirSegunCompartir(supabase, user.id, yaExiste.work_id, 'alta', esPrimeraAlta)
+    await anadirAMiBiblioteca(user.id, yaExiste.work_id, estado)
+    redirect(`/libros/${yaExiste.work_id}`)
   }
 
   const { data: work, error: workError } = await admin
@@ -207,7 +206,7 @@ export async function crearLibroDesdeCatalogo(
 
   // El libro es nuevo: esta alta es siempre la primera para este usuario.
   await anadirAMiBiblioteca(user.id, work.id, estado)
-  await redirigirSegunCompartir(supabase, user.id, work.id, 'alta', true)
+  redirect(`/libros/${work.id}`)
 }
 
 // Devuelve si esta alta es la primera vez que el libro entra en la

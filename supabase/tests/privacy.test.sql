@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(82);
+select plan(86);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -494,15 +494,20 @@ select is(
   '41. Una cuenta nueva nace compartiendo actividad'
 );
 
--- 42. Pero un alta suya no entra en el feed sin confirmarlo
+-- 42. Y un alta suya nace ya compartida, sin pantalla de confirmación.
+-- Hasta el 16-12-2026 este caso afirmaba lo contrario ("nace sin compartir"),
+-- porque compartir era una decisión aparte que se preguntaba una por una. Al
+-- fundirla con el toggle de visibilidad, lo que nace con la visibilidad por
+-- defecto del perfil (contacts) nace compartido. El caso no se ha silenciado:
+-- se ha reescrito para decir lo que ahora es verdad.
 insert into public.user_books (id, user_id, work_id, reading_status, ownership) values
   ('b0000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000f',
    '10000000-0000-0000-0000-000000000004', 'to_read', 'not_owned');
 select is(
   (select shared_to_feed from public.user_books
    where id = 'b0000000-0000-0000-0000-00000000000b'),
-  false,
-  '42. Con el interruptor encendido, un alta sigue naciendo sin compartir'
+  true,
+  '42. Con el interruptor encendido, un alta nace ya compartida'
 );
 
 -- --------------------------------------- reacciones al feed (CLAUDE.md §4.13)
@@ -1054,6 +1059,52 @@ do $$ begin perform set_config('test.n', (select count(*) from public.tarjetas_d
   array['00000000-0000-0000-0000-00000000000c']::uuid[]))::text, true); end $$;
 reset role;
 select is(current_setting('test.n')::int, 0, '82. Sin sesión, la tarjeta no devuelve nada');
+
+-- ---------------------------------------------------------------------
+-- 83-86. Lo que es para contactos se comparte; lo privado no (16-12-2026).
+-- El toggle de visibilidad decide también shared_to_feed, en un trigger, para
+-- que ningún camino de escritura se lo salte. No es una política nueva: la
+-- matriz de permisos de arriba no se mueve, esto es difusión, no permiso.
+-- ---------------------------------------------------------------------
+
+insert into public.works (id, original_title) values
+  ('10000000-0000-0000-0000-000000000009', 'Libro del toggle');
+
+-- 83. Un libro para contactos nace compartido, sin que nadie lo confirme.
+insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility) values
+  ('b0000000-0000-0000-0000-000000000090', '00000000-0000-0000-0000-00000000000a',
+   '10000000-0000-0000-0000-000000000009', 'read', 'owned', 'contacts');
+select is((select shared_to_feed from public.user_books
+  where id = 'b0000000-0000-0000-0000-000000000090'), true,
+  '83. Un libro para contactos nace con shared_to_feed = true');
+
+-- 84. Y uno privado nace sin compartir.
+update public.user_books set visibility = 'private'
+  where id = 'b0000000-0000-0000-0000-000000000090';
+select is((select shared_to_feed from public.user_books
+  where id = 'b0000000-0000-0000-0000-000000000090'), false,
+  '84. Pasarlo a privado lo deja con shared_to_feed = false');
+
+-- 85. Lo mismo en una lectura: hereda la del libro (aquí ya privado) y por
+-- tanto tampoco se comparte, aunque no se diga nada.
+insert into public.reading_sessions (id, user_book_id, user_id, outcome, visibility) values
+  ('c0000000-0000-0000-0000-000000000090', 'b0000000-0000-0000-0000-000000000090',
+   '00000000-0000-0000-0000-00000000000a', 'finished', null);
+select is((select shared_to_feed from public.reading_sessions
+  where id = 'c0000000-0000-0000-0000-000000000090'), false,
+  '85. Una lectura que hereda visibilidad privada nace sin compartir');
+
+-- 86. El caso que de verdad importa: volver privado un libro que estaba
+-- compartido despublica también sus lecturas, en cascada y sin tocar la app.
+update public.user_books set visibility = 'contacts'
+  where id = 'b0000000-0000-0000-0000-000000000002';
+update public.reading_sessions set visibility = 'contacts'
+  where id = 'c0000000-0000-0000-0000-000000000002';
+update public.user_books set visibility = 'private'
+  where id = 'b0000000-0000-0000-0000-000000000002';
+select is((select count(*)::int from public.reading_sessions
+  where user_book_id = 'b0000000-0000-0000-0000-000000000002' and shared_to_feed), 0,
+  '86. Volver privado el libro despublica sus lecturas en cascada');
 
 select * from finish();
 rollback;

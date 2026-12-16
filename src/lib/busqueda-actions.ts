@@ -8,7 +8,6 @@ import {
   completarCategorias,
   guardarLibroDeCatalogo,
 } from '@/lib/catalogo-alta'
-import { redirigirSegunCompartir } from '@/lib/compartir-feed'
 
 // Alta desde un resultado del catálogo externo elegido en /buscar. Los datos
 // del libro viajan en campos ocultos del formulario: el usuario ya los ha
@@ -104,13 +103,6 @@ export async function anadirDesdeCatalogo(formData: FormData) {
     redirect(`/libros/${workId}/leido`)
   }
 
-  const { data: existente } = await supabase
-    .from('user_books')
-    .select('id')
-    .eq('user_id', user.id)
-    .eq('work_id', workId)
-    .maybeSingle()
-
   await supabase.from('user_books').upsert(
     {
       user_id: user.id,
@@ -121,5 +113,5 @@ export async function anadirDesdeCatalogo(formData: FormData) {
     { onConflict: 'user_id,work_id' }
   )
 
-  await redirigirSegunCompartir(supabase, user.id, workId, 'alta', !existente)
+  redirect(`/libros/${workId}`)
 }
