@@ -57,7 +57,7 @@ export async function cargarNotificaciones(
   const { data } = await supabase
     .from("notifications")
     .select(
-      `id, kind, created_at, read_at, reaction_kind, alta_id, lectura_id,
+      `id, kind, created_at, read_at, reaction_kind, alta_id, lectura_id, actor_id,
        actor:profiles!notifications_actor_id_fkey ( username, display_name, avatar_url ),
        work:works ( id, original_title, title_es )`
     )
@@ -65,13 +65,35 @@ export async function cargarNotificaciones(
     .order("created_at", { ascending: false })
     .limit(limite);
 
-  return ((data ?? []) as unknown as Notificacion[]).map((n) => ({
+  const filas = ((data ?? []) as unknown as (Notificacion & { actor_id: string })[]).map((n) => ({
     ...n,
     // PostgREST devuelve el join como objeto o como lista de uno según el
     // caso; se normaliza aquí para que la tarjeta no tenga que saberlo.
     actor: Array.isArray(n.actor) ? (n.actor[0] ?? null) : n.actor,
     work: Array.isArray(n.work) ? (n.work[0] ?? null) : n.work,
   }));
+
+  // El join a `profiles` se queda corto a propósito: `profiles_select` solo
+  // deja leer el perfil de tus contactos, así que quien comentó en el evento
+  // de un tercero llegaba aquí sin nombre y el aviso decía "Alguien". Para
+  // esos se pide la tarjeta de presentación, que es `security definer` y
+  // devuelve solo nombre, usuario y foto (y nunca con un bloqueo de por
+  // medio). Sin esto no se puede enlazar el nombre: hace falta su @usuario.
+  const anonimos = [...new Set(filas.filter((n) => !n.actor).map((n) => n.actor_id))];
+  if (anonimos.length > 0) {
+    const { data: tarjetas } = await supabase.rpc("tarjetas_de_perfil", { p_ids: anonimos });
+    const porId = new Map<string, Actor>(
+      ((tarjetas ?? []) as (Actor & { id: string })[]).map((t) => [
+        t.id,
+        { username: t.username, display_name: t.display_name, avatar_url: t.avatar_url },
+      ])
+    );
+    for (const fila of filas) {
+      if (!fila.actor) fila.actor = porId.get(fila.actor_id) ?? null;
+    }
+  }
+
+  return filas;
 }
 
 export function tituloObra(work: Obra | null): string {

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { comentarEvento } from "@/lib/comentarios-actions";
 import { CajaComentario } from "./comentarios";
@@ -20,27 +19,26 @@ import { CajaComentario } from "./comentarios";
 export function ResponderNotificacion({
   fuente,
   eventId,
-  hilo,
 }: {
   fuente: "alta" | "lectura";
   eventId: string;
-  hilo: string;
 }) {
   const [hecho, setHecho] = useState(false);
 
+  // El enlace a la conversación lo pinta la fila, siempre visible, así que
+  // aquí basta con confirmar.
   if (hecho) {
     return (
-      <p className="flex flex-wrap items-center gap-[8px] text-[11px] leading-[14px] text-[#6B7280]">
-        Respuesta publicada.
-        <Link href={hilo} className="font-semibold text-[#5B3FE0] hover:underline">
-          Ver la conversación
-        </Link>
-      </p>
+      <p className="text-[11px] leading-[14px] text-[#6B7280]">Respuesta publicada.</p>
     );
   }
 
   return (
-    <div className="flex flex-col gap-[5px]">
+    // Cerrado es un enlace corto y va en la misma línea que "Ver la
+    // conversación". Abierto tiene que ocupar la línea entera, o el campo de
+    // texto se queda a dos tercios: `has-[textarea]` lo detecta sin tener que
+    // sacar el estado de la caja hasta aquí.
+    <div className="flex flex-col gap-[5px] has-[textarea]:basis-full">
       <CajaComentario
         idCampo={`responder-${fuente}-${eventId}`}
         etiquetaAbrir="Responder"

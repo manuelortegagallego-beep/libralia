@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(78);
+select plan(82);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -1000,6 +1000,60 @@ do $$ begin perform set_config('test.s', coalesce((select count(*)::text || ' av
 reset role;
 select is(current_setting('test.s'), '1 avisos, enlace: vacio',
   '78. Borrado el evento, el aviso sigue ahí y solo pierde el enlace');
+
+-- ---------------------------------------------------------------------
+-- 79-82. La tarjeta de presentación de un perfil
+--
+-- Los nombres enlazan a un perfil desde media app, y el de alguien que no es
+-- contacto tuyo se quedaba casi vacío: `profiles_select` tapa su bio. La
+-- función la devuelve, acotada y con el bloqueo por delante, como ya se hace
+-- con los nombres de quien reacciona (§4.13) y de quien comenta (§4.16).
+-- ---------------------------------------------------------------------
+
+-- Carol no es contacto de Alice (lo fija el caso 69) y su perfil no es
+-- público, que es justo la combinación en la que antes no se veía nada.
+update public.profiles
+   set bio = 'Leo de noche', profile_visibility = 'contacts'
+ where id = '00000000-0000-0000-0000-00000000000c';
+
+-- 79. Alice lee la presentación de Carol aunque no sean contactos
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.s', coalesce((select bio from public.tarjetas_de_perfil(
+  array['00000000-0000-0000-0000-00000000000c']::uuid[])), 'nada'), true); end $$;
+reset role;
+select is(current_setting('test.s'), 'Leo de noche',
+  '79. La tarjeta enseña la bio de quien no es contacto tuyo');
+
+-- 80. Y la RLS de profiles sigue intacta: la función es la única puerta, no se
+-- ha aflojado la política para conseguirlo.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.profiles
+  where id = '00000000-0000-0000-0000-00000000000c')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0,
+  '80. Por la vía normal Alice sigue sin poder leer el perfil de Carol');
+
+-- 81. Un bloqueo lo tapa, y en un lote se cae solo esa fila (Alice bloqueó a
+-- Dave en el caso de más arriba).
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.s', coalesce((select string_agg(username, ',' order by username)
+  from public.tarjetas_de_perfil(array[
+    '00000000-0000-0000-0000-00000000000c',
+    '00000000-0000-0000-0000-00000000000d']::uuid[])), ''), true); end $$;
+reset role;
+select is(current_setting('test.s'), 'carol',
+  '81. En un lote, el bloqueado no sale y los demás sí');
+
+-- 82. Sin sesión no devuelve nada: esto no es un directorio público.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.tarjetas_de_perfil(
+  array['00000000-0000-0000-0000-00000000000c']::uuid[]))::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '82. Sin sesión, la tarjeta no devuelve nada');
 
 select * from finish();
 rollback;
