@@ -12,6 +12,7 @@ import { LogoLibro } from "@/components/logo-libro";
 import { BotonGoogle } from "@/components/boton-google";
 import { EventoActividad } from "@/components/evento-actividad";
 import { buscarFotosDeActores, buscarPortadas, cargarEventos } from "@/lib/actividad";
+import { terminarLectura } from "@/lib/libros-actions";
 import { firmarAvatares } from "@/lib/avatares";
 import {
   cargarReacciones,
@@ -177,7 +178,7 @@ async function Contenido() {
           ) : (
             <ul className="flex flex-col gap-[10px]">
               {libros.map((libro) => (
-                <FilaLibro key={libro.id} obra={libro.works} />
+                <FilaLibro key={libro.id} obra={libro.works} terminar />
               ))}
             </ul>
           )}
@@ -266,18 +267,27 @@ function Titulo({ texto, href, enlace }: { texto: string; href: string; enlace: 
   );
 }
 
-function FilaLibro({ obra, pie }: { obra: Obra | null; pie?: string }) {
+function FilaLibro({
+  obra,
+  pie,
+  terminar = false,
+}: {
+  obra: Obra | null;
+  pie?: string;
+  // Solo en "Estás leyendo": cerrar la lectura sin pasar por el formulario.
+  terminar?: boolean;
+}) {
   const autor = (obra?.work_contributors ?? [])
     .filter((c) => c.role === "author")
     .sort((a, b) => a.position - b.position)[0]?.persons?.name;
   const portada = obra?.editions?.find((e) => e.cover_url)?.cover_url;
+  const titulo = obra?.title_es || obra?.original_title;
 
   return (
-    <li>
-      <Link
-        href={`/libros/${obra?.id}`}
-        className="flex items-center gap-3 rounded-2xl border border-[#F3F4F6] px-[11px] py-3 transition hover:bg-gray-50"
-      >
+    // El marco pasa al <li> porque el botón no puede ir dentro del enlace:
+    // un <button> dentro de un <a> es HTML inválido y rompe el teclado.
+    <li className="flex items-center gap-3 rounded-2xl border border-[#F3F4F6] px-[11px] py-3 transition hover:bg-gray-50">
+      <Link href={`/libros/${obra?.id}`} className="flex min-w-0 flex-1 items-center gap-3">
         {portada ? (
           // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
           <img
@@ -291,15 +301,27 @@ function FilaLibro({ obra, pie }: { obra: Obra | null; pie?: string }) {
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
-            {obra?.title_es || obra?.original_title}
-          </p>
+          <p className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">{titulo}</p>
           <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">
             {autor || "Autor desconocido"}
           </p>
           {pie && <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">{pie}</p>}
         </div>
       </Link>
+
+      {terminar && obra?.id && (
+        <form action={terminarLectura.bind(null, obra.id)} className="flex-none">
+          <button
+            type="submit"
+            // La sección puede traer dos libros: sin el título, quien navega por
+            // botones oye "Lo he terminado" dos veces y no sabe cuál es cuál.
+            aria-label={titulo ? `He terminado «${titulo}»` : "Lo he terminado"}
+            className="rounded-full border border-[#DAD2F8] px-[11px] py-[6px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] transition hover:bg-[#EDE7FB]"
+          >
+            Lo he terminado
+          </button>
+        </form>
+      )}
     </li>
   );
 }
