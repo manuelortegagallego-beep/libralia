@@ -287,33 +287,59 @@ export async function cambiarEstadoLectura(
       redirect(`/libros/${workId}`)
     }
     const primeraSesion = await esPrimeraSesionDeLectura(supabase, userBook.id)
-    await supabase.from('reading_sessions').insert({
-      user_book_id: userBook.id,
-      user_id: user.id,
-      outcome: 'reading',
-      started_on: hoyISO(),
-    })
-    await redirigirSegunCompartir(supabase, user.id, workId, 'leyendo', primeraSesion)
+    // Se pide el id de vuelta: con él se sabe si lo que se acaba de guardar
+    // es privado, y entonces no se pregunta por compartirlo.
+    const { data: nueva } = await supabase
+      .from('reading_sessions')
+      .insert({
+        user_book_id: userBook.id,
+        user_id: user.id,
+        outcome: 'reading',
+        started_on: hoyISO(),
+      })
+      .select('id')
+      .maybeSingle()
+    await redirigirSegunCompartir(
+      supabase,
+      user.id,
+      workId,
+      'leyendo',
+      primeraSesion,
+      nueva?.id
+    )
   } else {
     const primeraSesion = await esPrimeraSesionDeLectura(
       supabase,
       userBook.id,
       abiertaId ?? undefined
     )
+    let sesionId = abiertaId ?? undefined
     if (abiertaId) {
       await supabase
         .from('reading_sessions')
         .update({ outcome: 'abandoned', finished_on: hoyISO() })
         .eq('id', abiertaId)
     } else {
-      await supabase.from('reading_sessions').insert({
-        user_book_id: userBook.id,
-        user_id: user.id,
-        outcome: 'abandoned',
-        finished_on: hoyISO(),
-      })
+      const { data: nueva } = await supabase
+        .from('reading_sessions')
+        .insert({
+          user_book_id: userBook.id,
+          user_id: user.id,
+          outcome: 'abandoned',
+          finished_on: hoyISO(),
+        })
+        .select('id')
+        .maybeSingle()
+      sesionId = nueva?.id
     }
-    await redirigirSegunCompartir(supabase, user.id, workId, 'abandonado', primeraSesion)
+    await redirigirSegunCompartir(
+      supabase,
+      user.id,
+      workId,
+      'abandonado',
+      primeraSesion,
+      sesionId
+    )
   }
 }
 
@@ -393,13 +419,24 @@ export async function registrarLectura(
     visibility: visibilidad,
   }
 
-  const { error } = abiertaId
-    ? await supabase.from('reading_sessions').update(payload).eq('id', abiertaId)
-    : await supabase.from('reading_sessions').insert({
-        user_book_id: userBook.id,
-        user_id: user.id,
-        ...payload,
-      })
+  // El id de la fila escrita sirve después para no preguntar por compartir
+  // algo que se ha guardado como privado.
+  const { data: guardada, error } = abiertaId
+    ? await supabase
+        .from('reading_sessions')
+        .update(payload)
+        .eq('id', abiertaId)
+        .select('id')
+        .maybeSingle()
+    : await supabase
+        .from('reading_sessions')
+        .insert({
+          user_book_id: userBook.id,
+          user_id: user.id,
+          ...payload,
+        })
+        .select('id')
+        .maybeSingle()
 
   if (error) {
     if (error.code === '23514') {
@@ -420,7 +457,14 @@ export async function registrarLectura(
     await avisarApuntado(avisarFuente, avisarEvento)
   }
 
-  await redirigirSegunCompartir(supabase, user.id, workId, 'leido', primeraSesion)
+  await redirigirSegunCompartir(
+    supabase,
+    user.id,
+    workId,
+    'leido',
+    primeraSesion,
+    guardada?.id ?? abiertaId ?? undefined
+  )
 }
 
 // --- Editar la última lectura desde la ficha ---------------------------------
