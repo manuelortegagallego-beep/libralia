@@ -317,61 +317,6 @@ export async function cambiarEstadoLectura(
   }
 }
 
-// Atajo de Inicio: "Lo he terminado", sobre un libro que estás leyendo.
-//
-// Es el mismo hecho que /libros/<id>/leido pero sin formulario: cierra la
-// lectura abierta y ya. No se pierde la valoración, se pospone — como todos
-// los cambios de estado, acaba en la ficha (o antes en la pantalla de
-// compartir), y ahí está el formulario de siempre para puntuarlo si apetece.
-//
-// Pone la fecha de hoy, igual que "abandonado". No es inventarse un dato
-// (§5.7): lo estás declarando ahora. Y como el interruptor "Sé cuándo lo
-// terminé" está también en la ficha, se puede corregir o quitar después.
-//
-// La pantalla de compartir no se salta: la decide `redirigirSegunCompartir`,
-// como en el resto de altas y lecturas (CLAUDE.md §4.5). Un atajo cambia los
-// pasos de la interfaz, nunca quién se entera de lo que haces.
-export async function terminarLectura(workId: string) {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) {
-    redirect('/login')
-  }
-
-  const userBook = await obtenerOCrearUserBook(workId, user.id)
-  if (!userBook) {
-    redirect(`/libros/${workId}`)
-  }
-
-  const abiertaId = await sesionAbierta(userBook.id)
-  const primeraSesion = await esPrimeraSesionDeLectura(
-    supabase,
-    userBook.id,
-    abiertaId ?? undefined
-  )
-
-  // `user_books.reading_status` no se toca a mano: lo pone el trigger
-  // `reading_sessions_sync_status` al cambiar el outcome, y así el libro sale
-  // solo de "Estás leyendo".
-  if (abiertaId) {
-    await supabase
-      .from('reading_sessions')
-      .update({ outcome: 'finished', finished_on: hoyISO() })
-      .eq('id', abiertaId)
-  } else {
-    await supabase.from('reading_sessions').insert({
-      user_book_id: userBook.id,
-      user_id: user.id,
-      outcome: 'finished',
-      finished_on: hoyISO(),
-    })
-  }
-
-  await redirigirSegunCompartir(supabase, user.id, workId, 'leido', primeraSesion)
-}
-
 // --- Leído: fecha, valoración, reseña y visibilidad -------------------------
 
 export async function registrarLectura(

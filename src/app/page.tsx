@@ -12,7 +12,6 @@ import { LogoLibro } from "@/components/logo-libro";
 import { BotonGoogle } from "@/components/boton-google";
 import { EventoActividad } from "@/components/evento-actividad";
 import { buscarFotosDeActores, buscarPortadas, cargarEventos } from "@/lib/actividad";
-import { terminarLectura } from "@/lib/libros-actions";
 import { firmarAvatares } from "@/lib/avatares";
 import {
   cargarReacciones,
@@ -284,8 +283,8 @@ function FilaLibro({
   const titulo = obra?.title_es || obra?.original_title;
 
   return (
-    // El marco pasa al <li> porque el botón no puede ir dentro del enlace:
-    // un <button> dentro de un <a> es HTML inválido y rompe el teclado.
+    // El marco pasa al <li> porque el atajo no puede ir dentro del enlace a la
+    // ficha: un <a> dentro de otro <a> es HTML inválido y rompe el teclado.
     <li className="flex items-center gap-3 rounded-2xl border border-[#F3F4F6] px-[11px] py-3 transition hover:bg-gray-50">
       <Link href={`/libros/${obra?.id}`} className="flex min-w-0 flex-1 items-center gap-3">
         {portada ? (
@@ -310,17 +309,15 @@ function FilaLibro({
       </Link>
 
       {terminar && obra?.id && (
-        <form action={terminarLectura.bind(null, obra.id)} className="flex-none">
-          <button
-            type="submit"
-            // La sección puede traer dos libros: sin el título, quien navega por
-            // botones oye "Lo he terminado" dos veces y no sabe cuál es cuál.
-            aria-label={titulo ? `He terminado «${titulo}»` : "Lo he terminado"}
-            className="rounded-full border border-[#DAD2F8] px-[11px] py-[6px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] transition hover:bg-[#EDE7FB]"
-          >
-            Lo he terminado
-          </button>
-        </form>
+        <Link
+          href={`/libros/${obra.id}/leido`}
+          // La sección puede traer dos libros: sin el título, quien navega por
+          // enlaces oye "Lo he terminado" dos veces y no sabe cuál es cuál.
+          aria-label={titulo ? `He terminado «${titulo}»` : "Lo he terminado"}
+          className="flex-none rounded-full border border-[#DAD2F8] px-[11px] py-[6px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] transition hover:bg-[#EDE7FB]"
+        >
+          Lo he terminado
+        </Link>
       )}
     </li>
   );
