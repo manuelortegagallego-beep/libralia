@@ -2,15 +2,18 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { VOLVER_POR_DEFECTO, volverA } from "@/lib/volver";
 import { LeidoForm } from "./leido-form";
 
 export const instant = false;
 
 type Props = {
   params: Promise<{ id: string }>;
-  // `de` y `ev` los pone "También lo leí" desde una tarjeta de Actividad:
+  // `de` y `ev` los pone "Lo he leído" desde una tarjeta de Actividad:
   // dicen de qué evento viene, para avisar a quien lo publicó.
-  searchParams: Promise<{ de?: string; ev?: string }>;
+  // `volver` dice a qué pantalla regresar al guardar o cancelar; se valida
+  // antes de usarlo porque viene de la URL (volver.ts).
+  searchParams: Promise<{ de?: string; ev?: string; volver?: string }>;
 };
 
 export default async function LeidoPage({ params, searchParams }: Props) {
@@ -29,10 +32,10 @@ async function Contenido({
   searchParams,
 }: {
   workId: string;
-  searchParams: Promise<{ de?: string; ev?: string }>;
+  searchParams: Promise<{ de?: string; ev?: string; volver?: string }>;
 }) {
   await connection();
-  const { de, ev } = await searchParams;
+  const { de, ev, volver } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -49,7 +52,7 @@ async function Contenido({
 
   const { data: userBook } = await supabase
     .from("user_books")
-    .select("visibility")
+    .select("visibility, reading_status")
     .eq("work_id", workId)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -68,18 +71,22 @@ async function Contenido({
 
   return (
     <>
-      <div className="flex flex-col gap-[5px]">
-        <p className="text-[13px] leading-4 text-[#6B7280]">Marcar como leído</p>
-        <h1 className="text-[25px] font-bold leading-[31px] text-[#2B2440]">
-          {work.title_es || work.original_title}
-        </h1>
-      </div>
       <LeidoForm
         workId={workId}
+        // La cabecera la pinta el formulario porque el rótulo sigue al
+        // selector de estado: elegir "Pendiente" y seguir leyendo "Marcar
+        // como leído" encima era contradictorio.
+        titulo={work.title_es || work.original_title}
         maxVisibilidad={maxVisibilidad}
         hoy={new Date().toISOString().slice(0, 10)}
         avisarFuente={de}
         avisarEvento={ev}
+        volver={volverA(volver, VOLVER_POR_DEFECTO(workId))}
+        // Si lo estabas leyendo, hoy es el día que lo terminas: la fecha
+        // viene puesta y no se pregunta "¿sabes cuándo?" justo después de
+        // decir "lo he terminado". En los demás casos se sigue guardando
+        // sin fecha salvo que se diga (§5.7).
+        conFechaPorDefecto={userBook?.reading_status === "reading"}
       />
     </>
   );

@@ -135,6 +135,7 @@ async function Lista() {
             comentarios={comentarios.get(claveEvento(ev)) ?? []}
             yo={yo}
             yaLoTengo={yaTengo.has(ev.work_id)}
+            volverA="/actividad"
           />
         ))}
       </ul>

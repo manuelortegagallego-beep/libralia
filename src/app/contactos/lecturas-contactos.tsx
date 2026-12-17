@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { BotonPrincipal, EstadoVacio } from "@/components/pantalla";
 import { IconoLibro } from "@/components/iconos";
+import { BOTON_ACCION_LIBRO } from "@/components/botones";
 import { actualizarEstado } from "@/lib/libros-actions";
 import { buscarPortadas } from "@/lib/actividad";
 import { obrasEnMiBiblioteca } from "@/lib/reacciones";
@@ -12,8 +13,18 @@ import { idsDeMisContactos, librosMasLeidosPorContactos } from "@/lib/lecturas-c
 // Mismo botón que en las tarjetas de Actividad: los dos llevan el libro a TU
 // biblioteca por las acciones de siempre, así que pasan por la pantalla de
 // compartir y ninguno sale si ya lo tienes.
-const BOTON =
-  "rounded-full border border-[#DAD2F8] px-[11px] py-[5px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] transition hover:bg-[#EDE7FB]";
+
+// A dónde vuelven "Lo he leído" y "Me lo apunto". Va codificado porque viaja
+// dentro de un parámetro de la URL.
+//
+// SIN ANCLA, al revés que en Actividad y en la estantería de un contacto:
+// aquí son cinco filas en una pantalla corta y no hay sitio donde perderse,
+// y sobre todo un destino que solo se diferencia de la URL actual en el
+// `#hash` no provoca petición nueva —el navegador se limita a mover el
+// scroll—, así que la lista seguía ofreciendo "Me lo apunto" sobre un libro
+// que ya era tuyo. Volviendo a la misma URL exacta, sí se vuelve a pintar.
+const RUTA_VOLVER = "/contactos?tab=lecturas";
+const VOLVER = encodeURIComponent(RUTA_VOLVER);
 
 // Lo que más leen tus contactos.
 //
@@ -78,7 +89,8 @@ export async function LecturasDeContactos() {
           return (
             <li
               key={libro.workId}
-              className={`flex flex-col gap-[8px] py-[11px] ${
+              id={libro.workId}
+              className={`scroll-mt-4 flex flex-col gap-[8px] py-[11px] ${
                 i > 0 ? "border-t border-[#F3F4F6]" : ""
               }`}
             >
@@ -120,12 +132,23 @@ export async function LecturasDeContactos() {
 
               {!yaTengo.has(libro.workId) && (
                 <div className="flex flex-wrap items-center gap-[6px]">
-                  <Link href={`/libros/${libro.workId}/leido`} className={BOTON}>
-                    También lo leí
+                  {/* Los dos vuelven aquí, no a la ficha del libro: se está
+                      recorriendo una lista y sacar de ella a quien añade un
+                      libro obliga a volver a encontrar dónde estaba. */}
+                  <Link
+                    href={`/libros/${libro.workId}/leido?volver=${VOLVER}`}
+                    className={BOTON_ACCION_LIBRO}
+                  >
+                    Lo he leído
                   </Link>
                   <form action={actualizarEstado.bind(null, libro.workId)}>
                     <input type="hidden" name="estado" value="lo_quiero" />
-                    <button type="submit" className={BOTON}>
+                    <input
+                      type="hidden"
+                      name="volver"
+                      value={RUTA_VOLVER}
+                    />
+                    <button type="submit" className={BOTON_ACCION_LIBRO}>
                       Me lo apunto
                     </button>
                   </form>

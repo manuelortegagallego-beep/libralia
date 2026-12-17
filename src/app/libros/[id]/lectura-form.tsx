@@ -42,8 +42,29 @@ export function LecturaForm({
   const [state, formAction, pending] = useActionState(action, undefined);
   const [conFecha, setConFecha] = useState(Boolean(finishedOn));
 
+  // "Guardar cambios" solo aparece cuando de verdad hay algo que guardar
+  // (17-12-2026). Un botón permanente al pie de la ficha invita a pulsarlo
+  // sin haber tocado nada, y entonces no hace nada visible: parece que la
+  // pantalla no responde. El `onChange` del formulario vale para todos los
+  // campos de una vez —en React es el evento `input`, que burbujea desde
+  // textos, textareas, casillas y radios—, así que no hay que comparar
+  // valor a valor ni mantener una copia del estado inicial.
+  const [sucio, setSucio] = useState(false);
+  // Tras guardar con éxito vuelve a estar limpio. Se compara el objeto de
+  // estado, no `state.ok`, que se queda a true y volvería a limpiar el
+  // formulario en cuanto se tocara algo después.
+  const [ultimoState, setUltimoState] = useState(state);
+  if (state !== ultimoState) {
+    setUltimoState(state);
+    if (state?.ok) setSucio(false);
+  }
+
   return (
-    <form action={formAction} className="flex flex-col gap-[13px]">
+    <form
+      action={formAction}
+      onChange={() => setSucio(true)}
+      className="flex flex-col gap-[13px]"
+    >
       {!terminada && (
         <p className="text-[11px] leading-[14px] text-[#6B7280]">
           Mientras lo estás leyendo solo puedes cambiar quién ve esta lectura.
@@ -155,19 +176,23 @@ export function LecturaForm({
           {state.error}
         </p>
       )}
-      {state?.ok && (
+      {/* El acuse se retira en cuanto se vuelve a tocar algo: si no, decía
+          "guardados" con cambios sin guardar delante. */}
+      {state?.ok && !sucio && (
         <p role="status" className="text-[11px] leading-[14px] text-[#5B3FE0]">
           Cambios guardados.
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="w-full rounded-full bg-[#5B3FE0] px-3 py-[10px] text-[13px] font-semibold leading-4 text-white transition hover:bg-[#4B32C4] disabled:opacity-50"
-      >
-        {pending ? "Guardando…" : "Guardar cambios"}
-      </button>
+      {sucio && (
+        <button
+          type="submit"
+          disabled={pending}
+          className="w-full rounded-full bg-[#5B3FE0] px-3 py-[10px] text-[13px] font-semibold leading-4 text-white transition hover:bg-[#4B32C4] disabled:opacity-50"
+        >
+          {pending ? "Guardando…" : "Guardar cambios"}
+        </button>
+      )}
     </form>
   );
 }

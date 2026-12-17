@@ -13,7 +13,8 @@ import {
 } from "@/lib/contactos-actions";
 import { AccionesContacto } from "./acciones-contacto";
 import { actualizarEstado } from "@/lib/libros-actions";
-import { IconoLibro, IconoMas } from "@/components/iconos";
+import { Estrellas, IconoLibro, IconoMas } from "@/components/iconos";
+import { BOTON_ACCION_LIBRO } from "@/components/botones";
 import { Avatar } from "@/components/avatar";
 import { CaraPerfil } from "@/components/cara-perfil";
 import { firmarAvatar } from "@/lib/avatares";
@@ -238,6 +239,13 @@ async function Contenido({
     SECCIONES.find((s) => (libros ?? []).some(s.incluye)) ??
     SECCIONES[0];
   const visibles = (libros ?? []).filter(seccion.incluye);
+  // A dónde vuelven "Lo he leído" y "Me lo apunto": a esta misma pestaña,
+  // no a la ficha del libro, y con el ancla de la fila para no perder el
+  // sitio en una estantería larga.
+  const rutaBase =
+    seccion.valor === "lecturas"
+      ? `/perfil/${target.username}`
+      : `/perfil/${target.username}?estado=${seccion.valor}`;
   // Solo se firma la foto de un perfil que ya se ha podido leer: si no
   // llegamos hasta aquí, la política del bucket tampoco lo dejaría.
   const suFoto = await firmarAvatar(supabase, target.avatar_url);
@@ -357,8 +365,20 @@ async function Contenido({
               const workId = libro.works?.id;
               const puedoAnadir =
                 Boolean(user) && !esMiPropioPerfil && workId && !yaLosTengo.has(workId);
+              // De una relectura vale la nota más alta, igual que en "Mis
+              // libros favoritos": la valoración es de la lectura, no del
+              // libro, y quedarse con la última castigaría una relectura
+              // floja de algo que le encantó.
+              const notas = libro.reading_sessions
+                .map((s) => s.rating)
+                .filter((r): r is number => typeof r === "number");
+              const mejorNota = notas.length ? Math.max(...notas) : null;
               return (
-                <li key={libro.id} className="flex flex-col gap-1.5 rounded-2xl border border-gray-100 p-3">
+                <li
+                  key={libro.id}
+                  id={`libro-${workId}`}
+                  className="scroll-mt-4 flex flex-col gap-1.5 rounded-2xl border border-gray-100 p-3"
+                >
                   <div className="flex items-center gap-[10px]">
                     {portada ? (
                       // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
@@ -382,23 +402,52 @@ async function Contenido({
                       <p className="truncate text-[11px] leading-[14px] text-[#6B7280]">
                         {autor || "Autor desconocido"}
                       </p>
-                      <span className={`w-fit ${clasesEstado(estadoLabel)}`}>{estadoLabel}</span>
+                      {/* En lugar del chip de estado va la valoración, en
+                          morado: la pestaña ya dice si es leído, pendiente o
+                          lo quiere, así que repetirlo en cada fila era ruido.
+                          El chip se queda SOLO para "Leyendo" y "Abandonado",
+                          que la pestaña "Sus lecturas" no distingue y no se
+                          deducen de ninguna otra cosa. */}
+                      {mejorNota !== null ? (
+                        <Estrellas valor={mejorNota} tam={12} />
+                      ) : (
+                        estadoLabel !== "Leído" &&
+                        estadoLabel !== "Lo quiere" && (
+                          <span className={`w-fit ${clasesEstado(estadoLabel)}`}>
+                            {estadoLabel}
+                          </span>
+                        )
+                      )}
                     </div>
                     {puedoAnadir && (
-                      // Entra en mi biblioteca como "lo quiero": si lo veo en
-                      // la estantería de otro, no lo tengo todavía. Pasa por
-                      // la misma acción que el resto de altas, así que también
-                      // pregunta por compartirlo si procede.
-                      <form action={actualizarEstado.bind(null, workId!)} className="flex-none">
-                        <input type="hidden" name="estado" value="lo_quiero" />
-                        <button
-                          type="submit"
-                          className="flex items-center gap-[4px] rounded-full bg-[#5B3FE0] px-3 py-[7px] text-[11px] font-semibold leading-[14px] text-white transition hover:bg-[#4B32C4]"
+                      <div className="flex flex-none flex-col items-end gap-[5px]">
+                        {/* Los dos vuelven a esta misma fila: estás mirando
+                            su estantería, y acabar en la ficha del libro te
+                            obliga a volver a buscar por dónde ibas. */}
+                        <Link
+                          href={`/libros/${workId}/leido?volver=${encodeURIComponent(
+                            `${rutaBase}#libro-${workId}`
+                          )}`}
+                          className={BOTON_ACCION_LIBRO}
                         >
-                          <IconoMas />
-                          Añadir
-                        </button>
-                      </form>
+                          Lo he leído
+                        </Link>
+                        <form action={actualizarEstado.bind(null, workId!)}>
+                          <input type="hidden" name="estado" value="lo_quiero" />
+                          <input
+                            type="hidden"
+                            name="volver"
+                            value={`${rutaBase}#libro-${workId}`}
+                          />
+                          <button
+                            type="submit"
+                            className={BOTON_ACCION_LIBRO}
+                          >
+                            <IconoMas />
+                            Me lo apunto
+                          </button>
+                        </form>
+                      </div>
                     )}
                   </div>
                   {libro.reading_sessions.map((s) => (

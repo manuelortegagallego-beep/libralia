@@ -103,6 +103,7 @@ async function Hilo({ fuente, id }: { fuente: "alta" | "lectura"; id: string }) 
         comentarios={comentarios.get(claveEvento(evento)) ?? []}
         yo={yo}
         yaLoTengo={yaTengo.has(evento.work_id)}
+        volverA={`/actividad/${fuente}/${id}`}
       />
     </ul>
   );

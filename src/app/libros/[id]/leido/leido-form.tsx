@@ -8,17 +8,30 @@ import { ToggleVisibilidad } from "@/components/toggle-visibilidad";
 import { type Visibilidad } from "@/lib/visibilidad";
 
 const ETIQUETA = "text-[13px] font-bold leading-4 text-[#2B2440]";
+
+// Los mismos tres de la biblioteca. "Leído" primero porque es a lo que se
+// viene: el botón que trae aquí se llama "Lo he leído".
+type Estado = "leido" | "pendiente" | "lo_quiero";
+const ESTADOS: { valor: Estado; etiqueta: string }[] = [
+  { valor: "leido", etiqueta: "Leído" },
+  { valor: "pendiente", etiqueta: "Pendiente" },
+  { valor: "lo_quiero", etiqueta: "Lo quiero" },
+];
 const CAMPO =
   "w-full rounded-xl border border-[#F3F4F6] bg-[#FAFAFA] px-[10px] py-[9px] text-xs leading-[15px] text-[#555064] placeholder:text-[#9CA3AF] focus:border-[#C9BDEB] focus:outline-none";
 
 export function LeidoForm({
   workId,
+  titulo,
   maxVisibilidad,
   hoy,
   avisarFuente,
   avisarEvento,
+  volver,
+  conFechaPorDefecto = false,
 }: {
   workId: string;
+  titulo: string;
   maxVisibilidad: Visibilidad;
   // La fecha de hoy la calcula el servidor: un `new Date()` dentro del
   // componente es un valor inestable y Next avisa al prerenderizar.
@@ -28,16 +41,35 @@ export function LeidoForm({
   // verdad en tu feed lo comprueba la base, no esto.
   avisarFuente?: string;
   avisarEvento?: string;
+  // Ruta a la que volver al guardar o cancelar, ya validada en el servidor.
+  volver: string;
+  // Desde "Lo he terminado" (Inicio) la fecha viene marcada y puesta a hoy:
+  // ahí lo acabas de terminar, así que la fecha se sabe. Desde los demás
+  // sitios se sigue guardando sin fecha salvo que se diga lo contrario.
+  conFechaPorDefecto?: boolean;
 }) {
   const action = registrarLectura.bind(null, workId);
   const [state, formAction, pending] = useActionState(action, undefined);
   // Un libro se guarda SIN fecha de fin: mucha gente no se acuerda de cuándo
   // lo terminó y obligarles a poner una fecha falsa ensucia las estadísticas.
   // Quien la sepa, la añade con este interruptor.
-  const [conFecha, setConFecha] = useState(false);
+  const [conFecha, setConFecha] = useState(conFechaPorDefecto);
+  // Se llega aquí por "Lo he leído", así que ese es el estado de partida;
+  // pero desde la estantería de otro a veces lo que quieres es apuntarlo
+  // como pendiente, y obligar a guardar y volver a cambiarlo era absurdo.
+  const [estado, setEstado] = useState<Estado>("leido");
+  const esLeido = estado === "leido";
 
   return (
     <form action={formAction} className="flex flex-col gap-[13px]">
+      <div className="flex flex-col gap-[5px]">
+        <p className="text-[13px] leading-4 text-[#6B7280]">
+          {esLeido ? "Marcar como leído" : "Guardar en tu biblioteca"}
+        </p>
+        <h1 className="text-[25px] font-bold leading-[31px] text-[#2B2440]">{titulo}</h1>
+      </div>
+
+      <input type="hidden" name="volver" value={volver} />
       {avisarFuente && avisarEvento && (
         <>
           <input type="hidden" name="avisar_fuente" value={avisarFuente} />
@@ -45,6 +77,44 @@ export function LeidoForm({
         </>
       )}
 
+      <fieldset className="flex flex-col gap-[7px]">
+        <legend className={ETIQUETA}>En tu biblioteca</legend>
+        <div className="flex flex-wrap gap-[6px]">
+          {ESTADOS.map((e) => (
+            <label
+              key={e.valor}
+              className={`cursor-pointer rounded-full border px-[11px] py-[6px] text-[11px] font-semibold leading-[14px] transition ${
+                estado === e.valor
+                  ? "border-[#DAD2F8] bg-[#EDE7FB] text-[#5B3FE0]"
+                  : "border-[#F3F4F6] text-[#6B7280] hover:bg-[#FAFAFA]"
+              }`}
+            >
+              <input
+                type="radio"
+                name="estado"
+                value={e.valor}
+                checked={estado === e.valor}
+                onChange={() => setEstado(e.valor)}
+                className="sr-only"
+              />
+              {e.etiqueta}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      {/* Valoración, reseña, nota y fecha son de una LECTURA: no existen
+          para un libro que aún no has leído. La base tampoco los admitiría
+          (reading_sessions_check1 solo deja valorar lo terminado). */}
+      {!esLeido && (
+        <p className="text-[11px] leading-[14px] text-[#6B7280]">
+          Se guardará en tu biblioteca. Podrás valorarlo y reseñarlo cuando lo
+          termines.
+        </p>
+      )}
+
+      {esLeido && (
+      <>
       <div className="flex flex-col gap-[7px]">
         <label className="flex items-center gap-2 text-[13px] leading-4 text-[#555064]">
           <input
@@ -130,6 +200,8 @@ export function LeidoForm({
           Nunca puede ser más pública que la visibilidad del libro.
         </p>
       </fieldset>
+      </>
+      )}
 
       {state?.error && (
         <p role="alert" className="text-[11px] leading-[14px] text-red-600">
@@ -143,10 +215,12 @@ export function LeidoForm({
           disabled={pending}
           className="flex-1 rounded-full bg-[#5B3FE0] px-3 py-[10px] text-[13px] font-semibold leading-4 text-white transition hover:bg-[#4B32C4] disabled:opacity-50"
         >
-          {pending ? "Guardando…" : "Guardar lectura"}
+          {pending ? "Guardando…" : esLeido ? "Guardar lectura" : "Guardar en mi biblioteca"}
         </button>
+        {/* Cancelar devuelve al mismo sitio que guardar: si te ha traído
+            Actividad, salir por la ficha del libro te deja perdido. */}
         <Link
-          href={`/libros/${workId}`}
+          href={volver}
           className="rounded-full border border-[#DAD2F8] px-4 py-[10px] text-xs font-semibold text-[#5B3FE0] transition hover:bg-[#EDE7FB]"
         >
           Cancelar

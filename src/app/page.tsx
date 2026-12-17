@@ -7,6 +7,7 @@ import { usuarioAutomatico } from "@/lib/usuario";
 import { createClient } from "@/lib/supabase/server";
 import { fraunces } from "@/lib/fuentes";
 import { Pantalla } from "@/components/pantalla";
+import { BOTON_ACCION_LIBRO } from "@/components/botones";
 import { IconoCorazon, IconoLibro, IconoMas, IconoReloj } from "@/components/iconos";
 import { LogoLibro } from "@/components/logo-libro";
 import { BotonGoogle } from "@/components/boton-google";
@@ -223,6 +224,7 @@ async function Contenido() {
                   reacciones={reacciones.get(claveEvento(ev)) ?? sinReacciones()}
                   yo={yo}
                   yaLoTengo={yaTengo.has(ev.work_id)}
+                  volverA="/"
                   compacta
                 />
               ))}
@@ -314,7 +316,7 @@ function FilaLibro({
           // La sección puede traer dos libros: sin el título, quien navega por
           // enlaces oye "Lo he terminado" dos veces y no sabe cuál es cuál.
           aria-label={titulo ? `He terminado «${titulo}»` : "Lo he terminado"}
-          className="flex-none rounded-full border border-[#DAD2F8] px-[11px] py-[6px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] transition hover:bg-[#EDE7FB]"
+          className={`flex-none ${BOTON_ACCION_LIBRO}`}
         >
           Lo he terminado
         </Link>

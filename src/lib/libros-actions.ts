@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
+import { VOLVER_POR_DEFECTO, volverA } from '@/lib/volver'
 import { createClient } from '@/lib/supabase/server'
 import { normalizarIsbn } from '@/lib/catalogo'
 // Ya no hay pantalla de "¿quieres compartirlo?": desde el 16-12-2026 lo
@@ -205,7 +206,18 @@ export async function actualizarEstado(workId: string, formData: FormData) {
     await avisarApuntado(avisarFuente, avisarEvento)
   }
 
-  redirect(`/libros/${workId}`)
+  // A dónde volver lo trae el formulario desde la pantalla que lo abrió, y
+  // se filtra porque en origen sale de la URL (ver volver.ts). Sin `volver`,
+  // la ficha del libro, que es lo que se hacía siempre.
+  const destino = volverA(String(formData.get('volver') ?? ''), VOLVER_POR_DEFECTO(workId))
+  // Hay que revalidar, y no es decorativo: cuando se vuelve a la MISMA ruta
+  // de la que se salió —que es justo lo que se buscaba— un `redirect` con
+  // `#ancla` solo mueve el scroll, así que la lista seguía pintando "Me lo
+  // apunto" sobre un libro que ya era tuyo. Sin señal de que haya pasado
+  // nada, lo natural es volver a pulsarlo. Se recorta el hash porque
+  // `revalidatePath` espera una ruta, no una URL con fragmento.
+  revalidatePath(destino.split('#')[0].split('?')[0])
+  redirect(destino)
 }
 
 // Se ha quitado `actualizarVisibilidadLibro` (13-12-2026): la ficha ya no
@@ -322,6 +334,32 @@ export async function registrarLectura(
   _prevState: LibroState,
   formData: FormData
 ): Promise<LibroState> {
+  // El formulario deja elegir el estado (17-12-2026): se llega a él por "Lo
+  // he leído", así que viene en 'leido', pero desde la estantería de otro a
+  // veces lo que quieres es apuntarlo como pendiente. Si no es 'leido' no
+  // hay lectura que registrar y esto es un alta normal: la visibilidad del
+  // libro sigue saliendo del perfil (§4.4), no de aquí.
+  const estado = String(formData.get('estado') ?? 'leido').trim()
+  if (estado !== 'leido') {
+    if (!esEstadoBiblioteca(estado)) {
+      return { error: 'Ese estado no es válido.' }
+    }
+    const supabaseEstado = await createClient()
+    const {
+      data: { user: usuarioEstado },
+    } = await supabaseEstado.auth.getUser()
+    if (!usuarioEstado) {
+      redirect('/login')
+    }
+    await aplicarEstadoBiblioteca(workId, usuarioEstado.id, estado)
+    const avisarF = String(formData.get('avisar_fuente') ?? '')
+    const avisarE = String(formData.get('avisar_evento') ?? '')
+    if (avisarF && avisarE) {
+      await avisarApuntado(avisarF, avisarE)
+    }
+    redirect(volverA(String(formData.get('volver') ?? ''), VOLVER_POR_DEFECTO(workId)))
+  }
+
   const finishedOnRaw = String(formData.get('finished_on') ?? '').trim()
   const ratingRaw = String(formData.get('rating') ?? '').trim()
   const review = String(formData.get('review') ?? '').trim()
@@ -413,7 +451,18 @@ export async function registrarLectura(
     await avisarApuntado(avisarFuente, avisarEvento)
   }
 
-  redirect(`/libros/${workId}`)
+  // A dónde volver lo trae el formulario desde la pantalla que lo abrió, y
+  // se filtra porque en origen sale de la URL (ver volver.ts). Sin `volver`,
+  // la ficha del libro, que es lo que se hacía siempre.
+  const destino = volverA(String(formData.get('volver') ?? ''), VOLVER_POR_DEFECTO(workId))
+  // Hay que revalidar, y no es decorativo: cuando se vuelve a la MISMA ruta
+  // de la que se salió —que es justo lo que se buscaba— un `redirect` con
+  // `#ancla` solo mueve el scroll, así que la lista seguía pintando "Me lo
+  // apunto" sobre un libro que ya era tuyo. Sin señal de que haya pasado
+  // nada, lo natural es volver a pulsarlo. Se recorta el hash porque
+  // `revalidatePath` espera una ruta, no una URL con fragmento.
+  revalidatePath(destino.split('#')[0].split('?')[0])
+  redirect(destino)
 }
 
 // --- Editar la última lectura desde la ficha ---------------------------------
