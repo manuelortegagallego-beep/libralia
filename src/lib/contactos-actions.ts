@@ -95,11 +95,17 @@ export async function bloquearUsuario(otherId: string, otherUsername: string) {
   redirect(`/perfil/${otherUsername}`)
 }
 
-export async function desbloquearUsuario(otherId: string, otherUsername: string) {
+// `volverA` es la ruta completa, no un username, porque los dos sitios desde
+// los que se desbloquea quieren volver a sitios distintos — y uno de ellos no
+// es un perfil. Hasta el 17-12-2026 esto redirigía siempre a `/perfil/<x>`, y
+// el único botón que lo llamaba vivía dentro de esa misma ficha: la de alguien
+// a quien has bloqueado, que `can_view` tapa. O sea que era inalcanzable, y un
+// bloqueo puesto sin querer no se podía deshacer desde la app.
+export async function desbloquearUsuario(otherId: string, volverA: string) {
   const supabase = await createClient()
   const myId = await uidActual()
   await supabase.from('blocks').delete().eq('blocker_id', myId).eq('blocked_id', otherId)
-  redirect(`/perfil/${otherUsername}`)
+  redirect(volverA)
 }
 
 // Sin confirmación por email ni panel de moderación (decisión del usuario):

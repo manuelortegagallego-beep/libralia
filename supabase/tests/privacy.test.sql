@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(86);
+select plan(92);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -1105,6 +1105,61 @@ update public.user_books set visibility = 'private'
 select is((select count(*)::int from public.reading_sessions
   where user_book_id = 'b0000000-0000-0000-0000-000000000002' and shared_to_feed), 0,
   '86. Volver privado el libro despublica sus lecturas en cascada');
+
+-- ------------------------------------------------- bloqueados y reportados
+-- Las dos funciones de 20261227000000. Alice bloqueó a Dave en el caso 12 y
+-- ese bloqueo sigue puesto. Lo que se prueba aquí es que puede VERLO, que es
+-- lo que faltaba para poder deshacerlo, y que eso no ha aflojado nada.
+insert into public.reports (id, reporter_id, target_user_id, reason) values
+  ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a',
+   '00000000-0000-0000-0000-00000000000c', 'Mensajes molestos');
+
+-- 87. Alice ve a quien ha bloqueado, con su nombre: hasta ahora `can_view`
+-- tapaba su perfil y el bloqueo no se podía deshacer desde la app.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.s', (select coalesce(string_agg(username, ','), '') from public.mis_bloqueados())::text, true); end $$;
+reset role;
+select is(current_setting('test.s'), 'dave', '87. Alice ve a Dave en sus bloqueados, con su nombre');
+
+-- 88. Y nadie más los ve: los bloqueos de Alice no son de Bob.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.mis_bloqueados())::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '88. Bob no ve los bloqueados de Alice');
+
+-- 89. La política de `profiles` NO se ha aflojado para conseguir lo del 87:
+-- por la vía normal, Alice sigue sin poder leer el perfil de Dave.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.profiles where id = '00000000-0000-0000-0000-00000000000d')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '89. Por la vía normal el perfil del bloqueado sigue tapado');
+
+-- 90. Alice ve el reporte que mandó ella, con el motivo.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.s', (select coalesce(string_agg(username || ': ' || reason, ','), '') from public.mis_reportes())::text, true); end $$;
+reset role;
+select is(current_setting('test.s'), 'carol: Mensajes molestos',
+  '90. Alice ve su propio reporte, con el motivo');
+
+-- 91. Pero no los ajenos, que es lo que protegía el comentario de
+-- 20261212020000_reports.sql y sigue en pie: Bob no sabe que existe.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.mis_reportes())::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '91. Bob no ve los reportes de Alice');
+
+-- 92. Y la tabla `reports` sigue sin política de SELECT: ni siquiera Alice
+-- puede leer por la vía normal el reporte que acaba de ver por la función.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.reports)::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '92. La tabla reports sigue devolviendo 0 filas por la vía normal');
 
 select * from finish();
 rollback;

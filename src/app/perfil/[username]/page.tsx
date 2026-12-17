@@ -267,7 +267,7 @@ async function Contenido({
         user && (
           <div className="flex flex-wrap items-center gap-2">
             {bloqueadoPorMi ? (
-              <form action={desbloquearUsuario.bind(null, target.id, target.username)}>
+              <form action={desbloquearUsuario.bind(null, target.id, `/perfil/${target.username}`)}>
                 <BotonSecundario>Desbloquear</BotonSecundario>
               </form>
             ) : (
