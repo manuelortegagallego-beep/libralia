@@ -7,12 +7,11 @@ import { Tabs } from "@/components/pantalla";
 import { describeEstado, clasesEstado } from "@/lib/estado-lectura";
 import {
   aceptarSolicitud,
-  bloquearUsuario,
   desbloquearUsuario,
   eliminarContacto,
   enviarSolicitud,
 } from "@/lib/contactos-actions";
-import { ReportarForm } from "./reportar-form";
+import { AccionesContacto } from "./acciones-contacto";
 import { actualizarEstado } from "@/lib/libros-actions";
 import { IconoLibro, IconoMas } from "@/components/iconos";
 import { Avatar } from "@/components/avatar";
@@ -174,6 +173,15 @@ async function Contenido({
         <form action={enviarSolicitud.bind(null, tarjeta.id, tarjeta.username)}>
           <BotonPrimario>Añadir contacto</BotonPrimario>
         </form>
+
+        {/* Bloquear y reportar también a un desconocido (17-12-2026): la base
+            ya lo permitía y solo faltaba ofrecerlo, así que a alguien que
+            molestaba desde fuera de tu círculo no se le podía hacer nada. */}
+        <AccionesContacto
+          targetId={tarjeta.id}
+          targetUsername={tarjeta.username}
+          esContacto={false}
+        />
       </div>
     );
   }
@@ -265,13 +273,13 @@ async function Contenido({
         </p>
       ) : (
         user && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-2">
             {bloqueadoPorMi ? (
               <form action={desbloquearUsuario.bind(null, target.id, `/perfil/${target.username}`)}>
                 <BotonSecundario>Desbloquear</BotonSecundario>
               </form>
             ) : (
-              <>
+              <div className="flex flex-wrap items-center gap-2">
                 {!contacto && (
                   <form action={enviarSolicitud.bind(null, target.id, target.username)}>
                     <BotonPrimario>Añadir contacto</BotonPrimario>
@@ -296,20 +304,20 @@ async function Contenido({
                     </form>
                   </>
                 )}
-                {contacto?.status === "accepted" && (
-                  <>
-                    <span className="text-sm text-gray-500">Contacto</span>
-                    <form action={eliminarContacto.bind(null, target.id, target.username)}>
-                      <BotonSecundario>Eliminar contacto</BotonSecundario>
-                    </form>
-                  </>
-                )}
-                <form action={bloquearUsuario.bind(null, target.id, target.username)}>
-                  <BotonSecundario>Bloquear</BotonSecundario>
-                </form>
-              </>
+              </div>
             )}
-            <ReportarForm targetId={target.id} targetUsername={target.username} />
+
+            {/* Las tres acciones serias van aparte y con confirmación: hasta
+                hoy "Eliminar contacto" y "Bloquear" se ejecutaban al primer
+                clic, entre los botones de añadir y aceptar. El rótulo
+                "Contacto" ya no es un chip suelto: titula esta sección. */}
+            {!bloqueadoPorMi && (
+              <AccionesContacto
+                targetId={target.id}
+                targetUsername={target.username}
+                esContacto={contacto?.status === "accepted"}
+              />
+            )}
           </div>
         )
       )}

@@ -1,10 +1,13 @@
 'use server'
 
 import { redirect } from 'next/navigation'
+import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 
 export type ResultadoBusqueda = { id: string; username: string; display_name: string }
-export type ContactoState = { error?: string; resultado?: ResultadoBusqueda } | undefined
+export type ContactoState =
+  | { error?: string; resultado?: ResultadoBusqueda; enviado?: boolean }
+  | undefined
 
 const USERNAME_RE = /^[a-z0-9_]{3,30}$/
 
@@ -110,9 +113,15 @@ export async function desbloquearUsuario(otherId: string, volverA: string) {
 
 // Sin confirmación por email ni panel de moderación (decisión del usuario):
 // se repasa a mano en Supabase Studio, que no pasa por RLS.
+//
+// Ya no redirige: devuelve `enviado` y se queda donde está, porque al
+// terminar se ofrece bloquear también a esa persona (17-12-2026) y un
+// redirect se habría llevado por delante esa pregunta. El `revalidatePath`
+// es para que la lista de "Contactos reportados" ya tenga la fila nueva
+// cuando se llegue a Contactos.
 export async function reportarUsuario(
   targetId: string,
-  targetUsername: string,
+  _targetUsername: string,
   _prevState: ContactoState,
   formData: FormData
 ): Promise<ContactoState> {
@@ -128,5 +137,6 @@ export async function reportarUsuario(
   if (error) {
     return { error: 'No se ha podido enviar el reporte. Inténtalo de nuevo.' }
   }
-  redirect(`/perfil/${targetUsername}`)
+  revalidatePath('/contactos')
+  return { enviado: true }
 }
