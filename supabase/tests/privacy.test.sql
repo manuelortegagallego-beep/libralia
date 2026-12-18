@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(97);
+select plan(102);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -1228,6 +1228,93 @@ update public.user_books set alta_redundante = false
 select is((select alta_redundante from public.user_books
   where id = 'b0000000-0000-0000-0000-000000000093'), true,
   '97. La marca no se puede cambiar con un update');
+
+-- ---------------------------------------------------------------------
+-- 98-102. Libros de la semana (18-12-2026).
+-- Un recuento global: lo unico de Libralia que no habla de ti ni de tu
+-- circulo. No se puede hacer con el cliente del usuario porque RLS solo le
+-- deja ver lo suyo y lo de sus contactos, asi que va en una funcion
+-- security definer SIN PARAMETROS y sin identidades en la salida. Es un
+-- RECUENTO, no un permiso: ninguna politica cambia.
+-- ---------------------------------------------------------------------
+
+insert into public.works (id, original_title) values
+  ('10000000-0000-0000-0000-000000000020', 'Leido por dos'),
+  ('10000000-0000-0000-0000-000000000021', 'Leido en privado'),
+  ('10000000-0000-0000-0000-000000000022', 'Leido esta semana');
+
+-- Un momento dentro de la semana natural ANTERIOR, en hora de Madrid: el
+-- viernes pasado. La funcion cuenta por created_at (la fecha de fin es
+-- opcional desde el 14-12-2026 y la mayoria de lecturas no la tienen).
+insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility) values
+  ('b0000000-0000-0000-0000-000000000098', '00000000-0000-0000-0000-00000000000a',
+   '10000000-0000-0000-0000-000000000020', 'read', 'owned', 'contacts'),
+  ('b0000000-0000-0000-0000-000000000099', '00000000-0000-0000-0000-00000000000b',
+   '10000000-0000-0000-0000-000000000020', 'read', 'owned', 'contacts'),
+  ('b0000000-0000-0000-0000-000000000100', '00000000-0000-0000-0000-00000000000c',
+   '10000000-0000-0000-0000-000000000021', 'read', 'owned', 'private'),
+  ('b0000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-00000000000d',
+   '10000000-0000-0000-0000-000000000022', 'read', 'owned', 'contacts');
+
+insert into public.reading_sessions (id, user_book_id, user_id, outcome, visibility, created_at) values
+  ('c0000000-0000-0000-0000-000000000098', 'b0000000-0000-0000-0000-000000000098',
+   '00000000-0000-0000-0000-00000000000a', 'finished', 'contacts',
+   (date_trunc('week', (now() at time zone 'Europe/Madrid')) at time zone 'Europe/Madrid') - interval '3 days'),
+  ('c0000000-0000-0000-0000-000000000099', 'b0000000-0000-0000-0000-000000000099',
+   '00000000-0000-0000-0000-00000000000b', 'finished', 'contacts',
+   (date_trunc('week', (now() at time zone 'Europe/Madrid')) at time zone 'Europe/Madrid') - interval '3 days');
+
+-- 98. Dos personas distintas la semana pasada: el recuento dice 2.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select lecturas from public.libros_de_la_semana()
+  where work_id = '10000000-0000-0000-0000-000000000020')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 2,
+  '98. Libros de la semana cuenta las lecturas terminadas de la semana anterior');
+
+-- 99. Lo privado NO alimenta el numero publico, aunque sea anonimo. Misma
+-- vara que el feed (CLAUDE.md 4.5): visibility <> private.
+insert into public.reading_sessions (id, user_book_id, user_id, outcome, visibility, created_at) values
+  ('c0000000-0000-0000-0000-000000000100', 'b0000000-0000-0000-0000-000000000100',
+   '00000000-0000-0000-0000-00000000000c', 'finished', 'private',
+   (date_trunc('week', (now() at time zone 'Europe/Madrid')) at time zone 'Europe/Madrid') - interval '3 days');
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.libros_de_la_semana()
+  where work_id = '10000000-0000-0000-0000-000000000021')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0,
+  '99. Una lectura privada no entra en Libros de la semana');
+
+-- 100. Lo de ESTA semana tampoco: se ensena la semana cerrada, no la viva.
+insert into public.reading_sessions (id, user_book_id, user_id, outcome, visibility) values
+  ('c0000000-0000-0000-0000-000000000101', 'b0000000-0000-0000-0000-000000000101',
+   '00000000-0000-0000-0000-00000000000d', 'finished', 'contacts');
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.libros_de_la_semana()
+  where work_id = '10000000-0000-0000-0000-000000000022')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0,
+  '100. Una lectura de la semana en curso todavia no cuenta');
+
+-- 101. Una relectura es otra fila, pero la misma persona: sigue contando 1.
+insert into public.reading_sessions (id, user_book_id, user_id, outcome, visibility, created_at) values
+  ('c0000000-0000-0000-0000-000000000102', 'b0000000-0000-0000-0000-000000000098',
+   '00000000-0000-0000-0000-00000000000a', 'finished', 'contacts',
+   (date_trunc('week', (now() at time zone 'Europe/Madrid')) at time zone 'Europe/Madrid') - interval '2 days');
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select lecturas from public.libros_de_la_semana()
+  where work_id = '10000000-0000-0000-0000-000000000020')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 2,
+  '101. Una relectura no infla el recuento: cuenta la persona, no la fila');
+
+-- 102. Y no se sirve sin sesion: anon no puede ni ejecutarla.
+select is(has_function_privilege('anon', 'public.libros_de_la_semana()', 'execute'), false,
+  '102. anon no puede ejecutar libros_de_la_semana()');
 
 select * from finish();
 rollback;

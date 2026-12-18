@@ -64,6 +64,25 @@ export async function cargarEventos(
     .slice(0, limite);
 }
 
+// Solo las altas, para el resumen de la portada (18-12-2026).
+//
+// Inicio enseña "los últimos libros añadidos por tu círculo", que es una cosa
+// más concreta que el feed: ahí no entran las lecturas. Es la misma vista
+// security_invoker y la misma consulta recortada, no una autorización nueva.
+export async function cargarAltas(
+  supabase: SupabaseClient,
+  limite: number
+): Promise<({ kind: "alta" } & Alta)[]> {
+  const { data } = await supabase
+    .from("feed_altas")
+    .select(CAMPOS_ALTA)
+    .order("event_at", { ascending: false })
+    .limit(limite)
+    .returns<Alta[]>();
+
+  return (data ?? []).map((a) => ({ kind: "alta" as const, ...a }));
+}
+
 // Un evento suelto, para la pantalla de su hilo.
 //
 // La autorización no hace falta escribirla: feed_altas/feed_lecturas son

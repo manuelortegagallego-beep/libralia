@@ -11,23 +11,21 @@ import { BOTON_ACCION_LIBRO } from "@/components/botones";
 import { EnlaceAccion } from "@/components/boton-accion";
 import { FilaLibro } from "@/components/fila-libro";
 import { InstalarApp } from "@/components/instalar-app";
-import { IconoCorazon, IconoMas, IconoReloj } from "@/components/iconos";
+import { IrAlAncla } from "@/components/ir-al-ancla";
 import { LogoLibro } from "@/components/logo-libro";
 import { BotonGoogle } from "@/components/boton-google";
-import { EventoActividad } from "@/components/evento-actividad";
+import { BotonEnvio } from "@/components/boton-accion";
+import { actualizarEstado } from "@/lib/libros-actions";
 import {
   buscarAutores,
-  buscarFotosDeActores,
   buscarPortadas,
-  cargarEventos,
+  cargarAltas,
+  describir,
+  hace,
+  type Alta,
 } from "@/lib/actividad";
-import { firmarAvatares } from "@/lib/avatares";
-import {
-  cargarReacciones,
-  claveEvento,
-  obrasEnMiBiblioteca,
-  sinReacciones,
-} from "@/lib/reacciones";
+import { obrasEnMiBiblioteca } from "@/lib/reacciones";
+import { cuantosLoLeyeron, librosDeLaSemana, type LibroDeLaSemana } from "@/lib/semana";
 import {
   BOTON_ACCESO,
   IlustracionAcceso,
@@ -68,11 +66,11 @@ type Terminada = {
   user_books: { works: Obra | null } | null;
 };
 
-// Cuántos libros y eventos caben en la portada sin que haya que hacer scroll
-// para llegar a los accesos rápidos.
+// Cuántos libros caben en la portada sin convertirla en una lista larga: para
+// eso ya están las pantallas enteras, a un toque desde cada titular.
 const EN_CURSO = 2;
-const TERMINADOS = 2;
-const EVENTOS = 3;
+const TERMINADOS = 3;
+const ALTAS = 3;
 
 async function Contenido() {
   // Supabase comprueba la caducidad del token con el reloj: hay que forzar
@@ -90,7 +88,7 @@ async function Contenido() {
   const OBRA =
     "id, original_title, title_es, editions ( cover_url ), work_contributors ( role, position, persons ( name ) )";
 
-  const [{ data: profile }, { count: misLibros }, { data: enCurso }, { data: terminadas }, eventos] =
+  const [{ data: profile }, { count: misLibros }, { data: enCurso }, { data: terminadas }, altas, semana] =
     await Promise.all([
       supabase.from("profiles").select("username, display_name").eq("id", user.id).single(),
       // Solo el recuento (`head`), que es lo que decide si se invita a
@@ -120,7 +118,10 @@ async function Contenido() {
         .order("finished_on", { ascending: false, nullsFirst: false })
         .limit(TERMINADOS)
         .returns<Terminada[]>(),
-      cargarEventos(supabase, EVENTOS),
+      cargarAltas(supabase, ALTAS),
+      // No depende de nada de lo anterior y es la misma para todo el mundo:
+      // va aquí para que no añada un viaje propio.
+      librosDeLaSemana(supabase),
     ]);
 
   // Quien entró con Google y todavía no ha elegido nombre de usuario no pasa
@@ -138,24 +139,19 @@ async function Contenido() {
   // más frágil del embudo. Espera a que haya algo dentro —un libro propio o
   // movimiento del círculo—, que es cuando volver tiene premio. Sale de lo que
   // ya se ha consultado para la portada: ni una consulta más.
-  const tieneAlgo = (misLibros ?? 0) > 0 || eventos.length > 0;
-  const workIdsFeed = eventos.map((ev) => ev.work_id);
-  const fotos = await buscarFotosDeActores(
-    supabase,
-    eventos.map((ev) => ev.actor_username)
-  );
-  const firmadas = await firmarAvatares(supabase, [...fotos.values()]);
-  const [portadasFeed, autoresFeed, reacciones, yaTengo] = await Promise.all([
+  const tieneAlgo = (misLibros ?? 0) > 0 || altas.length > 0;
+  const workIdsFeed = altas.map((ev) => ev.work_id);
+  const [portadasFeed, autoresFeed, yaTengo] = await Promise.all([
     buscarPortadas(supabase, workIdsFeed),
     buscarAutores(supabase, workIdsFeed),
-    cargarReacciones(supabase, eventos, user.id),
-    obrasEnMiBiblioteca(supabase, workIdsFeed, user.id),
+    // Las dos secciones de abajo preguntan lo mismo, así que se pregunta una
+    // vez con los dos juegos de obras.
+    obrasEnMiBiblioteca(
+      supabase,
+      [...workIdsFeed, ...semana.map((l) => l.workId)],
+      user.id
+    ),
   ]);
-  const yo = {
-    userId: user.id,
-    username: profile?.username ?? "",
-    nombre: profile?.display_name || `@${profile?.username ?? ""}`,
-  };
 
   return (
     // La cara la pinta el marco, igual que en el resto de pantallas; aquí va
@@ -229,11 +225,13 @@ async function Contenido() {
           </section>
         )}
 
-        {/* La actividad es de los contactos que han activado "compartir
-            actividad": si no hay nada, la sección entera no se pinta, para no
-            dejar un titular sobre un hueco. /actividad ya tiene su propio
-            estado vacío. */}
-        {eventos.length > 0 && (
+        {/* Los últimos libros que ha añadido tu círculo. No es Actividad en
+            pequeño: aquí no hay reacciones, ni comentarios, ni reseñas, ni
+            lecturas —solo altas—, porque la portada es un vistazo y la
+            conversación vive en /actividad, a un toque de aquí. Si no hay
+            nada, la sección entera no se pinta, para no dejar un titular
+            sobre un hueco. */}
+        {altas.length > 0 && (
           <section className="flex flex-col gap-[11px]">
             <Titulo
               texto="Lo último de tu círculo"
@@ -241,41 +239,44 @@ async function Contenido() {
               enlace="Ver toda la actividad"
             />
             <ul className="flex flex-col gap-[10px]">
-              {eventos.map((ev) => (
-                <EventoActividad
-                  key={`${ev.kind}-${ev.event_id}`}
-                  evento={ev}
+              {/* Dentro de la lista: la portada entera va en un <Suspense>, así
+                  que fuera de aquí el ancla todavía no existe. */}
+              <IrAlAncla />
+              {altas.map((ev) => (
+                <FilaDelCirculo
+                  key={ev.event_id}
+                  alta={ev}
                   portada={portadasFeed.get(ev.work_id) ?? null}
                   autor={autoresFeed.get(ev.work_id) ?? null}
-                  fotoActor={firmadas.get(fotos.get(ev.actor_username) ?? "") ?? null}
-                  reacciones={reacciones.get(claveEvento(ev)) ?? sinReacciones()}
-                  yo={yo}
                   yaLoTengo={yaTengo.has(ev.work_id)}
-                  volverA="/"
-                  compacta
                 />
               ))}
             </ul>
           </section>
         )}
 
-        <section className="flex flex-col gap-3">
-          <h2 className="text-[20px] font-bold leading-6 text-[#2B2440]">Accesos rápidos</h2>
-          <div className="flex flex-wrap gap-[7px]">
-            <Acceso href="/buscar">
-              <IconoMas />
-              Añadir
-            </Acceso>
-            <Acceso href="/biblioteca?estado=pendientes">
-              <IconoReloj />
-              Pendientes
-            </Acceso>
-            <Acceso href="/biblioteca?estado=quiero">
-              <IconoCorazon />
-              Lo quiero
-            </Acceso>
-          </div>
-        </section>
+        {/* Lo único de la portada que no habla de ti ni de tu círculo: lo que
+            más se terminó en Libralia la semana pasada. La semana es natural
+            y cerrada, así que el número no se mueve mientras lo miras; la
+            cuenta la hace la base, porque con el cliente del usuario RLS solo
+            dejaría contar lo suyo (§4.1). La primera semana de vida no
+            devuelve nada y la sección no se pinta. */}
+        {semana.length > 0 && (
+          <section className="flex flex-col gap-[11px]">
+            <h2 className="text-[21px] font-bold leading-[26px] text-[#2B2440]">
+              Libros de la semana
+            </h2>
+            <ul className="flex flex-col gap-[10px]">
+              {semana.map((libro) => (
+                <FilaDeLaSemana
+                  key={libro.workId}
+                  libro={libro}
+                  yaLoTengo={yaTengo.has(libro.workId)}
+                />
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </Pantalla>
   );
@@ -343,6 +344,52 @@ function Fila({
   );
 }
 
+// Una fila de "Libros de la semana". No lleva "Lo he leído" ni avisa a
+// nadie por el camino del feed: detrás no hay un evento concreto, sino un
+// recuento de varias personas sin un "quién lo publicó" (§4.15), igual que
+// en "Sus lecturas" de Contactos.
+function FilaDeLaSemana({
+  libro,
+  yaLoTengo,
+}: {
+  libro: LibroDeLaSemana;
+  yaLoTengo: boolean;
+}) {
+  return (
+    <li className="rounded-2xl border border-[#F3F4F6] px-[11px] py-3">
+      <FilaLibro
+        href={`/libros/${libro.workId}`}
+        portada={libro.portada}
+        titulo={libro.titulo}
+        autor={libro.autor}
+        extra={
+          <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">
+            {cuantosLoLeyeron(libro.lecturas)}
+          </p>
+        }
+        acciones={
+          yaLoTengo ? undefined : (
+            <>
+              <EnlaceAccion
+                href={`/libros/${libro.workId}/leido?volver=${encodeURIComponent("/")}`}
+                aria-label={`He leído «${libro.titulo}»`}
+                className={BOTON_ACCION_LIBRO}
+              >
+                Lo he leído
+              </EnlaceAccion>
+              <form action={actualizarEstado.bind(null, libro.workId)}>
+                <input type="hidden" name="estado" value="lo_quiero" />
+                <input type="hidden" name="volver" value="/" />
+                <BotonEnvio className={BOTON_ACCION_LIBRO}>Me lo apunto</BotonEnvio>
+              </form>
+            </>
+          )
+        }
+      />
+    </li>
+  );
+}
+
 // Pie de "Últimos leídos": cuándo se terminó y, si la hay, la valoración.
 // No se usa el componente de estrellas porque aquí la fila ya va apretada.
 function pieDeLectura(sesion: Terminada): string {
@@ -362,14 +409,76 @@ function pieDeLectura(sesion: Terminada): string {
   return partes.join(" · ");
 }
 
-function Acceso({ href, children }: { href: string; children: React.ReactNode }) {
+// Una fila de "Lo último de tu círculo": el mismo listado de libros que el
+// resto de la app (CLAUDE.md §12) con una línea de quién y cuándo encima. El
+// nombre va fuera de <FilaLibro> porque su tercera línea vive dentro del
+// enlace a la ficha, y un <a> dentro de otro <a> es HTML inválido.
+function FilaDelCirculo({
+  alta,
+  portada,
+  autor,
+  yaLoTengo,
+}: {
+  alta: { kind: "alta" } & Alta;
+  portada: string | null;
+  autor: string | null;
+  yaLoTengo: boolean;
+}) {
+  const nombre = alta.actor_display_name || `@${alta.actor_username}`;
+  const ancla = `ev-${alta.event_id}`;
+  const volver = `/#${ancla}`;
+
   return (
-    <Link
-      href={href}
-      className="flex items-center justify-center gap-2 rounded-full border border-[#DAD2F8] px-3 py-[10px] text-xs font-semibold leading-[15px] text-[#5B3FE0] transition hover:bg-[#F6F0FF]"
+    <li
+      id={ancla}
+      className="scroll-mt-4 flex flex-col gap-[7px] rounded-2xl border border-[#F3F4F6] px-[11px] py-3"
     >
-      {children}
-    </Link>
+      <p className="flex items-center gap-1.5 text-[11px] leading-[14px] text-[#6B7280]">
+        <Link
+          href={`/perfil/${alta.actor_username}`}
+          className="truncate font-semibold text-[#2B2440] hover:underline"
+        >
+          {nombre}
+        </Link>
+        <span aria-hidden>·</span>
+        <time dateTime={alta.event_at} className="flex-none">
+          {hace(alta.event_at)}
+        </time>
+      </p>
+
+      <FilaLibro
+        href={`/libros/${alta.work_id}`}
+        portada={portada}
+        titulo={alta.titulo}
+        autor={autor}
+        extra={
+          <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">
+            {describir(alta)}
+          </p>
+        }
+        acciones={
+          yaLoTengo ? undefined : (
+            <>
+              <EnlaceAccion
+                href={`/libros/${alta.work_id}/leido?de=alta&ev=${alta.event_id}&volver=${encodeURIComponent(volver)}`}
+                aria-label={`He leído «${alta.titulo}»`}
+                className={BOTON_ACCION_LIBRO}
+              >
+                Lo he leído
+              </EnlaceAccion>
+              {/* Avisa a quien lo publicó, por la misma vía que Actividad. */}
+              <form action={actualizarEstado.bind(null, alta.work_id)}>
+                <input type="hidden" name="estado" value="lo_quiero" />
+                <input type="hidden" name="avisar_fuente" value="alta" />
+                <input type="hidden" name="avisar_evento" value={alta.event_id} />
+                <input type="hidden" name="volver" value={volver} />
+                <BotonEnvio className={BOTON_ACCION_LIBRO}>Me lo apunto</BotonEnvio>
+              </form>
+            </>
+          )
+        }
+      />
+    </li>
   );
 }
 
