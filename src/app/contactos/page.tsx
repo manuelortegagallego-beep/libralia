@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { BotonEnvio } from "@/components/boton-accion";
 import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
 import { Avatar } from "@/components/avatar";
 import { firmarAvatares } from "@/lib/avatares";
@@ -275,12 +276,9 @@ function Desbloquear({ id }: { id: string }) {
     // Vuelve a Contactos, no al perfil: el perfil de un bloqueado no se abre,
     // y era ahí donde vivía el único botón de desbloquear hasta hoy.
     <form action={desbloquearUsuario.bind(null, id, "/contactos")}>
-      <button
-        type="submit"
-        className="flex-none rounded-full border border-[#DAD2F8] px-[11px] py-[6px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] transition hover:bg-[#EDE7FB]"
-      >
+      <BotonEnvio className="flex-none rounded-full border border-[#DAD2F8] px-[11px] py-[6px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] hover:bg-[#EDE7FB]">
         Desbloquear
-      </button>
+      </BotonEnvio>
     </form>
   );
 }

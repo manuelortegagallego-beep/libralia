@@ -11,7 +11,9 @@ import {
 import { anadirDesdeCatalogo } from "@/lib/busqueda-actions";
 import { actualizarEstado } from "@/lib/libros-actions";
 import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
-import { IconoBuscar, IconoChevron, IconoLibro } from "@/components/iconos";
+import { IconoBuscar, IconoChevron } from "@/components/iconos";
+import { PortadaLibro } from "@/components/fila-libro";
+import { BotonEnvio } from "@/components/boton-accion";
 
 export const instant = false;
 
@@ -262,9 +264,7 @@ function FichaPropia({
 }) {
   const cuerpo = (
     <>
-      <div className="flex h-[63px] w-[45px] flex-none items-center justify-center rounded-[5px] bg-[#EDE7FB] text-[#5B3FE0]">
-        <IconoLibro />
-      </div>
+      <PortadaLibro />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
           {obra.title_es || obra.original_title}
@@ -303,12 +303,9 @@ function FichaPropia({
       >
         <input type="hidden" name="estado" value={estado} />
         {cuerpo}
-        <button
-          type="submit"
-          className="flex-none rounded-full bg-[#5B3FE0] px-3 py-[7px] text-[11px] font-semibold leading-[14px] text-white transition hover:bg-[#4B32C4]"
-        >
+        <BotonEnvio className="flex-none rounded-full bg-[#5B3FE0] px-3 py-[7px] text-[11px] font-semibold leading-[14px] text-white hover:bg-[#4B32C4]">
           Añadir
-        </button>
+        </BotonEnvio>
       </form>
     );
   }
@@ -348,18 +345,7 @@ function FichaExterna({
       <input type="hidden" name="categories" value={libro.categories.join("|")} />
       {estado && <input type="hidden" name="estado" value={estado} />}
 
-      {libro.coverUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
-        <img
-          src={libro.coverUrl}
-          alt=""
-          className="h-[63px] w-[45px] flex-none rounded-[5px] object-cover"
-        />
-      ) : (
-        <div className="flex h-[63px] w-[45px] flex-none items-center justify-center rounded-[5px] bg-[#EDE7FB] text-[#5B3FE0]">
-          <IconoLibro />
-        </div>
-      )}
+      <PortadaLibro url={libro.coverUrl} />
 
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
@@ -376,12 +362,9 @@ function FichaExterna({
         )}
       </div>
 
-      <button
-        type="submit"
-        className="flex-none rounded-full border border-[#DAD2F8] px-3 py-2 text-xs font-semibold leading-[15px] text-[#5B3FE0] transition hover:bg-[#F6F0FF]"
-      >
+      <BotonEnvio className="flex-none rounded-full border border-[#DAD2F8] px-3 py-2 text-xs font-semibold leading-[15px] text-[#5B3FE0] hover:bg-[#F6F0FF]">
         Añadir
-      </button>
+      </BotonEnvio>
     </form>
   );
 }

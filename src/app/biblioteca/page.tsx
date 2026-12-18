@@ -5,7 +5,8 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { describeEstado, clasesEstado } from "@/lib/estado-lectura";
 import { BotonPrincipal, EstadoVacio, Pantalla, type Tab } from "@/components/pantalla";
-import { IconoLibro, IconoMas } from "@/components/iconos";
+import { FilaLibro } from "@/components/fila-libro";
+import { IconoMas } from "@/components/iconos";
 
 // La biblioteca es siempre la del usuario que la ve: nunca es estática.
 export const instant = false;
@@ -210,40 +211,30 @@ async function Lista({ searchParams }: Props) {
           return (
             <li
               key={libro.id}
-              className={indice > 0 ? "border-t border-[#F3F4F6]" : undefined}
+              className={`py-[9px] ${indice > 0 ? "border-t border-[#F3F4F6]" : ""}`}
             >
-              <Link
+              <FilaLibro
                 href={`/libros/${libro.works?.id}`}
-                className="flex items-center gap-[10px] py-[9px] transition hover:opacity-80"
-              >
-                {portada ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
-                  <img
-                    src={portada}
-                    alt=""
-                    className="h-[63px] w-[45px] flex-none rounded-[5px] object-cover"
-                  />
-                ) : (
-                  <div className="flex h-[63px] w-[45px] flex-none items-center justify-center rounded-[5px] bg-[#EDE7FB] text-[#5B3FE0]">
-                    <IconoLibro />
+                portada={portada}
+                titulo={libro.works?.title_es || libro.works?.original_title}
+                autor={[autor || "Autor desconocido", libro.works?.first_year]
+                  .filter(Boolean)
+                  .join(" · ")}
+                // La categoría y el estado bajan a la tercera línea: la
+                // derecha de la fila es ahora el sitio de los botones en todos
+                // los listados, y aquí no hay ninguno. De paso la fila entera
+                // vuelve a ser clicable, incluido el chip.
+                extra={
+                  <div className="flex flex-wrap items-center gap-[5px]">
+                    {categoria && (
+                      <span className="rounded-full bg-[#F3F4F6] px-2 py-[3px] text-[10px] font-semibold leading-[13px] text-[#6B7280]">
+                        {categoria}
+                      </span>
+                    )}
+                    <span className={clasesEstado(estadoLabel)}>{estadoLabel}</span>
                   </div>
-                )}
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <p className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
-                    {libro.works?.title_es || libro.works?.original_title}
-                  </p>
-                  <p className="truncate text-[11px] leading-[14px] text-[#6B7280]">
-                    {autor || "Autor desconocido"}
-                    {libro.works?.first_year ? ` · ${libro.works.first_year}` : ""}
-                  </p>
-                  {categoria && (
-                    <span className="w-fit rounded-full bg-[#F3F4F6] px-2 py-[3px] text-[10px] font-semibold leading-[13px] text-[#6B7280]">
-                      {categoria}
-                    </span>
-                  )}
-                </div>
-                <span className={clasesEstado(estadoLabel)}>{estadoLabel}</span>
-              </Link>
+                }
+              />
             </li>
           );
         })}

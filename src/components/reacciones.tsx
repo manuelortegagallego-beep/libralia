@@ -69,7 +69,7 @@ export function Reacciones({
               aria-label={t.etiqueta}
               title={t.etiqueta}
               style={{ color: t.color, backgroundColor: mia ? t.fondo : undefined }}
-              className={`flex items-center gap-[4px] rounded-full px-[8px] py-[5px] text-[11px] font-semibold leading-[14px] transition ${
+              className={`flex items-center gap-[4px] rounded-full px-[8px] py-[5px] text-[11px] font-semibold leading-[14px] transition active:scale-[0.92] ${
                 mia ? "" : "hover:bg-[#FAFAFA]"
               }`}
             >

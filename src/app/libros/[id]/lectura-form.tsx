@@ -188,7 +188,7 @@ export function LecturaForm({
         <button
           type="submit"
           disabled={pending}
-          className="w-full rounded-full bg-[#5B3FE0] px-3 py-[10px] text-[13px] font-semibold leading-4 text-white transition hover:bg-[#4B32C4] disabled:opacity-50"
+          className="w-full rounded-full bg-[#5B3FE0] px-3 py-[10px] text-[13px] font-semibold leading-4 text-white transition active:scale-[0.97] hover:bg-[#4B32C4] disabled:opacity-50"
         >
           {pending ? "Guardando…" : "Guardar cambios"}
         </button>

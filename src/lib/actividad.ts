@@ -120,6 +120,36 @@ export async function buscarPortadas(
   return portadas;
 }
 
+// El autor, por lo mismo y de la misma manera (18-12-2026): las tarjetas de
+// Actividad enseñaban título sin autor, y al igualar todos los listados de
+// libros esa línea tenía que estar. Se pide a work_contributors con el cliente
+// del usuario y solo de las obras que RLS ya ha dejado pasar, para no tocar
+// las vistas ni su matriz de permisos.
+export async function buscarAutores(
+  supabase: SupabaseClient,
+  workIds: string[]
+): Promise<Map<string, string>> {
+  const unicos = [...new Set(workIds)];
+  if (unicos.length === 0) return new Map();
+
+  const { data } = await supabase
+    .from("work_contributors")
+    .select("work_id, position, persons ( name )")
+    .in("work_id", unicos)
+    .eq("role", "author")
+    .order("position", { ascending: true })
+    .returns<{ work_id: string; position: number; persons: { name: string } | null }[]>();
+
+  const autores = new Map<string, string>();
+  for (const fila of data ?? []) {
+    // El primero por posición: el orden lo pone la consulta.
+    if (!autores.has(fila.work_id) && fila.persons?.name) {
+      autores.set(fila.work_id, fila.persons.name);
+    }
+  }
+  return autores;
+}
+
 // Las vistas del feed tampoco llevan la foto del contacto, por lo mismo que
 // no llevan portada: se pide aparte a profiles, con el cliente del usuario y
 // solo de los actores que RLS ya ha dejado pasar. Devuelve rutas del bucket;

@@ -24,7 +24,7 @@ export function BuscarUsuarioForm() {
         <button
           type="submit"
           disabled={pending}
-          className="rounded-full bg-[#5B3FE0] px-4 py-2 font-medium text-white transition hover:bg-[#4B32C4] disabled:opacity-50"
+          className="rounded-full bg-[#5B3FE0] px-4 py-2 font-medium text-white transition active:scale-[0.97] hover:bg-[#4B32C4] disabled:opacity-50"
         >
           {pending ? "Buscando…" : "Buscar"}
         </button>
@@ -44,7 +44,7 @@ export function BuscarUsuarioForm() {
           >
             <button
               type="submit"
-              className="rounded-full bg-[#5B3FE0] px-3 py-2 text-sm font-medium text-white transition hover:bg-[#4B32C4]"
+              className="rounded-full bg-[#5B3FE0] px-3 py-2 text-sm font-medium text-white transition active:scale-[0.97] hover:bg-[#4B32C4]"
             >
               Enviar solicitud
             </button>

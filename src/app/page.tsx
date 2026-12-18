@@ -8,11 +8,18 @@ import { createClient } from "@/lib/supabase/server";
 import { fraunces } from "@/lib/fuentes";
 import { Pantalla } from "@/components/pantalla";
 import { BOTON_ACCION_LIBRO } from "@/components/botones";
-import { IconoCorazon, IconoLibro, IconoMas, IconoReloj } from "@/components/iconos";
+import { EnlaceAccion } from "@/components/boton-accion";
+import { FilaLibro } from "@/components/fila-libro";
+import { IconoCorazon, IconoMas, IconoReloj } from "@/components/iconos";
 import { LogoLibro } from "@/components/logo-libro";
 import { BotonGoogle } from "@/components/boton-google";
 import { EventoActividad } from "@/components/evento-actividad";
-import { buscarFotosDeActores, buscarPortadas, cargarEventos } from "@/lib/actividad";
+import {
+  buscarAutores,
+  buscarFotosDeActores,
+  buscarPortadas,
+  cargarEventos,
+} from "@/lib/actividad";
 import { firmarAvatares } from "@/lib/avatares";
 import {
   cargarReacciones,
@@ -122,8 +129,9 @@ async function Contenido() {
     eventos.map((ev) => ev.actor_username)
   );
   const firmadas = await firmarAvatares(supabase, [...fotos.values()]);
-  const [portadasFeed, reacciones, yaTengo] = await Promise.all([
+  const [portadasFeed, autoresFeed, reacciones, yaTengo] = await Promise.all([
     buscarPortadas(supabase, workIdsFeed),
+    buscarAutores(supabase, workIdsFeed),
     cargarReacciones(supabase, eventos, user.id),
     obrasEnMiBiblioteca(supabase, workIdsFeed, user.id),
   ]);
@@ -178,7 +186,7 @@ async function Contenido() {
           ) : (
             <ul className="flex flex-col gap-[10px]">
               {libros.map((libro) => (
-                <FilaLibro key={libro.id} obra={libro.works} terminar />
+                <Fila key={libro.id} obra={libro.works} terminar />
               ))}
             </ul>
           )}
@@ -193,7 +201,7 @@ async function Contenido() {
             />
             <ul className="flex flex-col gap-[10px]">
               {leidos.map((sesion) => (
-                <FilaLibro
+                <Fila
                   key={sesion.id}
                   obra={sesion.user_books?.works ?? null}
                   pie={pieDeLectura(sesion)}
@@ -220,6 +228,7 @@ async function Contenido() {
                   key={`${ev.kind}-${ev.event_id}`}
                   evento={ev}
                   portada={portadasFeed.get(ev.work_id) ?? null}
+                  autor={autoresFeed.get(ev.work_id) ?? null}
                   fotoActor={firmadas.get(fotos.get(ev.actor_username) ?? "") ?? null}
                   reacciones={reacciones.get(claveEvento(ev)) ?? sinReacciones()}
                   yo={yo}
@@ -268,7 +277,7 @@ function Titulo({ texto, href, enlace }: { texto: string; href: string; enlace: 
   );
 }
 
-function FilaLibro({
+function Fila({
   obra,
   pie,
   terminar = false,
@@ -285,42 +294,33 @@ function FilaLibro({
   const titulo = obra?.title_es || obra?.original_title;
 
   return (
-    // El marco pasa al <li> porque el atajo no puede ir dentro del enlace a la
-    // ficha: un <a> dentro de otro <a> es HTML inválido y rompe el teclado.
-    <li className="flex items-center gap-3 rounded-2xl border border-[#F3F4F6] px-[11px] py-3 transition hover:bg-gray-50">
-      <Link href={`/libros/${obra?.id}`} className="flex min-w-0 flex-1 items-center gap-3">
-        {portada ? (
-          // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
-          <img
-            src={portada}
-            alt=""
-            className="h-[70px] w-[50px] flex-none rounded-[6px] object-cover"
-          />
-        ) : (
-          <div className="flex h-[70px] w-[50px] flex-none items-center justify-center rounded-[6px] bg-[#EDE7FB] text-[#5B3FE0]">
-            <IconoLibro />
-          </div>
-        )}
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">{titulo}</p>
-          <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">
-            {autor || "Autor desconocido"}
-          </p>
-          {pie && <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">{pie}</p>}
-        </div>
-      </Link>
-
-      {terminar && obra?.id && (
-        <Link
-          href={`/libros/${obra.id}/leido`}
-          // La sección puede traer dos libros: sin el título, quien navega por
-          // enlaces oye "Lo he terminado" dos veces y no sabe cuál es cuál.
-          aria-label={titulo ? `He terminado «${titulo}»` : "Lo he terminado"}
-          className={`flex-none ${BOTON_ACCION_LIBRO}`}
-        >
-          Lo he terminado
-        </Link>
-      )}
+    // El marco va en el <li> porque el atajo no puede ir dentro del enlace a
+    // la ficha: un <a> dentro de otro <a> es HTML inválido y rompe el teclado.
+    <li className="rounded-2xl border border-[#F3F4F6] px-[11px] py-3">
+      <FilaLibro
+        href={`/libros/${obra?.id}`}
+        portada={portada}
+        titulo={titulo}
+        autor={autor}
+        extra={
+          pie ? (
+            <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">{pie}</p>
+          ) : undefined
+        }
+        acciones={
+          terminar && obra?.id ? (
+            <EnlaceAccion
+              href={`/libros/${obra.id}/leido`}
+              // La sección puede traer dos libros: sin el título, quien navega
+              // por enlaces oye "Lo he terminado" dos veces y no sabe cuál es.
+              aria-label={titulo ? `He terminado «${titulo}»` : "Lo he terminado"}
+              className={BOTON_ACCION_LIBRO}
+            >
+              Lo he terminado
+            </EnlaceAccion>
+          ) : undefined
+        }
+      />
     </li>
   );
 }

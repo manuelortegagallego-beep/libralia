@@ -84,7 +84,7 @@ export function CuentaForm({ username, email }: { username: string; email: strin
           <button
             type="submit"
             disabled={pending}
-            className="self-start rounded-full bg-red-700 px-4 py-2 font-medium text-white transition hover:bg-red-800 disabled:opacity-50"
+            className="self-start rounded-full bg-red-700 px-4 py-2 font-medium text-white transition active:scale-[0.97] hover:bg-red-800 disabled:opacity-50"
           >
             {pending ? 'Borrando…' : 'Borrar mi cuenta definitivamente'}
           </button>

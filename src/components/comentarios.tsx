@@ -111,7 +111,7 @@ export function Comentarios({
                   onClick={() => borrar(c)}
                   aria-label="Borrar comentario"
                   title="Borrar comentario"
-                  className="flex-none rounded-full px-[6px] text-[13px] leading-[18px] text-[#6B7280] transition hover:bg-[#F3F4F6] hover:text-[#2B2440]"
+                  className="flex-none rounded-full px-[6px] text-[13px] leading-[18px] text-[#6B7280] transition active:scale-[0.97] hover:bg-[#F3F4F6] hover:text-[#2B2440]"
                 >
                   ×
                 </button>
@@ -247,7 +247,7 @@ export function CajaComentario({
             type="button"
             onClick={publicar}
             disabled={texto.trim().length === 0}
-            className="rounded-full bg-[#5B3FE0] px-[11px] py-[5px] text-[11px] font-semibold leading-[14px] text-white transition hover:bg-[#4B32C4] disabled:opacity-40"
+            className="rounded-full bg-[#5B3FE0] px-[11px] py-[5px] text-[11px] font-semibold leading-[14px] text-white transition active:scale-[0.97] hover:bg-[#4B32C4] disabled:opacity-40"
           >
             Publicar
           </button>

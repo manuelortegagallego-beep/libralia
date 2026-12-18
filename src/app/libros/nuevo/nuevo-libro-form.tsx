@@ -178,7 +178,7 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
         <button
           type="submit"
           disabled={pending}
-          className="rounded-full bg-[#5B3FE0] px-4 py-3 font-medium text-white transition hover:bg-[#4B32C4] disabled:opacity-50"
+          className="rounded-full bg-[#5B3FE0] px-4 py-3 font-medium text-white transition active:scale-[0.97] hover:bg-[#4B32C4] disabled:opacity-50"
         >
           {pending ? 'Guardando…' : 'Guardar'}
         </button>

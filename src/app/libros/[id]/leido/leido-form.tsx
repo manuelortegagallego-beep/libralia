@@ -213,7 +213,7 @@ export function LeidoForm({
         <button
           type="submit"
           disabled={pending}
-          className="flex-1 rounded-full bg-[#5B3FE0] px-3 py-[10px] text-[13px] font-semibold leading-4 text-white transition hover:bg-[#4B32C4] disabled:opacity-50"
+          className="flex-1 rounded-full bg-[#5B3FE0] px-3 py-[10px] text-[13px] font-semibold leading-4 text-white transition active:scale-[0.97] hover:bg-[#4B32C4] disabled:opacity-50"
         >
           {pending ? "Guardando…" : esLeido ? "Guardar lectura" : "Guardar en mi biblioteca"}
         </button>
@@ -221,7 +221,7 @@ export function LeidoForm({
             Actividad, salir por la ficha del libro te deja perdido. */}
         <Link
           href={volver}
-          className="rounded-full border border-[#DAD2F8] px-4 py-[10px] text-xs font-semibold text-[#5B3FE0] transition hover:bg-[#EDE7FB]"
+          className="rounded-full border border-[#DAD2F8] px-4 py-[10px] text-xs font-semibold text-[#5B3FE0] transition active:scale-[0.97] hover:bg-[#EDE7FB]"
         >
           Cancelar
         </Link>

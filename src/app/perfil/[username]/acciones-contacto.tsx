@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { BotonEnvio } from "@/components/boton-accion";
 import {
   bloquearUsuario,
   eliminarContacto,
@@ -29,11 +30,11 @@ type Paso =
   | { tipo: "reportado" };
 
 const PILDORA =
-  "rounded-full border border-gray-200 px-3 py-2 text-sm font-medium text-[#2B2440] transition hover:bg-gray-50";
+  "rounded-full border border-gray-200 px-3 py-2 text-sm font-medium text-[#2B2440] transition active:scale-[0.97] hover:bg-gray-50";
 const PILDORA_SERIA =
-  "rounded-full border border-red-200 px-3 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50";
+  "rounded-full border border-red-200 px-3 py-2 text-sm font-medium text-red-700 transition active:scale-[0.97] hover:bg-red-50";
 const PILDORA_MORADA =
-  "rounded-full bg-[#5B3FE0] px-3 py-2 text-sm font-medium text-white transition hover:bg-[#4B32C4] disabled:opacity-50";
+  "rounded-full bg-[#5B3FE0] px-3 py-2 text-sm font-medium text-white transition active:scale-[0.97] hover:bg-[#4B32C4] disabled:opacity-50";
 
 export function AccionesContacto({
   targetId,
@@ -145,9 +146,7 @@ export function AccionesContacto({
           </p>
           <div className="flex gap-2">
             <form action={bloquearUsuario.bind(null, targetId, targetUsername)}>
-              <button type="submit" className={PILDORA_SERIA}>
-                Sí, bloquear
-              </button>
+              <BotonEnvio className={PILDORA_SERIA}>Sí, bloquear</BotonEnvio>
             </form>
             <button type="button" onClick={() => setPaso({ tipo: "botones" })} className={PILDORA}>
               No, gracias
@@ -175,9 +174,7 @@ function Confirmacion({
       <p className="text-sm text-gray-700">{texto}</p>
       <div className="flex gap-2">
         <form action={accion}>
-          <button type="submit" className={PILDORA_SERIA}>
-            {etiqueta}
-          </button>
+          <BotonEnvio className={PILDORA_SERIA}>{etiqueta}</BotonEnvio>
         </form>
         <button type="button" onClick={onCancelar} className={PILDORA}>
           Cancelar

@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
+import { BotonEnvio } from "./boton-accion";
 import { guardarAvatar, quitarAvatar } from "@/lib/avatar-actions";
 import {
   EXTENSION_AVATAR,
@@ -186,15 +187,14 @@ export function FotoPerfil({
 
         {mostrada && (
           <form action={quitarAvatar}>
-            <button
-              type="submit"
+            <BotonEnvio
               // La vista previa es local: sin borrarla, al quitar la foto se
               // seguiría viendo la que acabas de subir.
               onClick={() => setVistaPrevia(null)}
               className="w-fit text-[11px] leading-[14px] text-[#6B7280] underline"
             >
               Quitar foto
-            </button>
+            </BotonEnvio>
           </form>
         )}
 

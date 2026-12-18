@@ -7,7 +7,13 @@ import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
 import { EventoActividad } from "@/components/evento-actividad";
 import { BotonInvitar } from "@/components/boton-invitar";
 import { ListaNotificaciones } from "./lista-notificaciones";
-import { buscarFotosDeActores, buscarPortadas, cargarEventos } from "@/lib/actividad";
+import {
+  buscarAutores,
+  buscarFotosDeActores,
+  buscarPortadas,
+  cargarEventos,
+} from "@/lib/actividad";
+import { IrAlAncla } from "@/components/ir-al-ancla";
 import { firmarAvatares } from "@/lib/avatares";
 import {
   cargarReacciones,
@@ -101,8 +107,10 @@ async function Lista() {
   );
   const firmadas = await firmarAvatares(supabase, [...fotos.values()]);
 
-  const [portadas, reacciones, comentarios, yaTengo, { data: miPerfil }] = await Promise.all([
+  const [portadas, autores, reacciones, comentarios, yaTengo, { data: miPerfil }] =
+    await Promise.all([
     buscarPortadas(supabase, workIds),
+    buscarAutores(supabase, workIds),
     cargarReacciones(supabase, eventos, user.id),
     cargarComentarios(supabase, eventos),
     obrasEnMiBiblioteca(supabase, workIds, user.id),
@@ -125,11 +133,15 @@ async function Lista() {
       </div>
 
       <ul className="flex flex-col gap-[18px]">
+        {/* Volver de guardar a la tarjeta de la que saliste: el ancla llega
+            antes de que el <Suspense> haya pintado la lista. */}
+        <IrAlAncla />
         {eventos.map((ev) => (
           <EventoActividad
             key={`${ev.kind}-${ev.event_id}`}
             evento={ev}
             portada={portadas.get(ev.work_id) ?? null}
+            autor={autores.get(ev.work_id) ?? null}
             fotoActor={firmadas.get(fotos.get(ev.actor_username) ?? "") ?? null}
             reacciones={reacciones.get(claveEvento(ev)) ?? sinReacciones()}
             comentarios={comentarios.get(claveEvento(ev)) ?? []}

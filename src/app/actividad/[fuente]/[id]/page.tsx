@@ -6,7 +6,12 @@ import { createClient } from "@/lib/supabase/server";
 import { usuarioActual } from "@/lib/sesion";
 import { EstadoVacio, Pantalla } from "@/components/pantalla";
 import { EventoActividad } from "@/components/evento-actividad";
-import { buscarFotosDeActores, buscarPortadas, cargarEvento } from "@/lib/actividad";
+import {
+  buscarAutores,
+  buscarFotosDeActores,
+  buscarPortadas,
+  cargarEvento,
+} from "@/lib/actividad";
 import { firmarAvatares } from "@/lib/avatares";
 import { cargarReacciones, claveEvento, obrasEnMiBiblioteca, sinReacciones } from "@/lib/reacciones";
 import { cargarComentarios } from "@/lib/comentarios";
@@ -79,8 +84,10 @@ async function Hilo({ fuente, id }: { fuente: "alta" | "lectura"; id: string }) 
   const fotos = await buscarFotosDeActores(supabase, [evento.actor_username]);
   const firmadas = await firmarAvatares(supabase, [...fotos.values()]);
 
-  const [portadas, reacciones, comentarios, yaTengo, { data: miPerfil }] = await Promise.all([
+  const [portadas, autores, reacciones, comentarios, yaTengo, { data: miPerfil }] =
+    await Promise.all([
     buscarPortadas(supabase, [evento.work_id]),
+    buscarAutores(supabase, [evento.work_id]),
     cargarReacciones(supabase, [evento], user.id),
     cargarComentarios(supabase, [evento]),
     obrasEnMiBiblioteca(supabase, [evento.work_id], user.id),
@@ -98,6 +105,7 @@ async function Hilo({ fuente, id }: { fuente: "alta" | "lectura"; id: string }) 
       <EventoActividad
         evento={evento}
         portada={portadas.get(evento.work_id) ?? null}
+        autor={autores.get(evento.work_id) ?? null}
         fotoActor={firmadas.get(fotos.get(evento.actor_username) ?? "") ?? null}
         reacciones={reacciones.get(claveEvento(evento)) ?? sinReacciones()}
         comentarios={comentarios.get(claveEvento(evento)) ?? []}

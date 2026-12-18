@@ -13,8 +13,11 @@ import {
 } from "@/lib/contactos-actions";
 import { AccionesContacto } from "./acciones-contacto";
 import { actualizarEstado } from "@/lib/libros-actions";
-import { Estrellas, IconoLibro, IconoMas } from "@/components/iconos";
+import { Estrellas } from "@/components/iconos";
 import { BOTON_ACCION_LIBRO } from "@/components/botones";
+import { BotonEnvio, EnlaceAccion } from "@/components/boton-accion";
+import { FilaLibro } from "@/components/fila-libro";
+import { IrAlAncla } from "@/components/ir-al-ancla";
 import { Avatar } from "@/components/avatar";
 import { CaraPerfil } from "@/components/cara-perfil";
 import { firmarAvatar } from "@/lib/avatares";
@@ -354,8 +357,11 @@ async function Contenido({
         ) : visibles.length === 0 ? (
           <p className="text-gray-500">{seccion.vacio}</p>
         ) : (
-          <ul className="flex flex-col gap-3">
-            {visibles.map((libro) => {
+          <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
+            {/* Sin esto se vuelve de guardar al principio de la lista: el
+                ancla llega antes de que el <Suspense> haya pintado la fila. */}
+            <IrAlAncla />
+            {visibles.map((libro, indice) => {
               const estadoLabel = describeEstado(libro);
               const portada = libro.works?.editions?.find((e) => e.cover_url)?.cover_url;
               // Solo el primer autor: aquí se mira de pasada, no es la ficha.
@@ -373,42 +379,27 @@ async function Contenido({
                 .map((s) => s.rating)
                 .filter((r): r is number => typeof r === "number");
               const mejorNota = notas.length ? Math.max(...notas) : null;
+              const volver = `${rutaBase}#libro-${workId}`;
               return (
                 <li
                   key={libro.id}
                   id={`libro-${workId}`}
-                  className="scroll-mt-4 flex flex-col gap-1.5 rounded-2xl border border-gray-100 p-3"
+                  className={`scroll-mt-4 py-[11px] ${
+                    indice > 0 ? "border-t border-[#F3F4F6]" : ""
+                  }`}
                 >
-                  <div className="flex items-center gap-[10px]">
-                    {portada ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
-                      <img
-                        src={portada}
-                        alt=""
-                        className="h-[63px] w-[45px] flex-none rounded-[5px] object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-[63px] w-[45px] flex-none items-center justify-center rounded-[5px] bg-[#EDE7FB] text-[#5B3FE0]">
-                        <IconoLibro />
-                      </div>
-                    )}
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <Link
-                        href={`/libros/${workId}`}
-                        className="truncate text-[13px] font-bold leading-4 text-[#2B2440] hover:underline"
-                      >
-                        {libro.works?.title_es || libro.works?.original_title}
-                      </Link>
-                      <p className="truncate text-[11px] leading-[14px] text-[#6B7280]">
-                        {autor || "Autor desconocido"}
-                      </p>
-                      {/* En lugar del chip de estado va la valoración, en
-                          morado: la pestaña ya dice si es leído, pendiente o
-                          lo quiere, así que repetirlo en cada fila era ruido.
-                          El chip se queda SOLO para "Leyendo" y "Abandonado",
-                          que la pestaña "Sus lecturas" no distingue y no se
-                          deducen de ninguna otra cosa. */}
-                      {mejorNota !== null ? (
+                  <FilaLibro
+                    href={`/libros/${workId}`}
+                    portada={portada}
+                    titulo={libro.works?.title_es || libro.works?.original_title}
+                    autor={autor}
+                    // En lugar del chip de estado va la valoración, en morado:
+                    // la pestaña ya dice si es leído, pendiente o lo quiere,
+                    // así que repetirlo en cada fila era ruido. El chip se
+                    // queda SOLO para "Leyendo" y "Abandonado", que la pestaña
+                    // "Sus lecturas" no distingue.
+                    extra={
+                      mejorNota !== null ? (
                         <Estrellas valor={mejorNota} tam={12} />
                       ) : (
                         estadoLabel !== "Leído" &&
@@ -417,55 +408,57 @@ async function Contenido({
                             {estadoLabel}
                           </span>
                         )
-                      )}
-                    </div>
-                    {puedoAnadir && (
-                      <div className="flex flex-none flex-col items-end gap-[5px]">
-                        {/* Los dos vuelven a esta misma fila: estás mirando
-                            su estantería, y acabar en la ficha del libro te
-                            obliga a volver a buscar por dónde ibas. */}
-                        <Link
-                          href={`/libros/${workId}/leido?volver=${encodeURIComponent(
-                            `${rutaBase}#libro-${workId}`
-                          )}`}
-                          className={BOTON_ACCION_LIBRO}
-                        >
-                          Lo he leído
-                        </Link>
-                        <form action={actualizarEstado.bind(null, workId!)}>
-                          <input type="hidden" name="estado" value="lo_quiero" />
-                          <input
-                            type="hidden"
-                            name="volver"
-                            value={`${rutaBase}#libro-${workId}`}
-                          />
-                          <button
-                            type="submit"
+                      )
+                    }
+                    acciones={
+                      puedoAnadir ? (
+                        <>
+                          {/* Los dos vuelven a esta misma fila: estás mirando
+                              su estantería, y acabar en la ficha del libro te
+                              obliga a buscar otra vez por dónde ibas. */}
+                          <EnlaceAccion
+                            href={`/libros/${workId}/leido?volver=${encodeURIComponent(volver)}`}
                             className={BOTON_ACCION_LIBRO}
                           >
-                            <IconoMas />
-                            Me lo apunto
-                          </button>
-                        </form>
-                      </div>
-                    )}
-                  </div>
-                  {libro.reading_sessions.map((s) => (
-                    <div key={s.id} className="text-sm text-gray-600">
-                      {s.rating && <span>{describeRating(s.rating)} </span>}
-                      {s.review &&
-                        (s.contains_spoilers ? (
-                          <details className="inline">
-                            <summary className="inline cursor-pointer text-gray-500">
-                              Contiene spoilers · mostrar reseña
-                            </summary>
-                            <p className="mt-1 whitespace-pre-wrap text-gray-700">{s.review}</p>
-                          </details>
-                        ) : (
-                          <p className="mt-1 whitespace-pre-wrap text-gray-700">{s.review}</p>
-                        ))}
-                    </div>
-                  ))}
+                            Lo he leído
+                          </EnlaceAccion>
+                          <form action={actualizarEstado.bind(null, workId!)}>
+                            <input type="hidden" name="estado" value="lo_quiero" />
+                            <input type="hidden" name="volver" value={volver} />
+                            <BotonEnvio className={BOTON_ACCION_LIBRO}>
+                              Me lo apunto
+                            </BotonEnvio>
+                          </form>
+                        </>
+                      ) : undefined
+                    }
+                    // Solo las reseñas. Las estrellas grises que había aquí
+                    // repetían la valoración que ya pinta la fila dos líneas
+                    // más arriba, y en otro color.
+                    debajo={
+                      <>
+                        {libro.reading_sessions
+                          .filter((se) => se.review)
+                          .map((se) => (
+                            <div
+                              key={se.id}
+                              className="text-[11px] leading-[14px] text-[#555064]"
+                            >
+                              {se.contains_spoilers ? (
+                                <details>
+                                  <summary className="cursor-pointer text-[#6B7280]">
+                                    Contiene spoilers · mostrar reseña
+                                  </summary>
+                                  <p className="mt-1 whitespace-pre-wrap">«{se.review}»</p>
+                                </details>
+                              ) : (
+                                <p className="whitespace-pre-wrap">«{se.review}»</p>
+                              )}
+                            </div>
+                          ))}
+                      </>
+                    }
+                  />
                 </li>
               );
             })}
@@ -476,30 +469,18 @@ async function Contenido({
   );
 }
 
-function describeRating(rating: number): string {
-  const llenas = Math.floor(rating);
-  const media = rating % 1 !== 0;
-  return "★".repeat(llenas) + (media ? "½" : "");
-}
-
 function BotonPrimario({ children }: { children: React.ReactNode }) {
   return (
-    <button
-      type="submit"
-      className="rounded-full bg-[#5B3FE0] px-3 py-2 text-sm font-medium text-white transition hover:bg-[#4B32C4]"
-    >
+    <BotonEnvio className="rounded-full bg-[#5B3FE0] px-3 py-2 text-sm font-medium text-white hover:bg-[#4B32C4]">
       {children}
-    </button>
+    </BotonEnvio>
   );
 }
 
 function BotonSecundario({ children }: { children: React.ReactNode }) {
   return (
-    <button
-      type="submit"
-      className="rounded-full border border-gray-200 px-3 py-2 text-sm font-medium text-[#2B2440] hover:bg-gray-50"
-    >
+    <BotonEnvio className="rounded-full border border-gray-200 px-3 py-2 text-sm font-medium text-[#2B2440] hover:bg-gray-50">
       {children}
-    </button>
+    </BotonEnvio>
   );
 }

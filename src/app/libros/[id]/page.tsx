@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { BotonEnvio } from "@/components/boton-accion";
 import {
   actualizarEstado,
   actualizarVisibilidadWishlist,
@@ -448,12 +449,9 @@ function QuitarForm({ workId, tieneLecturas }: { workId: string; tieneLecturas: 
             : "El libro saldrá de tu biblioteca. Puedes volver a añadirlo cuando quieras."}
         </p>
         <form action={eliminarDeBiblioteca.bind(null, workId)}>
-          <button
-            type="submit"
-            className="rounded-full border border-red-200 px-3 py-[7px] text-[11px] font-semibold leading-[14px] text-red-600 transition hover:bg-red-50"
-          >
+          <BotonEnvio className="rounded-full border border-red-200 px-3 py-[7px] text-[11px] font-semibold leading-[14px] text-red-600 hover:bg-red-50">
             Sí, quitarlo
-          </button>
+          </BotonEnvio>
         </form>
       </div>
     </details>
@@ -462,7 +460,7 @@ function QuitarForm({ workId, tieneLecturas }: { workId: string; tieneLecturas: 
 
 // Chip de estado de la ficha: lila el que tienes puesto, contorno los demás.
 function clasesChip(activa: boolean): string {
-  return `rounded-full px-[10px] py-[6px] text-[11px] font-semibold leading-[14px] transition ${
+  return `rounded-full px-[10px] py-[6px] text-[11px] font-semibold leading-[14px] transition active:scale-[0.97] ${
     activa
       ? "bg-[#EDE7FB] text-[#5B3FE0]"
       : "border border-[#F3F4F6] text-[#6B7280] hover:bg-gray-50"
@@ -494,15 +492,15 @@ function EstadoForm({
   return (
     <form action={actualizarEstado.bind(null, workId)}>
       <input type="hidden" name="estado" value={estado} />
-      <button type="submit" aria-pressed={activa} className={clasesChip(activa)}>
+      <BotonEnvio aria-pressed={activa} className={clasesChip(activa)}>
         {etiqueta}
-      </button>
+      </BotonEnvio>
     </form>
   );
 }
 
 const BOTON_SECUNDARIO =
-  "rounded-full border border-[#DAD2F8] px-3 py-1 text-[11px] font-semibold text-[#5B3FE0] transition hover:bg-[#EDE7FB]";
+  "rounded-full border border-[#DAD2F8] px-3 py-1 text-[11px] font-semibold text-[#5B3FE0] transition active:scale-[0.97] hover:bg-[#EDE7FB]";
 
 function WishlistVisibilidadForm({
   workId,
@@ -540,9 +538,9 @@ function EstadoLecturaForm({
 }) {
   return (
     <form action={cambiarEstadoLectura.bind(null, workId, estado)}>
-      <button type="submit" aria-pressed={activa} className={clasesChip(activa)}>
+      <BotonEnvio aria-pressed={activa} className={clasesChip(activa)}>
         {etiqueta}
-      </button>
+      </BotonEnvio>
     </form>
   );
 }
@@ -566,9 +564,9 @@ function GenerosForm({ workId, pendientes }: { workId: string; pendientes: Gener
           </label>
         ))}
       </div>
-      <button type="submit" className={`w-fit ${BOTON_SECUNDARIO}`}>
+      <BotonEnvio className={`w-fit ${BOTON_SECUNDARIO}`}>
         Guardar categorías
-      </button>
+      </BotonEnvio>
     </form>
   );
 }

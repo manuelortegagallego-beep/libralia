@@ -128,7 +128,7 @@ export function BotonPrincipal({
   return (
     <Link
       href={href}
-      className="inline-flex items-center justify-center gap-[5px] rounded-full bg-[#5B3FE0] px-4 py-[10px] text-xs font-semibold leading-[15px] text-white transition hover:bg-[#4B32C4]"
+      className="inline-flex items-center justify-center gap-[5px] rounded-full bg-[#5B3FE0] px-4 py-[10px] text-xs font-semibold leading-[15px] text-white transition active:scale-[0.97] hover:bg-[#4B32C4]"
     >
       {icono && <IconoMas />}
       {children}

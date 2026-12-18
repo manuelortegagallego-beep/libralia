@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { BotonPrincipal, EstadoVacio } from "@/components/pantalla";
-import { IconoLibro } from "@/components/iconos";
+import { FilaLibro } from "@/components/fila-libro";
 import { BOTON_ACCION_LIBRO } from "@/components/botones";
+import { BotonEnvio, EnlaceAccion } from "@/components/boton-accion";
 import { actualizarEstado } from "@/lib/libros-actions";
 import { buscarPortadas } from "@/lib/actividad";
 import { obrasEnMiBiblioteca } from "@/lib/reacciones";
@@ -90,70 +90,41 @@ export async function LecturasDeContactos() {
             <li
               key={libro.workId}
               id={libro.workId}
-              className={`scroll-mt-4 flex flex-col gap-[8px] py-[11px] ${
-                i > 0 ? "border-t border-[#F3F4F6]" : ""
-              }`}
+              className={`py-[11px] ${i > 0 ? "border-t border-[#F3F4F6]" : ""}`}
             >
-              <div className="flex items-start gap-[10px]">
-                <Link href={`/libros/${libro.workId}`} className="flex-none" tabIndex={-1}>
-                  {portada ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
-                    <img
-                      src={portada}
-                      alt=""
-                      className="h-[56px] w-[40px] rounded-[5px] object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-[56px] w-[40px] items-center justify-center rounded-[5px] bg-[#EDE7FB] text-[#5B3FE0]">
-                      <IconoLibro className="h-4 w-4" />
-                    </div>
-                  )}
-                </Link>
-
-                <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
-                  <Link
-                    href={`/libros/${libro.workId}`}
-                    className="truncate text-[13px] font-bold leading-4 text-[#2B2440] hover:underline"
-                  >
-                    {libro.titulo}
-                  </Link>
-                  {libro.autor && (
-                    <p className="truncate text-[11px] leading-[14px] text-[#6B7280]">
-                      {libro.autor}
-                    </p>
-                  )}
+              <FilaLibro
+                href={`/libros/${libro.workId}`}
+                portada={portada}
+                titulo={libro.titulo}
+                autor={libro.autor}
+                extra={
                   <p className="text-[11px] font-semibold leading-[14px] text-[#5B3FE0]">
                     {libro.cuantos === 1
                       ? "1 contacto lo ha leído"
                       : `${libro.cuantos} contactos lo han leído`}
                   </p>
-                </div>
-              </div>
-
-              {!yaTengo.has(libro.workId) && (
-                <div className="flex flex-wrap items-center gap-[6px]">
-                  {/* Los dos vuelven aquí, no a la ficha del libro: se está
-                      recorriendo una lista y sacar de ella a quien añade un
-                      libro obliga a volver a encontrar dónde estaba. */}
-                  <Link
-                    href={`/libros/${libro.workId}/leido?volver=${VOLVER}`}
-                    className={BOTON_ACCION_LIBRO}
-                  >
-                    Lo he leído
-                  </Link>
-                  <form action={actualizarEstado.bind(null, libro.workId)}>
-                    <input type="hidden" name="estado" value="lo_quiero" />
-                    <input
-                      type="hidden"
-                      name="volver"
-                      value={RUTA_VOLVER}
-                    />
-                    <button type="submit" className={BOTON_ACCION_LIBRO}>
-                      Me lo apunto
-                    </button>
-                  </form>
-                </div>
-              )}
+                }
+                acciones={
+                  yaTengo.has(libro.workId) ? undefined : (
+                    <>
+                      {/* Los dos vuelven aquí, no a la ficha del libro: se
+                          está recorriendo una lista y sacar de ella a quien
+                          añade un libro obliga a buscar otra vez dónde iba. */}
+                      <EnlaceAccion
+                        href={`/libros/${libro.workId}/leido?volver=${VOLVER}`}
+                        className={BOTON_ACCION_LIBRO}
+                      >
+                        Lo he leído
+                      </EnlaceAccion>
+                      <form action={actualizarEstado.bind(null, libro.workId)}>
+                        <input type="hidden" name="estado" value="lo_quiero" />
+                        <input type="hidden" name="volver" value={RUTA_VOLVER} />
+                        <BotonEnvio className={BOTON_ACCION_LIBRO}>Me lo apunto</BotonEnvio>
+                      </form>
+                    </>
+                  )
+                }
+              />
             </li>
           );
         })}

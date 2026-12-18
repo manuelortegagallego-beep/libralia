@@ -8,13 +8,8 @@ import { FotoPerfil } from '@/components/foto-perfil'
 import { Avatar } from '@/components/avatar'
 import { firmarAvatar } from '@/lib/avatares'
 import { Pantalla, tabsPerfil } from '@/components/pantalla'
-import {
-  Estrellas,
-  IconoAtras,
-  IconoChevron,
-  IconoLapiz,
-  IconoLibro,
-} from '@/components/iconos'
+import { FilaLibro } from '@/components/fila-libro'
+import { Estrellas, IconoAtras, IconoLapiz } from '@/components/iconos'
 
 export const instant = false
 
@@ -65,11 +60,18 @@ type FilaPuntuada = {
       original_title: string
       title_es: string | null
       editions: { cover_url: string | null }[]
+      work_contributors: Contribuidor[]
     } | null
   } | null
 }
 
-type LibroFavorito = { workId: string; titulo: string; nota: number; portada: string | null }
+type LibroFavorito = {
+  workId: string
+  titulo: string
+  autor: string | null
+  nota: number
+  portada: string | null
+}
 
 type FilaAutor = { works: { work_contributors: Contribuidor[] } | null }
 
@@ -180,7 +182,7 @@ async function Contenido({ editando }: { editando: boolean }) {
   const { data: puntuadas } = await supabase
     .from('reading_sessions')
     .select(
-      'rating, finished_on, user_books!inner ( works ( id, original_title, title_es, editions ( cover_url ) ) )'
+      'rating, finished_on, user_books!inner ( works ( id, original_title, title_es, editions ( cover_url ), work_contributors ( role, position, persons ( name ) ) ) )'
     )
     .eq('user_id', user.id)
     .not('rating', 'is', null)
@@ -195,6 +197,10 @@ async function Contenido({ editando }: { editando: boolean }) {
       mejorPorObra.set(obra.id, {
         workId: obra.id,
         titulo: obra.title_es || obra.original_title,
+        autor:
+          (obra.work_contributors ?? [])
+            .filter((c) => c.role === 'author')
+            .sort((a, b) => a.position - b.position)[0]?.persons?.name ?? null,
         nota: s.rating,
         portada: obra.editions?.find((e) => e.cover_url)?.cover_url ?? null,
       })
@@ -303,31 +309,17 @@ async function Contenido({ editando }: { editando: boolean }) {
           </h2>
           <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
             {librosFavoritos.map((libro, i) => (
-              <li key={libro.workId} className={i > 0 ? 'border-t border-[#F3F4F6]' : undefined}>
-                <Link
+              <li
+                key={libro.workId}
+                className={`py-[9px] ${i > 0 ? 'border-t border-[#F3F4F6]' : ''}`}
+              >
+                <FilaLibro
                   href={`/libros/${libro.workId}`}
-                  className="flex items-center gap-[10px] py-[9px] transition hover:opacity-80"
-                >
-                  {libro.portada ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
-                    <img
-                      src={libro.portada}
-                      alt=""
-                      className="h-[56px] w-[40px] flex-none rounded-[5px] object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-[56px] w-[40px] flex-none items-center justify-center rounded-[5px] bg-[#EDE7FB] text-[#5B3FE0]">
-                      <IconoLibro className="h-4 w-4" />
-                    </div>
-                  )}
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <p className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
-                      {libro.titulo}
-                    </p>
-                    <Estrellas valor={libro.nota} />
-                  </div>
-                  <IconoChevron className="h-[15px] w-[15px] flex-none text-[#6B7280]" />
-                </Link>
+                  portada={libro.portada}
+                  titulo={libro.titulo}
+                  autor={libro.autor}
+                  extra={<Estrellas valor={libro.nota} />}
+                />
               </li>
             ))}
           </ul>
@@ -384,35 +376,16 @@ async function Contenido({ editando }: { editando: boolean }) {
               return (
                 <li
                   key={libro.id}
-                  className={indice > 0 ? 'border-t border-[#F3F4F6]' : undefined}
+                  className={`py-[9px] ${indice > 0 ? 'border-t border-[#F3F4F6]' : ''}`}
                 >
-                  <Link
+                  <FilaLibro
                     href={`/libros/${libro.works?.id}`}
-                    className="flex items-center gap-[10px] py-[9px] transition hover:opacity-80"
-                  >
-                    {portada ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
-                      <img
-                        src={portada}
-                        alt=""
-                        className="h-[56px] w-[40px] flex-none rounded-[5px] object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-[56px] w-[40px] flex-none items-center justify-center rounded-[5px] bg-[#EDE7FB] text-[#5B3FE0]">
-                        <IconoLibro className="h-4 w-4" />
-                      </div>
-                    )}
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <p className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
-                        {libro.works?.title_es || libro.works?.original_title}
-                      </p>
-                      <p className="truncate text-[11px] leading-[14px] text-[#6B7280]">
-                        {autor || 'Autor desconocido'}
-                        {libro.works?.first_year ? ` · ${libro.works.first_year}` : ''}
-                      </p>
-                    </div>
-                    <IconoChevron className="h-[15px] w-[15px] flex-none text-[#6B7280]" />
-                  </Link>
+                    portada={portada}
+                    titulo={libro.works?.title_es || libro.works?.original_title}
+                    autor={[autor || 'Autor desconocido', libro.works?.first_year]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  />
                 </li>
               )
             })}

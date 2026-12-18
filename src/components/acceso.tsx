@@ -123,4 +123,4 @@ export const CAMPO_ACCESO =
 export const ETIQUETA_ACCESO =
   "text-[13px] font-semibold leading-4 text-[#2B2440]";
 export const BOTON_ACCESO =
-  "w-full rounded-full px-3 py-[15px] text-center text-sm font-semibold leading-[17px] transition disabled:opacity-50";
+  "w-full rounded-full px-3 py-[15px] text-center text-sm font-semibold leading-[17px] transition active:scale-[0.97] disabled:opacity-50";
