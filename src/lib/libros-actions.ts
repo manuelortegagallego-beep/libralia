@@ -250,12 +250,27 @@ export async function actualizarVisibilidadWishlist(workId: string, formData: Fo
 
 // --- Leyendo / Abandonado (gestionan reading_sessions directamente) --------
 
-async function obtenerOCrearUserBook(workId: string, userId: string) {
+// `estadoInicial` solo lo usa quien va a registrar una lectura TERMINADA a
+// continuación: así la fila nace ya en 'read' y el trigger de la base puede
+// ver, en el insert, que el alta y la lectura son el mismo hecho y marcar esa
+// alta como redundante para no publicarla dos veces (CLAUDE.md §4.18). Sin
+// esto la fila nacía en 'to_read' y pasaba a 'read' por `sync_book_status`,
+// que es un update y llega tarde. Quien NO escribe la columna de difusión es
+// la app: eso lo sigue decidiendo la base, en un solo sitio.
+async function obtenerOCrearUserBook(
+  workId: string,
+  userId: string,
+  estadoInicial?: 'read'
+) {
   const supabase = await createClient()
   const { data } = await supabase
     .from('user_books')
     .upsert(
-      { user_id: userId, work_id: workId },
+      {
+        user_id: userId,
+        work_id: workId,
+        ...(estadoInicial ? { reading_status: estadoInicial } : {}),
+      },
       { onConflict: 'user_id,work_id' }
     )
     .select('id, visibility')
@@ -407,7 +422,7 @@ export async function registrarLectura(
     redirect('/login')
   }
 
-  const userBook = await obtenerOCrearUserBook(workId, user.id)
+  const userBook = await obtenerOCrearUserBook(workId, user.id, 'read')
   if (!userBook) {
     return { error: 'No se ha podido guardar la lectura. Inténtalo de nuevo.' }
   }

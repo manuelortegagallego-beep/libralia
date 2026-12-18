@@ -52,10 +52,38 @@ async function Contenido({
 
   const { data: userBook } = await supabase
     .from("user_books")
-    .select("visibility, reading_status")
+    .select("id, visibility, reading_status")
     .eq("work_id", workId)
     .eq("user_id", user.id)
     .maybeSingle();
+
+  // ¿Esto va a ser una relectura? Lo es si el libro ya tiene alguna lectura
+  // TERMINADA y ninguna abierta: `registrarLectura` cierra la abierta si la
+  // hay, y si no, abre una nueva (así se registran las relecturas, §5.10).
+  // Hasta hoy nada lo decía, y volver a pasar por aquí añadía una lectura
+  // más sin avisar — pasó en la beta, con dos "Terminó de leer" del mismo
+  // libro con 25 segundos de diferencia en el feed de los contactos.
+  let relecturaDesde: string | null | undefined;
+  if (userBook) {
+    const { data: sesiones } = await supabase
+      .from("reading_sessions")
+      .select("outcome, finished_on")
+      .eq("user_book_id", userBook.id)
+      .order("created_at", { ascending: false });
+    const hayAbierta = (sesiones ?? []).some((se) => se.outcome === "reading");
+    const terminadas = (sesiones ?? []).filter((se) => se.outcome === "finished");
+    if (!hayAbierta && terminadas.length > 0) {
+      // `undefined` = no es relectura. `null` = lo es, pero sin fecha, que
+      // es un caso corriente desde que la fecha de fin es opcional (§5.7).
+      relecturaDesde = terminadas[0].finished_on
+        ? new Date(`${terminadas[0].finished_on}T00:00:00`).toLocaleDateString("es-ES", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+          })
+        : null;
+    }
+  }
 
   let maxVisibilidad: "private" | "contacts" | "public" = "private";
   if (userBook) {
@@ -87,6 +115,8 @@ async function Contenido({
         // decir "lo he terminado". En los demás casos se sigue guardando
         // sin fecha salvo que se diga (§5.7).
         conFechaPorDefecto={userBook?.reading_status === "reading"}
+        esRelectura={relecturaDesde !== undefined}
+        relecturaDesde={relecturaDesde ?? null}
       />
     </>
   );

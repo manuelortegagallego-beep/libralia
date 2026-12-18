@@ -29,6 +29,8 @@ export function LeidoForm({
   avisarEvento,
   volver,
   conFechaPorDefecto = false,
+  esRelectura = false,
+  relecturaDesde = null,
 }: {
   workId: string;
   titulo: string;
@@ -47,6 +49,13 @@ export function LeidoForm({
   // ahí lo acabas de terminar, así que la fecha se sabe. Desde los demás
   // sitios se sigue guardando sin fecha salvo que se diga lo contrario.
   conFechaPorDefecto?: boolean;
+  // Este libro ya tiene una lectura terminada, así que lo que se guarde aquí
+  // será una lectura MÁS, no una corrección de la anterior. Hay que decirlo:
+  // el formulario es el mismo y no se distinguía de marcar el libro por
+  // primera vez.
+  esRelectura?: boolean;
+  // Cuándo terminó la anterior, ya en texto. Null si se guardó sin fecha.
+  relecturaDesde?: string | null;
 }) {
   const action = registrarLectura.bind(null, workId);
   const [state, formAction, pending] = useActionState(action, undefined);
@@ -64,10 +73,23 @@ export function LeidoForm({
     <form action={formAction} className="flex flex-col gap-[13px]">
       <div className="flex flex-col gap-[5px]">
         <p className="text-[13px] leading-4 text-[#6B7280]">
-          {esLeido ? "Marcar como leído" : "Guardar en tu biblioteca"}
+          {!esLeido
+            ? "Guardar en tu biblioteca"
+            : esRelectura
+              ? "Añadir una relectura"
+              : "Marcar como leído"}
         </p>
         <h1 className="text-[25px] font-bold leading-[31px] text-[#2B2440]">{titulo}</h1>
       </div>
+
+      {esLeido && esRelectura && (
+        <p className="rounded-xl bg-[#F6F0FF] px-[11px] py-[9px] text-[11px] leading-[15px] text-[#554369]">
+          Ya habías leído este libro
+          {relecturaDesde ? ` y lo terminaste el ${relecturaDesde}` : ""}. Esto se
+          guardará como una lectura nueva: la anterior se queda como está, con su
+          valoración y su reseña.
+        </p>
+      )}
 
       <input type="hidden" name="volver" value={volver} />
       {avisarFuente && avisarEvento && (
@@ -215,7 +237,13 @@ export function LeidoForm({
           disabled={pending}
           className="flex-1 rounded-full bg-[#5B3FE0] px-3 py-[10px] text-[13px] font-semibold leading-4 text-white transition active:scale-[0.97] hover:bg-[#4B32C4] disabled:opacity-50"
         >
-          {pending ? "Guardando…" : esLeido ? "Guardar lectura" : "Guardar en mi biblioteca"}
+          {pending
+            ? "Guardando…"
+            : !esLeido
+              ? "Guardar en mi biblioteca"
+              : esRelectura
+                ? "Guardar relectura"
+                : "Guardar lectura"}
         </button>
         {/* Cancelar devuelve al mismo sitio que guardar: si te ha traído
             Actividad, salir por la ficha del libro te deja perdido. */}

@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(92);
+select plan(97);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -289,9 +289,14 @@ select is(current_setting('test.err'), '23514', '22. Nadie puede reportarse a s√
 update public.profiles set share_activity = true where id = '00000000-0000-0000-0000-00000000000b';
 insert into public.works (id, original_title) values
   ('10000000-0000-0000-0000-000000000005', 'Libro de Bob');
+-- Nace 'to_read' y la lectura de abajo lo pasa a 'read', que es el caso real
+-- de "lo tenia pendiente y lo he leido": ahi SI hay dos hechos y dos eventos.
+-- Antes nacia ya 'read', y desde el 18-12-2026 eso marca el alta como
+-- redundante y no se publica (casos 93-97), con lo que este bloque dejaria de
+-- probar lo que quiere probar.
 insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility, shared_to_feed) values
   ('b0000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-00000000000b',
-   '10000000-0000-0000-0000-000000000005', 'read', 'owned', 'contacts', true);
+   '10000000-0000-0000-0000-000000000005', 'to_read', 'owned', 'contacts', true);
 insert into public.reading_sessions (id, user_book_id, user_id, finished_on, outcome, rating, visibility, shared_to_feed) values
   ('c0000000-0000-0000-0000-000000000004', 'b0000000-0000-0000-0000-000000000005',
    '00000000-0000-0000-0000-00000000000b', '2026-05-01', 'finished', 4, 'contacts', true);
@@ -1071,9 +1076,12 @@ insert into public.works (id, original_title) values
   ('10000000-0000-0000-0000-000000000009', 'Libro del toggle');
 
 -- 83. Un libro para contactos nace compartido, sin que nadie lo confirme.
+-- Nace 'to_read' y no 'read' como hasta el 18-12-2026: un alta que entra ya
+-- leida es redundante y no se publica (casos 93-97), asi que con 'read' este
+-- caso probaria la regla nueva en vez de la suya.
 insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility) values
   ('b0000000-0000-0000-0000-000000000090', '00000000-0000-0000-0000-00000000000a',
-   '10000000-0000-0000-0000-000000000009', 'read', 'owned', 'contacts');
+   '10000000-0000-0000-0000-000000000009', 'to_read', 'owned', 'contacts');
 select is((select shared_to_feed from public.user_books
   where id = 'b0000000-0000-0000-0000-000000000090'), true,
   '83. Un libro para contactos nace con shared_to_feed = true');
@@ -1160,6 +1168,66 @@ do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000
 do $$ begin perform set_config('test.n', (select count(*) from public.reports)::text, true); end $$;
 reset role;
 select is(current_setting('test.n')::int, 0, '92. La tabla reports sigue devolviendo 0 filas por la v√≠a normal');
+
+-- ---------------------------------------------------------------------
+-- 93-97. El alta de un libro que entra ya leido no se publica (18-12-2026).
+-- Un solo hecho escrito en dos tablas sacaba DOS tarjetas seguidas de la
+-- misma obra en el feed. Se marca al nacer y lo lee la misma regla que ya
+-- decidia shared_to_feed: sigue habiendo un solo dueno de esa columna.
+-- Esto es DIFUSION, no permiso: ninguna politica cambia.
+-- ---------------------------------------------------------------------
+
+insert into public.works (id, original_title) values
+  ('10000000-0000-0000-0000-000000000010', 'Libro que entra leido'),
+  ('10000000-0000-0000-0000-000000000011', 'Libro que entra pendiente');
+
+-- 93. El alta nace marcada y sin compartir, aunque sea para contactos.
+insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility) values
+  ('b0000000-0000-0000-0000-000000000093', '00000000-0000-0000-0000-00000000000a',
+   '10000000-0000-0000-0000-000000000010', 'read', 'owned', 'contacts');
+select is((select alta_redundante and not shared_to_feed from public.user_books
+  where id = 'b0000000-0000-0000-0000-000000000093'), true,
+  '93. Un alta que entra ya leida nace marcada y sin compartir');
+
+-- 94. Y su lectura si se comparte: el hecho se cuenta una vez, no ninguna.
+insert into public.reading_sessions (id, user_book_id, user_id, finished_on, outcome, rating, visibility) values
+  ('c0000000-0000-0000-0000-000000000093', 'b0000000-0000-0000-0000-000000000093',
+   '00000000-0000-0000-0000-00000000000a', '2026-06-01', 'finished', 4, 'contacts');
+select is((select shared_to_feed from public.reading_sessions
+  where id = 'c0000000-0000-0000-0000-000000000093'), true,
+  '94. La lectura de ese libro si se comparte');
+
+-- 95. EL CASO QUE DE VERDAD IMPORTA: tocar el toggle de visibilidad no
+-- resucita el alta duplicada. Sin la marca, el trigger de compartir volveria
+-- a poner shared_to_feed = true al salir de privado, y la tarjeta reaparecia
+-- en el feed de los contactos por haber cambiado quien lo ve.
+update public.user_books set visibility = 'private'
+  where id = 'b0000000-0000-0000-0000-000000000093';
+update public.user_books set visibility = 'contacts'
+  where id = 'b0000000-0000-0000-0000-000000000093';
+select is((select shared_to_feed from public.user_books
+  where id = 'b0000000-0000-0000-0000-000000000093'), false,
+  '95. El toggle de visibilidad no resucita el alta redundante');
+
+-- 96. Y no es retroactivo: lo que entro como pendiente sigue publicado
+-- aunque se lea despues. Son dos hechos en dos momentos.
+insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility) values
+  ('b0000000-0000-0000-0000-000000000096', '00000000-0000-0000-0000-00000000000a',
+   '10000000-0000-0000-0000-000000000011', 'to_read', 'owned', 'contacts');
+insert into public.reading_sessions (id, user_book_id, user_id, finished_on, outcome, visibility) values
+  ('c0000000-0000-0000-0000-000000000096', 'b0000000-0000-0000-0000-000000000096',
+   '00000000-0000-0000-0000-00000000000a', '2026-06-02', 'finished', 'contacts');
+select is((select not alta_redundante and shared_to_feed from public.user_books
+  where id = 'b0000000-0000-0000-0000-000000000096'), true,
+  '96. Leer despues un libro que entro pendiente no despublica su alta');
+
+-- 97. La marca es inmutable: no se puede encender ni apagar a mano, porque
+-- cuenta COMO entro el libro y eso ya no cambia.
+update public.user_books set alta_redundante = false
+  where id = 'b0000000-0000-0000-0000-000000000093';
+select is((select alta_redundante from public.user_books
+  where id = 'b0000000-0000-0000-0000-000000000093'), true,
+  '97. La marca no se puede cambiar con un update');
 
 select * from finish();
 rollback;
