@@ -10,6 +10,7 @@ import { Pantalla } from "@/components/pantalla";
 import { BOTON_ACCION_LIBRO } from "@/components/botones";
 import { EnlaceAccion } from "@/components/boton-accion";
 import { FilaLibro } from "@/components/fila-libro";
+import { InstalarApp } from "@/components/instalar-app";
 import { IconoCorazon, IconoMas, IconoReloj } from "@/components/iconos";
 import { LogoLibro } from "@/components/logo-libro";
 import { BotonGoogle } from "@/components/boton-google";
@@ -89,9 +90,18 @@ async function Contenido() {
   const OBRA =
     "id, original_title, title_es, editions ( cover_url ), work_contributors ( role, position, persons ( name ) )";
 
-  const [{ data: profile }, { data: enCurso }, { data: terminadas }, eventos] =
+  const [{ data: profile }, { count: misLibros }, { data: enCurso }, { data: terminadas }, eventos] =
     await Promise.all([
       supabase.from("profiles").select("username, display_name").eq("id", user.id).single(),
+      // Solo el recuento (`head`), que es lo que decide si se invita a
+      // instalar la app: un libro "pendiente" no sale ni en "Estás leyendo"
+      // ni en "Últimos leídos", así que mirar esas dos listas daría por vacía
+      // una biblioteca que no lo está. Va dentro del mismo Promise.all, así
+      // que no añade espera.
+      supabase
+        .from("user_books")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id),
       supabase
         .from("user_books")
         .select(`id, updated_at, works ( ${OBRA} )`)
@@ -123,6 +133,12 @@ async function Contenido() {
   const nombre = profile?.display_name || profile?.username;
   const libros = enCurso ?? [];
   const leidos = terminadas ?? [];
+  // La invitación a instalar no se le enseña a quien acaba de llegar: un
+  // icono que abre una app vacía no invita a volver, y el alta es el momento
+  // más frágil del embudo. Espera a que haya algo dentro —un libro propio o
+  // movimiento del círculo—, que es cuando volver tiene premio. Sale de lo que
+  // ya se ha consultado para la portada: ni una consulta más.
+  const tieneAlgo = (misLibros ?? 0) > 0 || eventos.length > 0;
   const workIdsFeed = eventos.map((ev) => ev.work_id);
   const fotos = await buscarFotosDeActores(
     supabase,
@@ -172,6 +188,8 @@ async function Contenido() {
             className="h-[120px] w-[174px] flex-none object-contain"
           />
         </section>
+
+        {tieneAlgo && <InstalarApp modo="banner" />}
 
         <section className="flex flex-col gap-[11px]">
           <Titulo texto="Estás leyendo" href="/biblioteca" enlace="Ver biblioteca" />

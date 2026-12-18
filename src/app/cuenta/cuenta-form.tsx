@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useActionState } from 'react'
 import { borrarCuenta } from '@/lib/cuenta-actions'
 import { logout } from '@/lib/auth-actions'
+import { InstalarApp } from '@/components/instalar-app'
 
 export function CuentaForm({ username, email }: { username: string; email: string }) {
   const [state, action, pending] = useActionState(borrarCuenta, undefined)
@@ -37,6 +38,11 @@ export function CuentaForm({ username, email }: { username: string; email: strin
           Cambiar mi contraseña
         </Link>
       </section>
+
+      {/* Entrada permanente: el banner de Inicio se puede descartar, y en
+          iPhone no hay botón que valga, así que tiene que haber un sitio fijo
+          donde buscarlo. */}
+      <InstalarApp modo="ajustes" />
 
       <section className="flex flex-col gap-2 border-t border-gray-100 pt-6">
         <h2 className="text-lg font-medium text-[#2B2440]">Exportar mis datos</h2>

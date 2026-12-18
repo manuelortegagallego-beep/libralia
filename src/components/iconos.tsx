@@ -353,3 +353,44 @@ export function IconoCopiar({ className = "h-4 w-4" }: Props) {
     </svg>
   );
 }
+
+// Instalar: un móvil con una flecha que entra en él. Es el gesto, no el
+// aparato, así que la flecha es lo que manda y el móvil solo la enmarca.
+export function IconoInstalar({ className = "h-4 w-4" }: Props) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M8.5 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-15A1.5 1.5 0 0 0 17.5 3h-2" />
+      <path d="M12 6.5v6M9.25 10l2.75 2.75L14.75 10" />
+    </svg>
+  );
+}
+
+// Compartir de iOS: el cuadro con la flecha que sale por arriba. Se dibuja
+// igual que lo dibuja Apple porque en la instrucción hay que reconocerlo en
+// la barra del navegador, no entenderlo.
+export function IconoCompartirIOS({ className = "h-4 w-4" }: Props) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M8.5 10.5h-1A1.5 1.5 0 0 0 6 12v7.5A1.5 1.5 0 0 0 7.5 21h9a1.5 1.5 0 0 0 1.5-1.5V12a1.5 1.5 0 0 0-1.5-1.5h-1" />
+      <path d="M12 3v11M8.75 6.25 12 3l3.25 3.25" />
+    </svg>
+  );
+}

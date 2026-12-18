@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ProveedorCara } from "@/components/cara-perfil";
+import { SoporteInstalacion } from "@/components/instalar-app";
 import { perfilDeLaSesion } from "@/lib/perfil-sesion";
 import "./globals.css";
 
@@ -59,6 +60,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <ProveedorCara perfil={perfil}>{children}</ProveedorCara>
+        {/* No pinta nada: escucha el evento de instalación de Chrome y
+            registra el service worker. Va aquí porque ese evento puede saltar
+            en cualquier pantalla, y si solo lo escuchara el banner de Inicio
+            se perdería por el camino. Ver `instalar-app.tsx`. */}
+        <SoporteInstalacion />
       </body>
     </html>
   );

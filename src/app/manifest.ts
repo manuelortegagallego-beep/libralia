@@ -5,8 +5,10 @@ import type { MetadataRoute } from "next";
 // enlace que llegó por WhatsApp se pierde en el historial, mientras que un
 // icono se vuelve a tocar.
 //
-// Sin service worker a propósito: aquí no hay nada que cachear que no sea del
-// usuario, y cachear eso choca con §4.10. Ver §13.
+// Hay un service worker (`public/sw.js`), pero no cachea nada: está solo para
+// que Chrome dispare `beforeinstallprompt` y la app pueda ofrecer "Instalar"
+// en un botón propio. Lo que se instala desde aquí lo ofrece
+// `src/components/instalar-app.tsx`. Ver §12 y la cabecera de `sw.js`.
 //
 // Este fichero no depende de quién mire, así que se genera una vez en el
 // build y no roza la regla de no cachear respuestas por usuario.
