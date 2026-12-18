@@ -10,6 +10,10 @@ import { firmarAvatar } from '@/lib/avatares'
 import { Pantalla, tabsPerfil } from '@/components/pantalla'
 import { FilaLibro } from '@/components/fila-libro'
 import { Estrellas, IconoAtras, IconoLapiz } from '@/components/iconos'
+import { BOTON_ACCION_LIBRO } from '@/components/botones'
+import { BotonEnvio, EnlaceAccion } from '@/components/boton-accion'
+import { actualizarEstado } from '@/lib/libros-actions'
+import { sugerenciasParaMi } from '@/lib/sugerencias'
 
 export const instant = false
 
@@ -227,6 +231,11 @@ async function Contenido({ editando }: { editando: boolean }) {
       .sort((a, b) => a.position - b.position)[0]?.persons?.name
     if (autor) porAutor.set(autor, (porAutor.get(autor) ?? 0) + 1)
   }
+  // "Quizá te interese": sugerencias a partir de tu propia biblioteca, sin
+  // IA y sin llamadas externas (ver sugerencias.ts). Va después del resto
+  // porque necesita saber qué autores has leído.
+  const sugerencias = await sugerenciasParaMi(supabase, user.id)
+
   const autoresFavoritos = [...porAutor.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'))
     .slice(0, 5)
@@ -355,6 +364,53 @@ async function Contenido({ editando }: { editando: boolean }) {
                 >
                   Buscar más títulos
                 </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Sale de tu biblioteca y del catálogo que ya tenemos: cero llamadas
+          externas y cero IA (CLAUDE.md §6 y §11). El motivo va escrito en
+          cada fila, porque una recomendación sin motivo no se cree. */}
+      {sugerencias.length > 0 && (
+        <section className="flex flex-col gap-[10px]">
+          <h2 className="text-[17px] font-bold leading-[21px] text-[#2B2440]">
+            Quizá te interese
+          </h2>
+          <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
+            {sugerencias.map((libro, i) => (
+              <li
+                key={libro.workId}
+                className={`py-[9px] ${i > 0 ? 'border-t border-[#F3F4F6]' : ''}`}
+              >
+                <FilaLibro
+                  href={`/libros/${libro.workId}`}
+                  portada={libro.portada}
+                  titulo={libro.titulo}
+                  autor={libro.autor}
+                  extra={
+                    <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">
+                      {libro.motivo}
+                    </p>
+                  }
+                  acciones={
+                    <>
+                      <EnlaceAccion
+                        href={`/libros/${libro.workId}/leido?volver=${encodeURIComponent('/perfil')}`}
+                        aria-label={`He leído «${libro.titulo}»`}
+                        className={BOTON_ACCION_LIBRO}
+                      >
+                        Lo he leído
+                      </EnlaceAccion>
+                      <form action={actualizarEstado.bind(null, libro.workId)}>
+                        <input type="hidden" name="estado" value="lo_quiero" />
+                        <input type="hidden" name="volver" value="/perfil" />
+                        <BotonEnvio className={BOTON_ACCION_LIBRO}>Me lo apunto</BotonEnvio>
+                      </form>
+                    </>
+                  }
+                />
               </li>
             ))}
           </ul>
