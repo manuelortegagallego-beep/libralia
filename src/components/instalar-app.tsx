@@ -260,8 +260,8 @@ export function InstalarApp({ modo }: { modo: "banner" | "ajustes" }) {
       {puedeDeUnToque && (
         <>
           <p className="text-[13px] leading-[18px] text-[#555064]">
-            Añade Libralia a tu pantalla de inicio y entra de un toque, sin
-            buscar el enlace.
+            Añádela a tu pantalla de inicio y disfruta de una experiencia más
+            cómoda
           </p>
           <button type="button" onClick={instalar} className={`${PULSABLE} ${BOTON_INSTALAR} self-start`}>
             <IconoInstalar className="h-[15px] w-[15px]" />
@@ -310,7 +310,7 @@ export function InstalarApp({ modo }: { modo: "banner" | "ajustes" }) {
   if (modo === "ajustes") {
     return (
       <section className="flex flex-col gap-2 border-t border-gray-100 pt-6">
-        <h2 className="text-lg font-medium text-[#2B2440]">Instalar la app</h2>
+        <h2 className="text-lg font-medium text-[#2B2440]">Descárgate Libralia.</h2>
         {cuerpo}
       </section>
     );
@@ -325,7 +325,7 @@ export function InstalarApp({ modo }: { modo: "banner" | "ajustes" }) {
           <IconoInstalar className="h-[15px] w-[15px]" />
         </span>
         <p className="min-w-0 flex-1 text-[15px] font-bold leading-[20px] text-[#2B2440]">
-          {estado === "dentro" ? "Ábrelo en tu navegador" : "Ten Libralia a un toque"}
+          {estado === "dentro" ? "Ábrelo en tu navegador" : "Instala Libralia"}
         </p>
         <button
           type="button"
