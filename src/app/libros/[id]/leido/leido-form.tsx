@@ -6,6 +6,7 @@ import { registrarLectura } from "@/lib/libros-actions";
 import { SelectorEstrellas } from "@/components/selector-estrellas";
 import { ToggleVisibilidad } from "@/components/toggle-visibilidad";
 import { type Visibilidad } from "@/lib/visibilidad";
+import { PortadaLibro } from "@/components/fila-libro";
 
 const ETIQUETA = "text-[13px] font-bold leading-4 text-[#2B2440]";
 
@@ -23,6 +24,8 @@ const CAMPO =
 export function LeidoForm({
   workId,
   titulo,
+  portada,
+  autor,
   maxVisibilidad,
   hoy,
   avisarFuente,
@@ -34,6 +37,10 @@ export function LeidoForm({
 }: {
   workId: string;
   titulo: string;
+  // Desde la búsqueda se llega aquí sin haber visto el libro: la portada y
+  // el autor son lo que confirma que es el que se quería.
+  portada: string | null;
+  autor: string | null;
   maxVisibilidad: Visibilidad;
   // La fecha de hoy la calcula el servidor: un `new Date()` dentro del
   // componente es un valor inestable y Next avisa al prerenderizar.
@@ -71,15 +78,21 @@ export function LeidoForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-[13px]">
-      <div className="flex flex-col gap-[5px]">
-        <p className="text-[13px] leading-4 text-[#6B7280]">
-          {!esLeido
-            ? "Guardar en tu biblioteca"
-            : esRelectura
-              ? "Añadir una relectura"
-              : "Marcar como leído"}
-        </p>
-        <h1 className="text-[25px] font-bold leading-[31px] text-[#2B2440]">{titulo}</h1>
+      <div className="flex items-center gap-3">
+        <PortadaLibro url={portada} />
+        <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
+          <p className="text-[13px] leading-4 text-[#6B7280]">
+            {!esLeido
+              ? "Guardar en tu biblioteca"
+              : esRelectura
+                ? "Añadir una relectura"
+                : "Marcar como leído"}
+          </p>
+          <h1 className="text-[21px] font-bold leading-[26px] text-[#2B2440]">{titulo}</h1>
+          <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">
+            {autor || "Autor desconocido"}
+          </p>
+        </div>
       </div>
 
       {esLeido && esRelectura && (

@@ -7,6 +7,14 @@ import { LeidoForm } from "./leido-form";
 
 export const instant = false;
 
+type Obra = {
+  id: string;
+  original_title: string;
+  title_es: string | null;
+  editions: { cover_url: string | null }[];
+  work_contributors: { role: string; position: number; persons: { name: string } | null }[];
+};
+
 type Props = {
   params: Promise<{ id: string }>;
   // `de` y `ev` los pone "Lo he leído" desde una tarjeta de Actividad:
@@ -42,11 +50,16 @@ async function Contenido({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
+  // Portada y autor, además del título: desde la búsqueda se llega aquí sin
+  // haber visto nunca el libro, y un formulario con un título suelto no
+  // confirma que se eligió el que se quería (18-12-2026).
   const { data: work } = await supabase
     .from("works")
-    .select("id, original_title, title_es")
+    .select(
+      "id, original_title, title_es, editions ( cover_url ), work_contributors ( role, position, persons ( name ) )"
+    )
     .eq("id", workId)
-    .single();
+    .single<Obra>();
 
   if (!work) notFound();
 
@@ -105,6 +118,12 @@ async function Contenido({
         // selector de estado: elegir "Pendiente" y seguir leyendo "Marcar
         // como leído" encima era contradictorio.
         titulo={work.title_es || work.original_title}
+        portada={work.editions?.find((e) => e.cover_url)?.cover_url ?? null}
+        autor={
+          (work.work_contributors ?? [])
+            .filter((c) => c.role === "author")
+            .sort((a, b) => a.position - b.position)[0]?.persons?.name ?? null
+        }
         maxVisibilidad={maxVisibilidad}
         hoy={new Date().toISOString().slice(0, 10)}
         avisarFuente={de}
