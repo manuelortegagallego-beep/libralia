@@ -15,5 +15,5 @@
 
 s/^select is(/insert into _res select is(/
 s/^select isnt(/insert into _res select isnt(/
-s/^select plan(102);/select plan(102);\ncreate temp table _res(l text);/
+s/^select plan(106);/select plan(106);\ncreate temp table _res(l text);/
 s|^select \* from finish();|select coalesce(string_agg(l, chr(10)), (select count(*)::text from _res) \|\| ' casos, TODOS EN VERDE') as resultado from _res where l not like 'ok %';|

@@ -122,9 +122,41 @@ async function Listas({ seccion }: { seccion: Valor }) {
     return (ruta && firmadas.get(ruta)) || null;
   };
 
-  const aceptados = filas.filter((f) => f.status === "accepted");
-  const recibidas = filas.filter((f) => f.status === "pending" && f.addressee_id === user.id);
-  const enviadas = filas.filter((f) => f.status === "pending" && f.requester_id === user.id);
+  // Bloqueados y reportados: dos funciones `security definer` acotadas
+  // (20261227000000). Hace falta la de la base porque un bloqueo tapa el
+  // perfil del bloqueado, así que por la vía normal no hay forma de ponerle
+  // nombre a la fila — y sin nombre no hay a quién desbloquear.
+  // El cast es porque database.types.ts no conoce todavía estas dos, como ya
+  // pasa con `tarjetas_de_perfil` en notificaciones.ts.
+  //
+  // Se piden ANTES que las listas porque desde el 19-12-2026 bloquear ya no
+  // borra el vínculo de contacto: la fila sigue ahí, tapada por `can_view`,
+  // para que desbloquear la devuelva. Sin este filtro, un bloqueado saldría
+  // a la vez en "Tus contactos" (como "alguien", porque su perfil no se
+  // puede leer) y en "Contactos bloqueados".
+  const [{ data: bloqueadosRaw }, { data: reportesRaw }] = await Promise.all([
+    supabase.rpc("mis_bloqueados"),
+    supabase.rpc("mis_reportes"),
+  ]);
+  const bloqueados = (bloqueadosRaw ?? []) as unknown as Bloqueado[];
+  const reportes = (reportesRaw ?? []) as unknown as Reporte[];
+  const estaBloqueado = (id: string) => bloqueados.some((b) => b.id === id);
+  const elOtro = (f: ContactoFila) =>
+    f.requester_id === user.id ? f.addressee_id : f.requester_id;
+  // Un bloqueo en cualquiera de los dos sentidos saca la fila de aquí: lo que
+  // devuelve `mis_bloqueados()` son los que has bloqueado tú, y a quien te ha
+  // bloqueado a ti tampoco se le puede leer el perfil, así que saldría como
+  // "alguien". Las dos cosas se resuelven con el mismo filtro.
+  const visible = (f: ContactoFila) =>
+    !estaBloqueado(elOtro(f)) && usernamePor(elOtro(f)) !== "";
+
+  const aceptados = filas.filter((f) => f.status === "accepted" && visible(f));
+  const recibidas = filas.filter(
+    (f) => f.status === "pending" && f.addressee_id === user.id && visible(f)
+  );
+  const enviadas = filas.filter(
+    (f) => f.status === "pending" && f.requester_id === user.id && visible(f)
+  );
 
   if (seccion === "solicitudes") {
     if (recibidas.length === 0 && enviadas.length === 0) {
@@ -184,20 +216,6 @@ async function Listas({ seccion }: { seccion: Valor }) {
       </Grupo>
     );
   }
-
-  // Bloqueados y reportados: dos funciones `security definer` acotadas
-  // (20261227000000). Hace falta la de la base porque un bloqueo tapa el
-  // perfil del bloqueado, así que por la vía normal no hay forma de ponerle
-  // nombre a la fila — y sin nombre no hay a quién desbloquear.
-  // El cast es porque database.types.ts no conoce todavía estas dos, como ya
-  // pasa con `tarjetas_de_perfil` en notificaciones.ts.
-  const [{ data: bloqueadosRaw }, { data: reportesRaw }] = await Promise.all([
-    supabase.rpc("mis_bloqueados"),
-    supabase.rpc("mis_reportes"),
-  ]);
-  const bloqueados = (bloqueadosRaw ?? []) as unknown as Bloqueado[];
-  const reportes = (reportesRaw ?? []) as unknown as Reporte[];
-  const estaBloqueado = (id: string) => bloqueados.some((b) => b.id === id);
 
   const hayAlgo = aceptados.length > 0 || bloqueados.length > 0 || reportes.length > 0;
   if (!hayAlgo) {

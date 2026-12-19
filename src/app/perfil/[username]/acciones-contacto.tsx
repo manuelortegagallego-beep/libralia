@@ -11,8 +11,11 @@ import {
 // Las tres acciones serias de un perfil ajeno, juntas y con confirmación
 // (17-12-2026). Antes estaban sueltas entre los botones de contacto y las
 // dos destructivas se ejecutaban al primer clic: eliminar un contacto borra
-// un vínculo que la otra persona tiene que volver a aceptar, y bloquear,
-// además de eso, esconde su perfil (§4.7). Ninguna de las dos avisa a nadie,
+// un vínculo que la otra persona tiene que volver a aceptar, y bloquear
+// esconde su perfil (§4.7). Desde el 19-12-2026 bloquear ya NO borra además
+// el contacto: al desbloquear se recupera, así que de las dos la única
+// irreversible es "Eliminar contacto", y el texto de cada confirmación lo
+// dice. Ninguna de las dos avisa a nadie,
 // así que un clic de más no se nota hasta que se busca a esa persona y no
 // está — que es exactamente lo que pasó el 16-12-2026.
 //
@@ -95,7 +98,7 @@ export function AccionesContacto({
           texto={
             paso.accion === "eliminar"
               ? `¿Eliminar a @${targetUsername} de tus contactos? Dejaréis de ver vuestras bibliotecas, y para volver atrás tendrá que aceptar una solicitud nueva.`
-              : `¿Bloquear a @${targetUsername}? Dejará de ser contacto tuyo y no veréis nada el uno del otro. Podrás deshacerlo desde Contactos.`
+              : `¿Bloquear a @${targetUsername}? No veréis nada el uno del otro mientras dure. Al desbloquear seguiréis siendo contactos, y puedes hacerlo desde Contactos.`
           }
           etiqueta={paso.accion === "eliminar" ? "Sí, eliminar" : "Sí, bloquear"}
           accion={

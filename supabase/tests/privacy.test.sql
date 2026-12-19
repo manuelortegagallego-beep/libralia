@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(102);
+select plan(106);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -169,11 +169,16 @@ insert into public.blocks (blocker_id, blocked_id)
 values ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000d');
 reset role;
 
--- 12. El bloqueo elimina el vínculo de contacto
+-- 12. El bloqueo NO elimina el vinculo de contacto (19-12-2026).
+-- DECIA LO CONTRARIO y se reescribe, no se silencia: hasta hoy un trigger
+-- borraba la fila, y desbloquear no la devolvia. Lo que protege es can_view,
+-- que mira el bloqueo ANTES que el contacto; borrar la fila era redundante y
+-- destructivo. Que siga protegiendo con el vinculo en pie lo demuestran los
+-- casos 13, 14, 32, 55 y 81, no este.
 select is((select count(*)::int from public.contacts
            where requester_id = '00000000-0000-0000-0000-00000000000a'
              and addressee_id = '00000000-0000-0000-0000-00000000000d'),
-          0, '12. Bloquear elimina el contacto');
+          1, '12. Bloquear deja el contacto en pie (lo tapa can_view, no se borra)');
 
 -- 13. Dave bloqueado no ve nada de Alice, ni siquiera lo público
 set local role authenticated;
@@ -1315,6 +1320,86 @@ select is(current_setting('test.n')::int, 2,
 -- 102. Y no se sirve sin sesion: anon no puede ni ejecutarla.
 select is(has_function_privilege('anon', 'public.libros_de_la_semana()', 'execute'), false,
   '102. anon no puede ejecutar libros_de_la_semana()');
+
+-- ---------------------------------------------------------------------
+-- 103-106. Desbloquear devuelve el contacto (19-12-2026).
+-- Con un par nuevo, Eva y Fran, porque el bloqueo de Alice sobre Dave tiene
+-- que seguir puesto para el resto de la suite.
+-- ---------------------------------------------------------------------
+
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-000000000021', 'eva@test.local',  '{"username":"eva"}'),
+  ('00000000-0000-0000-0000-000000000022', 'fran@test.local', '{"username":"fran"}');
+
+insert into public.works (id, original_title) values
+  ('10000000-0000-0000-0000-000000000030', 'Libro de Eva');
+
+insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility) values
+  ('b0000000-0000-0000-0000-000000000103', '00000000-0000-0000-0000-000000000021',
+   '10000000-0000-0000-0000-000000000030', 'read', 'owned', 'contacts');
+
+insert into public.contacts (requester_id, addressee_id, status) values
+  ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000022', 'accepted');
+
+-- Eva bloquea a Fran.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000021","role":"authenticated"}', true); end $$;
+insert into public.blocks (blocker_id, blocked_id)
+values ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000022');
+reset role;
+
+-- 103. El vinculo sigue, pero Fran no ve nada: lo tapa can_view.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000022","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.user_books where user_id = '00000000-0000-0000-0000-000000000021')::text, true); end $$;
+reset role;
+select is(
+  (select count(*)::int from public.contacts
+     where requester_id = '00000000-0000-0000-0000-000000000021'
+       and addressee_id = '00000000-0000-0000-0000-000000000022'
+       and status = 'accepted') = 1
+  and current_setting('test.n')::int = 0,
+  true,
+  '103. Con el bloqueo puesto el contacto sigue, pero el bloqueado no ve nada');
+
+-- 104. Eva desbloquea: el vinculo estaba ahi y vuelve a funcionar solo.
+delete from public.blocks
+ where blocker_id = '00000000-0000-0000-0000-000000000021'
+   and blocked_id = '00000000-0000-0000-0000-000000000022';
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000022","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.user_books where user_id = '00000000-0000-0000-0000-000000000021')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1,
+  '104. Desbloquear devuelve el contacto sin volver a pedirlo');
+
+-- 105. "A MENOS QUE EL TAMBIEN TE HAYA BLOQUEADO". Se bloquean los dos y
+-- solo Eva deshace el suyo: el de Fran sigue, y can_view mira los dos
+-- sentidos, asi que Fran sigue sin ver nada. No hace falta escribir esta
+-- regla en ningun sitio: sale sola de is_blocked_between.
+insert into public.blocks (blocker_id, blocked_id) values
+  ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000022'),
+  ('00000000-0000-0000-0000-000000000022', '00000000-0000-0000-0000-000000000021');
+delete from public.blocks
+ where blocker_id = '00000000-0000-0000-0000-000000000021'
+   and blocked_id = '00000000-0000-0000-0000-000000000022';
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000022","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.user_books where user_id = '00000000-0000-0000-0000-000000000021')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0,
+  '105. Quitar tu bloqueo no basta si el otro sigue bloqueandote');
+
+-- 106. Cuando cae el segundo bloqueo, el contacto vuelve a funcionar.
+delete from public.blocks
+ where blocker_id = '00000000-0000-0000-0000-000000000022'
+   and blocked_id = '00000000-0000-0000-0000-000000000021';
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000022","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.user_books where user_id = '00000000-0000-0000-0000-000000000021')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1,
+  '106. Con los dos bloqueos deshechos, el contacto sigue siendo contacto');
 
 select * from finish();
 rollback;
