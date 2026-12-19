@@ -26,6 +26,8 @@ import {
 } from "@/lib/actividad";
 import { obrasEnMiBiblioteca } from "@/lib/reacciones";
 import { cuantosLoLeyeron, librosDeLaSemana, type LibroDeLaSemana } from "@/lib/semana";
+import { sugerenciasParaMi } from "@/lib/sugerencias";
+import { FilaSugerencia } from "@/components/sugerencia";
 import {
   BOTON_ACCESO,
   IlustracionAcceso,
@@ -69,8 +71,8 @@ type Terminada = {
 // Cuántos libros caben en la portada sin convertirla en una lista larga: para
 // eso ya están las pantallas enteras, a un toque desde cada titular.
 const EN_CURSO = 2;
-const TERMINADOS = 3;
-const ALTAS = 3;
+const TERMINADOS = 5;
+const ALTAS = 5;
 
 async function Contenido() {
   // Supabase comprueba la caducidad del token con el reloj: hay que forzar
@@ -88,7 +90,7 @@ async function Contenido() {
   const OBRA =
     "id, original_title, title_es, editions ( cover_url ), work_contributors ( role, position, persons ( name ) )";
 
-  const [{ data: profile }, { count: misLibros }, { data: enCurso }, { data: terminadas }, altas, semana] =
+  const [{ data: profile }, { count: misLibros }, { data: enCurso }, { data: terminadas }, altas, semana, sugerencias] =
     await Promise.all([
       supabase.from("profiles").select("username, display_name").eq("id", user.id).single(),
       // Solo el recuento (`head`), que es lo que decide si se invita a
@@ -122,6 +124,8 @@ async function Contenido() {
       // No depende de nada de lo anterior y es la misma para todo el mundo:
       // va aquí para que no añada un viaje propio.
       librosDeLaSemana(supabase),
+      // Dos consultas más, pero dentro del mismo viaje: no retrasan nada.
+      sugerenciasParaMi(supabase, user.id),
     ]);
 
   // Quien entró con Google y todavía no ha elegido nombre de usuario no pasa
@@ -250,6 +254,28 @@ async function Contenido() {
                   autor={autoresFeed.get(ev.work_id) ?? null}
                   yaLoTengo={yaTengo.has(ev.work_id)}
                 />
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* Recomendado para ti: la misma sección que Mi perfil, con el mismo
+            nombre y la misma fila. Sale de tu propia biblioteca y del
+            catálogo que ya tenemos, sin IA y sin llamadas externas. No tiene
+            enlace a ninguna pantalla porque no hay ninguna detrás. */}
+        {sugerencias.length > 0 && (
+          <section className="flex flex-col gap-[11px]">
+            <h2 className="text-[21px] font-bold leading-[26px] text-[#2B2440]">
+              Recomendado para ti
+            </h2>
+            <ul className="flex flex-col gap-[10px]">
+              {sugerencias.map((libro) => (
+                <li
+                  key={libro.workId}
+                  className="rounded-2xl border border-[#F3F4F6] px-[11px] py-3"
+                >
+                  <FilaSugerencia libro={libro} volver="/" />
+                </li>
               ))}
             </ul>
           </section>

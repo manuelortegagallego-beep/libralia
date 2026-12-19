@@ -10,9 +10,7 @@ import { firmarAvatar } from '@/lib/avatares'
 import { Pantalla, tabsPerfil } from '@/components/pantalla'
 import { FilaLibro } from '@/components/fila-libro'
 import { Estrellas, IconoAtras, IconoLapiz } from '@/components/iconos'
-import { BOTON_ACCION_LIBRO } from '@/components/botones'
-import { BotonEnvio, EnlaceAccion } from '@/components/boton-accion'
-import { actualizarEstado } from '@/lib/libros-actions'
+import { FilaSugerencia } from '@/components/sugerencia'
 import { sugerenciasParaMi } from '@/lib/sugerencias'
 
 export const instant = false
@@ -372,11 +370,12 @@ async function Contenido({ editando }: { editando: boolean }) {
 
       {/* Sale de tu biblioteca y del catálogo que ya tenemos: cero llamadas
           externas y cero IA (CLAUDE.md §6 y §11). El motivo va escrito en
-          cada fila, porque una recomendación sin motivo no se cree. */}
+          cada fila, porque una recomendación sin motivo no se cree. La misma
+          sección está en Inicio, con el mismo nombre. */}
       {sugerencias.length > 0 && (
         <section className="flex flex-col gap-[10px]">
           <h2 className="text-[17px] font-bold leading-[21px] text-[#2B2440]">
-            Quizá te interese
+            Recomendado para ti
           </h2>
           <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
             {sugerencias.map((libro, i) => (
@@ -384,33 +383,7 @@ async function Contenido({ editando }: { editando: boolean }) {
                 key={libro.workId}
                 className={`py-[9px] ${i > 0 ? 'border-t border-[#F3F4F6]' : ''}`}
               >
-                <FilaLibro
-                  href={`/libros/${libro.workId}`}
-                  portada={libro.portada}
-                  titulo={libro.titulo}
-                  autor={libro.autor}
-                  extra={
-                    <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">
-                      {libro.motivo}
-                    </p>
-                  }
-                  acciones={
-                    <>
-                      <EnlaceAccion
-                        href={`/libros/${libro.workId}/leido?volver=${encodeURIComponent('/perfil')}`}
-                        aria-label={`He leído «${libro.titulo}»`}
-                        className={BOTON_ACCION_LIBRO}
-                      >
-                        Lo he leído
-                      </EnlaceAccion>
-                      <form action={actualizarEstado.bind(null, libro.workId)}>
-                        <input type="hidden" name="estado" value="lo_quiero" />
-                        <input type="hidden" name="volver" value="/perfil" />
-                        <BotonEnvio className={BOTON_ACCION_LIBRO}>Me lo apunto</BotonEnvio>
-                      </form>
-                    </>
-                  }
-                />
+                <FilaSugerencia libro={libro} volver="/perfil" />
               </li>
             ))}
           </ul>
