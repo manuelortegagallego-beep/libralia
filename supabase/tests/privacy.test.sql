@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(124);
+select plan(128);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -1722,6 +1722,48 @@ do $$ begin perform set_config('test.n', ((select count(*) from public.messages)
   + (select count(*) from public.conversations))::text, true); end $$;
 reset role;
 select is(current_setting('test.n')::int, 2, '124. Desbloquear devuelve la conversacion con su historial');
+
+-- 125-128: prueba de aceptacion de los terminos (20-12-2026).
+-- Lo que de verdad importa aqui es 126-128: una fecha que el propio usuario
+-- puede reescribir no prueba nada, y una columna con default habria
+-- rellenado las cuentas de la beta con una aceptacion que nunca ocurrio.
+
+-- 125. Un perfil nuevo nace sellado, sin que la app escriba nada.
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-000000000028', 'terminos@test.local');
+select isnt(
+  (select terms_accepted_at from public.profiles where id = '00000000-0000-0000-0000-000000000028'),
+  null,
+  '125. Un perfil nuevo nace con la fecha de aceptacion puesta');
+
+-- 126. Y con la version vigente, que pone la base y no quien se registra.
+select is(
+  (select terms_version from public.profiles where id = '00000000-0000-0000-0000-000000000028'),
+  '2026-12-20',
+  '126. El perfil nuevo guarda la version vigente de los terminos');
+
+-- 127. El usuario NO puede falsear su propia aceptacion, aunque
+-- profiles_update le deje escribir su perfil: el trigger repone el valor.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000028","role":"authenticated"}', true); end $$;
+update public.profiles
+   set terms_version = 'version-inventada', terms_accepted_at = '2000-01-01'
+ where id = '00000000-0000-0000-0000-000000000028';
+reset role;
+select is(
+  (select terms_version from public.profiles where id = '00000000-0000-0000-0000-000000000028'),
+  '2026-12-20',
+  '127. El usuario no puede cambiar la version que acepto');
+
+-- 128. La columna NO tiene default, que es lo que garantiza que el
+-- `add column` no relleno hacia atras las cuentas que ya existian: nadie
+-- de la beta acepto unos terminos que hasta ese dia no existian.
+select is(
+  (select column_default from information_schema.columns
+    where table_schema = 'public' and table_name = 'profiles'
+      and column_name = 'terms_accepted_at'),
+  null,
+  '128. terms_accepted_at no tiene default: no se relleno hacia atras');
 
 select * from finish();
 rollback;

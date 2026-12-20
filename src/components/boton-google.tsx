@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { BOTON_ACCESO } from '@/components/acceso'
@@ -39,6 +40,25 @@ export function BotonGoogle() {
           {error}
         </p>
       )}
+      {/* El aviso va DENTRO de este componente, no en cada pantalla que lo
+          usa, y no es un detalle: "Continuar con Google" sale en /registro,
+          en /login y en la portada, y con Supabase el PRIMER acceso con
+          Google CREA la cuenta. O sea, por los tres se da de alta. Puesto
+          aquí, ninguno se queda sin él, y un cuarto sitio lo heredaría solo.
+          Dice "Al continuar" y no "Al crear la cuenta" porque el mismo botón
+          sirve para entrar y para registrarse, y no sabemos cuál de las dos
+          va a ser hasta que Google conteste. */}
+      <p className="text-[11px] leading-[15px] text-[#6B7280]">
+        Al continuar aceptas los{' '}
+        <Link href="/terminos" className="text-[#5B3FE0] hover:underline">
+          términos y condiciones
+        </Link>{' '}
+        y la{' '}
+        <Link href="/privacidad" className="text-[#5B3FE0] hover:underline">
+          política de privacidad
+        </Link>
+        . Debes tener al menos 14 años.
+      </p>
     </div>
   )
 }
