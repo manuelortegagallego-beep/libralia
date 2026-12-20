@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { VOLVER_POR_DEFECTO, volverA } from "@/lib/volver";
+import { registrarLectura } from "@/lib/libros-actions";
 import { LeidoForm } from "./leido-form";
 
 export const instant = false;
@@ -113,7 +114,7 @@ async function Contenido({
   return (
     <>
       <LeidoForm
-        workId={workId}
+        action={registrarLectura.bind(null, workId)}
         // La cabecera la pinta el formulario porque el rótulo sigue al
         // selector de estado: elegir "Pendiente" y seguir leyendo "Marcar
         // como leído" encima era contradictorio.

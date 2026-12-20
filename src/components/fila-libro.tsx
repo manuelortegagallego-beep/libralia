@@ -43,7 +43,10 @@ export function FilaLibro({
   acciones,
   debajo,
 }: {
-  href: string;
+  // Sin href la fila no enlaza a ninguna parte: es el caso de un resultado
+  // del catálogo externo, que todavía no tiene ficha porque no está en
+  // nuestra base.
+  href?: string;
   portada?: string | null;
   titulo: ReactNode;
   // Ya montado por quien llama: unas listas ponen "Autor · Año" y otras solo
@@ -64,16 +67,27 @@ export function FilaLibro({
   return (
     <div className="flex flex-col gap-[6px]">
       <div className="flex items-center gap-3">
-        <Link href={href} className="flex min-w-0 flex-1 items-center gap-3 transition hover:opacity-80">
-          <PortadaLibro url={portada} />
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <p className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">{titulo}</p>
-            <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">
-              {autor || "Autor desconocido"}
-            </p>
-            {extra}
-          </div>
-        </Link>
+        {(() => {
+          const dentro = (
+            <>
+              <PortadaLibro url={portada} />
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <p className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">{titulo}</p>
+                <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">
+                  {autor || "Autor desconocido"}
+                </p>
+                {extra}
+              </div>
+            </>
+          );
+          return href ? (
+            <Link href={href} className="flex min-w-0 flex-1 items-center gap-3 transition hover:opacity-80">
+              {dentro}
+            </Link>
+          ) : (
+            <div className="flex min-w-0 flex-1 items-center gap-3">{dentro}</div>
+          );
+        })()}
         {acciones && (
           <div className="flex flex-none flex-col items-end gap-[5px]">{acciones}</div>
         )}

@@ -66,29 +66,42 @@ export async function buscarPorTituloEnGoogleBooks(
   const q = texto.trim()
   if (!apiKey || q.length < 2) return []
 
-  const url =
+  // Un poco más de los que se enseñan, solo para compensar los duplicados
+  // que se quitan después. Google no da más de 40 por consulta, así que por
+  // encima de eso hay que pedir una segunda página con `startIndex`: es lo
+  // que hace "Ver más resultados", donde antes se pedían 34 y, tras quitar
+  // las ediciones repetidas del mismo título, quedaban poco más que los 10
+  // de la primera vuelta (19-12-2026).
+  const pedidos = limite + 4
+  const paginas = Math.min(Math.ceil(pedidos / 40), 2)
+
+  const url = (desde: number) =>
     'https://www.googleapis.com/books/v1/volumes' +
     `?q=${encodeURIComponent(q)}` +
-    // Un poco más de los que se enseñan, solo para compensar los duplicados
-    // que se quitan después. Pedir muchos más empeora: Google devuelve cosas
-    // cada vez menos relacionadas.
-    `&maxResults=${Math.min(limite + 4, 40)}` +
+    `&startIndex=${desde}` +
+    `&maxResults=${Math.min(pedidos - desde, 40)}` +
     '&printType=books' +
     '&orderBy=relevance' +
     // Fija el mercado; el idioma no se restringe, solo se prioriza después.
     '&country=ES' +
     `&key=${apiKey}`
 
-  let data: RespuestaGoogleBooks
-  try {
-    // Se cachea un día: la respuesta es la misma para todo el mundo (es
-    // catálogo público, no datos de nadie), así que no choca con la regla de
-    // no cachear respuestas dependientes del usuario, y ahorra cuota.
-    const res = await fetch(url, { next: { revalidate: 86400 } })
-    if (!res.ok) return []
-    data = await res.json()
-  } catch {
-    return []
+  // Se cachea un día: la respuesta es la misma para todo el mundo (es
+  // catálogo público, no datos de nadie), así que no choca con la regla de
+  // no cachear respuestas dependientes del usuario, y ahorra cuota.
+  const respuestas = await Promise.all(
+    Array.from({ length: paginas }, async (_, i): Promise<RespuestaGoogleBooks> => {
+      try {
+        const res = await fetch(url(i * 40), { next: { revalidate: 86400 } })
+        if (!res.ok) return {}
+        return await res.json()
+      } catch {
+        return {}
+      }
+    })
+  )
+  const data: RespuestaGoogleBooks = {
+    items: respuestas.flatMap((r) => r.items ?? []),
   }
 
   const vistos = new Set<string>()

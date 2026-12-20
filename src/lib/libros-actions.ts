@@ -372,7 +372,14 @@ export async function registrarLectura(
     if (avisarF && avisarE) {
       await avisarApuntado(avisarF, avisarE)
     }
-    redirect(volverA(String(formData.get('volver') ?? ''), VOLVER_POR_DEFECTO(workId)))
+    // Hay que revalidar por lo mismo que al guardar una lectura: al volver a
+    // la MISMA ruta de la que se salió, el `redirect` con `#ancla` solo mueve
+    // el scroll, así que /buscar seguiría ofreciendo "Añadir" sobre un libro
+    // que ya es tuyo. Sin señal de que haya pasado nada, lo natural es volver
+    // a pulsarlo.
+    const aDonde = volverA(String(formData.get('volver') ?? ''), VOLVER_POR_DEFECTO(workId))
+    revalidatePath(aDonde.split('#')[0].split('?')[0])
+    redirect(aDonde)
   }
 
   const finishedOnRaw = String(formData.get('finished_on') ?? '').trim()

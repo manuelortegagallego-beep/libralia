@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import {
   buscarEnCatalogo,
@@ -8,16 +9,16 @@ import {
   normalizarIsbn,
   type LibroCatalogo,
 } from "@/lib/catalogo";
-import { anadirDesdeCatalogo } from "@/lib/busqueda-actions";
-import { actualizarEstado } from "@/lib/libros-actions";
+import { buscarAutores, buscarPortadas } from "@/lib/actividad";
+import { obrasEnMiBiblioteca } from "@/lib/reacciones";
 import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
-import { IconoBuscar, IconoChevron } from "@/components/iconos";
-import { PortadaLibro } from "@/components/fila-libro";
-import { BotonEnvio } from "@/components/boton-accion";
+import { IconoBuscar } from "@/components/iconos";
+import { IrAlAncla } from "@/components/ir-al-ancla";
+import { FilaResultado } from "./resultado";
 
 export const instant = false;
 
-type Params = { q?: string; estado?: string; mas?: string; error?: string };
+type Params = { q?: string; estado?: string; mas?: string };
 type Props = { searchParams: Promise<Params> };
 
 type Resultado = {
@@ -28,16 +29,19 @@ type Resultado = {
 };
 
 // Cuántos resultados externos se piden. Google Books no pasa de 40 por
-// consulta. Las respuestas se cachean un día y son iguales para todo el
-// mundo, así que pedir más no multiplica la cuota como parecería.
+// consulta, así que por encima de eso hay que pedir una segunda página. Las
+// respuestas se cachean un día y son iguales para todo el mundo, así que
+// pedir más no multiplica la cuota como parecería.
 const EXTERNOS = 10;
-const EXTERNOS_AMPLIADO = 30;
+const EXTERNOS_AMPLIADO = 60;
 
 const ESTADOS: Record<string, string> = {
   lo_quiero: "Los quiero",
   pendiente: "Pendientes",
   leido: "Mis lecturas",
 };
+
+type EstadoForm = "leido" | "pendiente" | "lo_quiero";
 
 export default function BuscarPage({ searchParams }: Props) {
   return (
@@ -53,10 +57,16 @@ async function Resultados({ searchParams }: Props) {
   // Esta sección depende del texto buscado en cada petición: nunca se
   // precalcula ni se cachea.
   await connection();
-  const { q: qRaw, estado, mas, error } = await searchParams;
+  const { q: qRaw, estado, mas } = await searchParams;
   const q = (qRaw ?? "").trim();
   const destino = estado && estado in ESTADOS ? estado : undefined;
   const ampliado = mas === "1";
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
 
   // La misma barra sirve para el ISBN (CLAUDE.md §5): si lo que han escrito
   // es uno válido, se busca por ISBN en vez de por título.
@@ -69,13 +79,14 @@ async function Resultados({ searchParams }: Props) {
   // porque son independientes y así la búsqueda tarda lo que la más lenta,
   // no la suma.
   const limiteExterno = ampliado ? EXTERNOS_AMPLIADO : EXTERNOS;
-  const [propios, externos] = await Promise.all([
-    q.length >= 2 ? buscar(isbn13 ?? q, isbn13) : Promise.resolve([]),
+  const [propios, externos, { data: perfil }] = await Promise.all([
+    q.length >= 2 ? buscar(supabase, isbn13 ?? q, isbn13) : Promise.resolve([]),
     q.length < 2
       ? Promise.resolve<LibroCatalogo[]>([])
       : isbn13
         ? buscarEnCatalogo(isbn13).then((l) => (l ? [l] : []))
         : buscarPorTituloEnGoogleBooks(q, limiteExterno),
+    supabase.from("profiles").select("default_visibility").eq("id", user.id).single(),
   ]);
 
   // Al complementar, lo de fuera que ya tenemos en casa sobra: saldría dos
@@ -86,6 +97,34 @@ async function Resultados({ searchParams }: Props) {
   const externosNuevos = externos.filter(
     (l) => !titulosPropios.has(l.title.trim().toLowerCase())
   );
+
+  // Lo de casa no trae portada ni autor en la búsqueda: se piden aparte, con
+  // el cliente del usuario y sobre catálogo público, igual que en Actividad.
+  // Y de paso se mira cuáles ya tiene, que es lo que hay que decir antes de
+  // ofrecer "Añadir".
+  const idsPropios = propios.map((o) => o.id);
+  const [portadas, autores, yaTengo] = await Promise.all([
+    buscarPortadas(supabase, idsPropios),
+    buscarAutores(supabase, idsPropios),
+    obrasEnMiBiblioteca(supabase, idsPropios, user.id),
+  ]);
+
+  const estadoInicial: EstadoForm =
+    destino === "pendiente" || destino === "lo_quiero" ? destino : "leido";
+  const hoy = new Date().toISOString().slice(0, 10);
+  // Sin ancla: la pone la acción al guardar, que es la única que sabe con
+  // qué id acabará la fila.
+  const volver = enlaceBuscar(q, destino, ampliado);
+
+  const claveExterna = (l: LibroCatalogo) => `${l.provider}-${l.externalId}`;
+  const ultimaClave =
+    externosNuevos.length > 0
+      ? claveExterna(externosNuevos[externosNuevos.length - 1])
+      : propios.length > 0
+        ? propios[propios.length - 1].id
+        : null;
+
+  const total = propios.length + externosNuevos.length;
 
   return (
     <>
@@ -128,6 +167,7 @@ async function Resultados({ searchParams }: Props) {
           <span className="rounded-full bg-[#EDE7FB] px-2 py-1 text-[11px] font-semibold text-[#5B3FE0]">
             {q}
           </span>
+          {total > 0 && <span>({total})</span>}
         </p>
       )}
 
@@ -135,14 +175,6 @@ async function Resultados({ searchParams }: Props) {
         <p className="text-[11px] leading-[14px] text-[#6B7280]">
           Lo que elijas se añadirá a{" "}
           <strong className="font-semibold text-[#2B2440]">{ESTADOS[destino]}</strong>.
-        </p>
-      )}
-
-      {error && (
-        <p role="alert" className="text-sm text-red-600">
-          {error === "guardar"
-            ? "No hemos podido guardar el libro. Inténtalo de nuevo."
-            : "Ese resultado no era válido. Prueba con otro."}
         </p>
       )}
 
@@ -165,58 +197,86 @@ async function Resultados({ searchParams }: Props) {
         />
       )}
 
-      {propios.length > 0 && (
+      {/* Una sola lista: de dónde salga cada resultado no es asunto de quien
+          busca (19-12-2026). Lo de casa sigue yendo primero, porque de ello
+          sabemos el autor, la portada y si ya lo tienes; lo de fuera, debajo.
+          Lo que sí se dice de cada fila es si ya está en tu biblioteca, que
+          es lo que antes solo se descubría entrando en la ficha. */}
+      {total > 0 && (
         <section className="flex flex-col gap-3">
-          <CabeceraSeccion titulo="En Libralia" total={propios.length} />
-          <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
-            {propios.map((obra, indice) => (
-              <li
+          <ul className="flex flex-col divide-y divide-[#F3F4F6] rounded-2xl border border-[#F3F4F6] px-[11px]">
+            {/* Dentro de la lista: fuera de aquí el <li> del ancla todavía
+                no existe y el navegador no tiene a dónde saltar. */}
+            <IrAlAncla />
+            {propios.map((obra) => (
+              <FilaResultado
                 key={obra.id}
-                className={indice > 0 ? "border-t border-[#F3F4F6]" : undefined}
-              >
-                <FichaPropia obra={obra} estado={destino} />
-              </li>
+                clave={obra.id}
+                href={`/libros/${obra.id}`}
+                portada={portadas.get(obra.id) ?? null}
+                titulo={obra.title_es || obra.original_title}
+                autor={autores.get(obra.id) ?? null}
+                tercera={
+                  obra.first_year ? (
+                    <span className="truncate text-[11px] leading-[13px] text-[#9CA3AF]">
+                      {obra.first_year}
+                    </span>
+                  ) : undefined
+                }
+                yaLoTengo={yaTengo.has(obra.id)}
+                campos={<input type="hidden" name="work_id" value={obra.id} />}
+                volver={volver}
+                maxVisibilidad={perfil?.default_visibility ?? "private"}
+                hoy={hoy}
+                estadoInicial={estadoInicial}
+              />
+            ))}
+            {externosNuevos.map((libro) => (
+              <FilaResultado
+                key={claveExterna(libro)}
+                clave={claveExterna(libro)}
+                portada={libro.coverUrl ?? null}
+                titulo={libro.title}
+                autor={libro.authors.join(", ") || null}
+                tercera={
+                  <span className="truncate text-[11px] leading-[13px] text-[#9CA3AF]">
+                    {[libro.publisher, libro.year].filter(Boolean).join(" · ")}
+                  </span>
+                }
+                yaLoTengo={false}
+                campos={<CamposCatalogo libro={libro} />}
+                volver={volver}
+                maxVisibilidad={perfil?.default_visibility ?? "private"}
+                hoy={hoy}
+                estadoInicial={estadoInicial}
+              />
             ))}
           </ul>
-        </section>
-      )}
 
-      {externosNuevos.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <CabeceraSeccion
-            titulo="En el catálogo de Google Books"
-            total={externosNuevos.length}
-          />
-          <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
-            {externosNuevos.map((libro, indice) => (
-              <li
-                key={`${libro.provider}-${libro.externalId}`}
-                className={indice > 0 ? "border-t border-[#F3F4F6]" : undefined}
-              >
-                <FichaExterna libro={libro} estado={destino} />
-              </li>
-            ))}
-          </ul>
           {/* Solo cuando Google ha llenado el cupo: si ha devuelto menos de
-              los que se le pidieron, es que no hay más que enseñar. */}
-          {!ampliado && !isbn13 && externos.length >= EXTERNOS && (
+              los que se le pidieron, es que no hay más que enseñar. El enlace
+              lleva el ancla de la última fila para seguir por donde ibas y no
+              aparecer otra vez arriba del todo. */}
+          {!ampliado && !isbn13 && externos.length >= EXTERNOS && ultimaClave && (
             <Link
-              href={enlaceBuscar(q, destino, true)}
+              href={`${enlaceBuscar(q, destino, true)}#r-${ultimaClave}`}
               className="w-fit rounded-full border border-[#DAD2F8] px-4 py-2 text-[13px] font-semibold leading-4 text-[#5B3FE0] transition hover:bg-[#EDE7FB]"
             >
               Ver más resultados
             </Link>
           )}
+
           <p className="text-[11px] leading-[14px] text-[#6B7280]">
-            Al añadirlo se guarda en Libralia para todo el mundo, con su procedencia.
+            Un libro que todavía no esté en Libralia se guarda al añadirlo, con
+            su procedencia.
           </p>
         </section>
       )}
 
-      {q.length >= 2 && propios.length === 0 && externos.length === 0 && (
+      {q.length >= 2 && total === 0 && (
         <EstadoVacio
           titulo="Sin resultados"
-          texto={`No hemos encontrado nada para «${q}», ni aquí ni en Google Books.`}
+          texto={`No hemos encontrado nada para «${q}».`}
           accion={
             <BotonPrincipal
               href={`/libros/nuevo?titulo=${encodeURIComponent(q)}${destino ? `&estado=${destino}` : ""}`}
@@ -228,7 +288,7 @@ async function Resultados({ searchParams }: Props) {
         />
       )}
 
-      {q.length >= 2 && externos.length > 0 && (
+      {q.length >= 2 && total > 0 && (
         <p className="text-[11px] leading-[14px] text-[#6B7280]">
           ¿Sigue sin aparecer?{" "}
           <Link
@@ -251,87 +311,11 @@ function enlaceBuscar(q: string, estado: string | undefined, mas: boolean): stri
   return `/buscar?${params.toString()}`;
 }
 
-// Un resultado que ya está en Libralia. Si la búsqueda traía destino
-// (`?estado=`), al elegirlo entra en esa pestaña de la biblioteca igual que
-// un resultado de Google: antes solo abría la ficha, así que el destino se
-// perdía y el libro no llegaba a entrar en ninguna parte.
-function FichaPropia({
-  obra,
-  estado,
-}: {
-  obra: Resultado;
-  estado: string | undefined;
-}) {
-  const cuerpo = (
+// Los datos del libro viajan en campos ocultos: el usuario ya los ha visto en
+// pantalla, y así no hace falta volver a consultar a Google para guardarlo.
+function CamposCatalogo({ libro }: { libro: LibroCatalogo }) {
+  return (
     <>
-      <PortadaLibro />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
-          {obra.title_es || obra.original_title}
-          {obra.first_year ? ` · ${obra.first_year}` : ""}
-        </span>
-        {obra.title_es && obra.title_es !== obra.original_title && (
-          <span className="truncate text-[11px] leading-[14px] text-[#6B7280]">
-            {obra.original_title}
-          </span>
-        )}
-      </div>
-    </>
-  );
-
-  // "Leído" necesita fecha, valoración y reseña: va a su formulario, igual
-  // que desde la ficha.
-  if (estado === "leido") {
-    return (
-      <Link
-        href={`/libros/${obra.id}/leido`}
-        className="flex items-center gap-[10px] py-[9px] transition hover:opacity-80"
-      >
-        {cuerpo}
-        <span className="flex-none text-[#9CA3AF]">
-          <IconoChevron />
-        </span>
-      </Link>
-    );
-  }
-
-  if (estado === "lo_quiero" || estado === "pendiente") {
-    return (
-      <form
-        action={actualizarEstado.bind(null, obra.id)}
-        className="flex items-center gap-[10px] py-[9px]"
-      >
-        <input type="hidden" name="estado" value={estado} />
-        {cuerpo}
-        <BotonEnvio className="flex-none rounded-full bg-[#5B3FE0] px-3 py-[7px] text-[11px] font-semibold leading-[14px] text-white hover:bg-[#4B32C4]">
-          Añadir
-        </BotonEnvio>
-      </form>
-    );
-  }
-
-  return (
-    <Link
-      href={`/libros/${obra.id}`}
-      className="flex items-center gap-[10px] py-[9px] transition hover:opacity-80"
-    >
-      {cuerpo}
-      <span className="flex-none text-[#9CA3AF]">
-        <IconoChevron />
-      </span>
-    </Link>
-  );
-}
-
-function FichaExterna({
-  libro,
-  estado,
-}: {
-  libro: LibroCatalogo;
-  estado: string | undefined;
-}) {
-  return (
-    <form action={anadirDesdeCatalogo} className="flex items-center gap-[10px] py-[9px]">
       <input type="hidden" name="provider" value={libro.provider} />
       <input type="hidden" name="external_id" value={libro.externalId} />
       <input type="hidden" name="title" value={libro.title} />
@@ -343,46 +327,15 @@ function FichaExterna({
       <input type="hidden" name="pages" value={libro.pages ?? ""} />
       <input type="hidden" name="cover_url" value={libro.coverUrl ?? ""} />
       <input type="hidden" name="categories" value={libro.categories.join("|")} />
-      {estado && <input type="hidden" name="estado" value={estado} />}
-
-      <PortadaLibro url={libro.coverUrl} />
-
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
-          {libro.title}
-        </span>
-        <span className="truncate text-[11px] leading-[14px] text-[#6B7280]">
-          {libro.authors.join(", ") || "Autor desconocido"}
-          {libro.year ? ` · ${libro.year}` : ""}
-        </span>
-        {libro.publisher && (
-          <span className="truncate text-[10px] leading-[13px] text-[#9CA3AF]">
-            {libro.publisher}
-          </span>
-        )}
-      </div>
-
-      <BotonEnvio className="flex-none rounded-full border border-[#DAD2F8] px-3 py-2 text-xs font-semibold leading-[15px] text-[#5B3FE0] hover:bg-[#F6F0FF]">
-        Añadir
-      </BotonEnvio>
-    </form>
+    </>
   );
 }
 
-// Cabecera de bloque de resultados: título a la izquierda y cuántos hay a
-// la derecha, para saber de un vistazo si merece la pena mirar fuera.
-function CabeceraSeccion({ titulo, total }: { titulo: string; total: number }) {
-  return (
-    <div className="flex items-baseline justify-between gap-2">
-      <h2 className="text-[17px] font-bold leading-[22px] text-[#2B2440]">{titulo}</h2>
-      <span className="flex-none text-[11px] leading-[14px] text-[#9CA3AF]">{total}</span>
-    </div>
-  );
-}
-
-async function buscar(q: string, isbn13: string | null): Promise<Resultado[]> {
-  const supabase = await createClient();
-
+async function buscar(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  q: string,
+  isbn13: string | null
+): Promise<Resultado[]> {
   // Con un ISBN no vale la búsqueda por similitud de título: se mira la
   // edición concreta, que es lo que lo identifica.
   if (isbn13) {
