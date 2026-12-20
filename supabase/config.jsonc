@@ -186,7 +186,7 @@
     "enabled": true,
     // The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
     // in emails.
-    "site_url": "http://localhost:3000",
+    "site_url": "https://www.libbook.app",
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
@@ -194,7 +194,7 @@
     // parámetros, justo para no tener que ampliar esta lista: a dónde va
     // después lo decide el propio callback. Supabase compara la dirección
     // entera contra estas entradas y, si no encaja, se va a "site_url".
-    "additional_redirect_urls": ["http://localhost:3000/auth/callback", "https://libralia-five.vercel.app/auth/callback"],
+    "additional_redirect_urls": ["http://localhost:3000/auth/callback", "https://www.libbook.app/auth/callback", "https://libralia-five.vercel.app/auth/callback"],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
     // JWT issuer URL. If not set, defaults to auth.external_url.

@@ -1,9 +1,10 @@
 import { headers } from 'next/headers'
 
-// Dirección pública de la app. El dominio todavía no está decidido
-// (CLAUDE.md §11), así que no se escribe a mano en ningún sitio: se saca de
-// la propia petición. El día que haya dominio, basta con definir
-// NEXT_PUBLIC_SITE_URL en Vercel y deja de depender de las cabeceras.
+// Dirección pública de la app. Desde el 20-12-2026 hay dominio
+// (www.libbook.app), pero esto NO se escribe a mano: se saca de la propia
+// petición, y así el mismo código sirve en local, en una preview de Vercel y
+// en producción. Para fijarlo basta con definir NEXT_PUBLIC_SITE_URL en
+// Vercel, y entonces deja de depender de las cabeceras.
 //
 // Cuidado con `x-forwarded-host`: lo pone el proxy de Vercel, pero en otros
 // montajes puede llegar falsificado desde fuera. Por eso la dirección que
