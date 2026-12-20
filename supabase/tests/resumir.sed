@@ -11,9 +11,9 @@
 #
 # Devuelve "N casos, TODOS EN VERDE" o la lista de los que fallan.
 #
-# El número del plan va escrito abajo: si cambia, hay que cambiarlo aquí.
+# El numero del plan va escrito abajo: si cambia, hay que cambiarlo aquí.
 
 s/^select is(/insert into _res select is(/
 s/^select isnt(/insert into _res select isnt(/
-s/^select plan(106);/select plan(106);\ncreate temp table _res(l text);/
+s/^select plan(124);/select plan(124);\ncreate temp table _res(l text);/
 s|^select \* from finish();|select coalesce(string_agg(l, chr(10)), (select count(*)::text from _res) \|\| ' casos, TODOS EN VERDE') as resultado from _res where l not like 'ok %';|

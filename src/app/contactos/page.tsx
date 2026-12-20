@@ -8,23 +8,27 @@ import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
 import { Avatar } from "@/components/avatar";
 import { firmarAvatares } from "@/lib/avatares";
 import { desbloquearUsuario } from "@/lib/contactos-actions";
-import { BuscarUsuarioForm } from "./buscar-usuario-form";
 import { BotonInvitar } from "@/components/boton-invitar";
 import { LecturasDeContactos } from "./lecturas-contactos";
+import { ListaMensajes } from "./lista-mensajes";
+import { ListaContactos, type ContactoVista } from "./lista-contactos";
 
 // La lista de contactos depende de quién ha iniciado sesión: nunca es estática.
 export const instant = false;
 
-// Contactos dejó de ser una pestaña de Perfil el 15-12-2026: tiene cuatro
+// Contactos dejó de ser una pestaña de Perfil el 15-12-2026: tiene varias
 // secciones propias y no caben dos filas de pestañas en 390 px. Se llega
-// desde el contador "Contactos" de Mi perfil y desde Actividad.
+// desde la barra inferior, desde el contador "Contactos" de Mi perfil y desde
+// Actividad.
+//
+// El 20-12-2026 desapareció la pestaña "Buscar": buscar a alguien y mirar a
+// quién ya tienes eran la misma intención partida en dos sitios, y había que
+// elegir pestaña antes de escribir. El buscador vive ahora dentro de "Tus
+// contactos" y el hueco que dejó lo ocupa "Mensajes" (§4.20).
 const SECCIONES = [
   { valor: "contactos", etiqueta: "Tus contactos" },
   { valor: "lecturas", etiqueta: "Sus lecturas" },
-  // "Buscar" a secas: con "Buscar contacto" las cuatro pestañas no entraban
-  // en 390 px y la última quedaba fuera de la vista. La pantalla ya se
-  // titula Contactos, así que no hace falta repetirlo.
-  { valor: "buscar", etiqueta: "Buscar" },
+  { valor: "mensajes", etiqueta: "Mensajes" },
   { valor: "solicitudes", etiqueta: "Solicitudes" },
 ] as const;
 
@@ -34,6 +38,9 @@ type Props = { searchParams: Promise<{ tab?: string }> };
 
 export default async function ContactosPage({ searchParams }: Props) {
   const { tab } = await searchParams;
+  // `?tab=buscar` ya no existe, pero hay enlaces repartidos (y gente con la
+  // pestaña abierta): cae en "Tus contactos", que es donde está ahora el
+  // buscador. Mismo criterio que con `?tab=avisos` en Actividad (§12).
   const actual: Valor = SECCIONES.find((s) => s.valor === tab)?.valor ?? "contactos";
 
   return (
@@ -46,17 +53,14 @@ export default async function ContactosPage({ searchParams }: Props) {
         activa: s.valor === actual,
       }))}
     >
-      {actual === "buscar" && (
-        <>
-          <BuscarUsuarioForm />
-          <Suspense fallback={null}>
-            <BotonInvitar />
-          </Suspense>
-        </>
-      )}
-
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
-        {actual === "lecturas" ? <LecturasDeContactos /> : <Listas seccion={actual} />}
+        {actual === "lecturas" ? (
+          <LecturasDeContactos />
+        ) : actual === "mensajes" ? (
+          <ListaMensajes />
+        ) : (
+          <Listas seccion={actual} />
+        )}
       </Suspense>
     </Pantalla>
   );
@@ -78,7 +82,7 @@ type Reporte = {
   reason: string;
 };
 
-async function Listas({ seccion }: { seccion: Valor }) {
+async function Listas({ seccion }: { seccion: "contactos" | "solicitudes" }) {
   await connection();
   const supabase = await createClient();
   const {
@@ -164,7 +168,7 @@ async function Listas({ seccion }: { seccion: Valor }) {
         <EstadoVacio
           titulo="Nada pendiente"
           texto={<>Aquí verás las solicitudes que te lleguen y las que mandes tú.</>}
-          accion={<BotonPrincipal href="/contactos?tab=buscar">Buscar contactos</BotonPrincipal>}
+          accion={<BotonPrincipal href="/contactos">Buscar contactos</BotonPrincipal>}
         />
       );
     }
@@ -195,61 +199,22 @@ async function Listas({ seccion }: { seccion: Valor }) {
     );
   }
 
-  // "buscar" enseña el formulario arriba y, debajo, los contactos que ya
-  // tienes, para no mandar dos veces la misma solicitud. Los bloqueados y los
-  // reportados no pintan ahí: no vienen a cuento buscando a alguien nuevo.
-  if (seccion === "buscar") {
-    if (aceptados.length === 0) return null;
-    return (
-      <Grupo titulo="Tus contactos" vacio="Todavía no tienes contactos.">
-        {aceptados.map((f) => {
-          const otroId = f.requester_id === user.id ? f.addressee_id : f.requester_id;
-          return (
-            <Fila
-              key={otroId}
-              nombre={nombrePor(otroId)}
-              username={usernamePor(otroId)}
-              foto={fotoPor(otroId)}
-            />
-          );
-        })}
-      </Grupo>
-    );
-  }
-
-  const hayAlgo = aceptados.length > 0 || bloqueados.length > 0 || reportes.length > 0;
-  if (!hayAlgo) {
-    return (
-      <EstadoVacio
-        titulo="Todavía no tienes contactos"
-        texto={
-          <>
-            Busca a alguien por su nombre de usuario o mándale tu enlace de
-            invitación.
-          </>
-        }
-        accion={<BotonPrincipal href="/contactos?tab=buscar">Buscar contactos</BotonPrincipal>}
-      />
-    );
-  }
+  // "Tus contactos" ya no tiene estado vacío con ilustración: su sitio lo
+  // ocupan el buscador y el botón de invitar, que es lo que de verdad saca a
+  // alguien de tener cero contactos. El botón que había llevaba a
+  // `?tab=buscar`, una pestaña que ya no existe.
+  const vista: ContactoVista[] = aceptados.map((f) => {
+    const id = elOtro(f);
+    return { id, username: usernamePor(id), nombre: nombrePor(id), foto: fotoPor(id) };
+  });
 
   return (
     <div className="flex flex-col gap-6">
-      {aceptados.length > 0 && (
-        <Grupo titulo="Tus contactos" vacio="Todavía no tienes contactos.">
-          {aceptados.map((f) => {
-            const otroId = f.requester_id === user.id ? f.addressee_id : f.requester_id;
-            return (
-              <Fila
-                key={otroId}
-                nombre={nombrePor(otroId)}
-                username={usernamePor(otroId)}
-                foto={fotoPor(otroId)}
-              />
-            );
-          })}
-        </Grupo>
-      )}
+      <ListaContactos contactos={vista} />
+
+      <Suspense fallback={null}>
+        <BotonInvitar />
+      </Suspense>
 
       {/* Sin ninguno, no se pinta ni el titular: un título sobre un hueco
           sugiere que falta algo por cargar. */}

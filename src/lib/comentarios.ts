@@ -11,6 +11,10 @@ export const MAX_COMENTARIO = 240;
 
 export type Comentario = {
   id: string;
+  // A qué comentario responde, o null si es de primer nivel. Un solo nivel:
+  // la base rechaza colgar una respuesta de otra respuesta
+  // (20261231000000_respuestas_comentarios.sql).
+  padreId: string | null;
   // De qué tabla sale, porque son dos. Hace falta para borrarlo: la ficha de
   // un libro mezcla los comentarios del alta con los de la lectura.
   fuente: "alta" | "lectura";
@@ -26,6 +30,7 @@ type FilaComentario = {
   fuente: "alta" | "lectura";
   event_id: string;
   comment_id: string;
+  parent_id: string | null;
   body: string;
   spoiler: boolean;
   created_at: string;
@@ -58,6 +63,7 @@ export async function cargarComentarios(
     const lista = mapa.get(clave) ?? [];
     lista.push({
       id: fila.comment_id,
+      padreId: fila.parent_id,
       fuente: fila.fuente,
       texto: fila.body,
       spoiler: fila.spoiler,
@@ -72,6 +78,24 @@ export async function cargarComentarios(
   // Del más antiguo al más nuevo: una conversación se lee en orden.
   for (const lista of mapa.values()) {
     lista.sort((a, b) => a.creadoEn.localeCompare(b.creadoEn));
+  }
+
+  // Una respuesta sin su pregunta no se enseña.
+  //
+  // `comentarios_de_eventos` filtra por bloqueo desde el 15-12-2026, así que
+  // si tienes bloqueado al autor de un comentario, ese comentario no llega —
+  // pero sus respuestas, escritas por gente que no has bloqueado, sí. Se
+  // quedarían colgando de nada.
+  //
+  // Se resuelve aquí y no en SQL a propósito: esto NO es autorización. Lo que
+  // el bloqueo tiene que tapar ya lo tapa la base; esto es solo no pintar una
+  // respuesta a algo que no se ve.
+  for (const [clave, lista] of mapa) {
+    const presentes = new Set(lista.map((c) => c.id));
+    mapa.set(
+      clave,
+      lista.filter((c) => c.padreId === null || presentes.has(c.padreId))
+    );
   }
 
   return mapa;

@@ -20,10 +20,18 @@ export async function comentarEvento(
   fuente: string,
   eventId: string,
   texto: string,
-  spoiler: boolean
+  spoiler: boolean,
+  // A qué comentario responde. La interfaz manda SIEMPRE el id del padre de
+  // primer nivel, pero la regla no vive aquí: un trigger de la base rechaza
+  // anidar más de un nivel y colgar la respuesta de otro evento
+  // (20261231000000). Esto solo valida la forma (§10).
+  padreId?: string | null
 ): Promise<ComentarioState> {
   if ((fuente !== 'alta' && fuente !== 'lectura') || !ES_UUID.test(eventId)) {
     return { error: 'No se ha podido publicar tu comentario.' }
+  }
+  if (padreId != null && !ES_UUID.test(padreId)) {
+    return { error: 'No se ha podido publicar tu respuesta.' }
   }
 
   const limpio = texto.trim()
@@ -41,13 +49,24 @@ export async function comentarEvento(
   const tabla = fuente === 'alta' ? 'comment_altas' : 'comment_lecturas'
   const { data, error } = await supabase
     .from(tabla)
-    .insert({ event_id: eventId, author_id: user.id, body: limpio, spoiler })
+    .insert({
+      event_id: eventId,
+      author_id: user.id,
+      body: limpio,
+      spoiler,
+      parent_id: padreId ?? null,
+    })
     .select('id')
     .single()
 
   if (error) {
     // 42501 es RLS: el evento ya no está en su feed (el autor dejó de
     // compartirlo, se deshizo el contacto o hay un bloqueo de por medio).
+    // P0001 lo levanta el trigger de un solo nivel, y su caso corriente es
+    // que el comentario al que respondías lo acaben de borrar.
+    if (error.code === 'P0001') {
+      return { error: 'Ese comentario ya no está. Recarga la página.' }
+    }
     return {
       error:
         error.code === '42501'

@@ -5,8 +5,22 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 
 export type ResultadoBusqueda = { id: string; username: string; display_name: string }
+
+// Qué relación tienes ya con quien acabas de buscar. Hasta el 20-12-2026 no
+// se miraba, así que el buscador ofrecía "Enviar solicitud" sobre alguien que
+// YA era contacto tuyo: la solicitud no llegaba a ninguna parte (la política
+// `contacts_insert` y el `unique` de la tabla la rechazan) y no se entendía
+// por qué. Se lee con el cliente del usuario, porque RLS ya le deja ver sus
+// propias filas de `contacts`: no hace falta ninguna función nueva.
+export type Vinculo = 'ninguno' | 'enviada' | 'recibida' | 'contacto'
+
 export type ContactoState =
-  | { error?: string; resultado?: ResultadoBusqueda; enviado?: boolean }
+  | {
+      error?: string
+      resultado?: ResultadoBusqueda
+      vinculo?: Vinculo
+      enviado?: boolean
+    }
   | undefined
 
 const USERNAME_RE = /^[a-z0-9_]{3,30}$/
@@ -38,7 +52,31 @@ export async function buscarUsuario(
     return { error: 'No se ha encontrado ese usuario.' }
   }
 
-  return { resultado: encontrado }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  let vinculo: Vinculo = 'ninguno'
+  if (user) {
+    const { data: fila } = await supabase
+      .from('contacts')
+      .select('requester_id, status')
+      .or(
+        `and(requester_id.eq.${user.id},addressee_id.eq.${encontrado.id}),and(requester_id.eq.${encontrado.id},addressee_id.eq.${user.id})`
+      )
+      .maybeSingle<{ requester_id: string; status: string }>()
+
+    if (fila) {
+      vinculo =
+        fila.status === 'accepted'
+          ? 'contacto'
+          : fila.requester_id === user.id
+            ? 'enviada'
+            : 'recibida'
+    }
+  }
+
+  return { resultado: encontrado, vinculo }
 }
 
 async function uidActual() {

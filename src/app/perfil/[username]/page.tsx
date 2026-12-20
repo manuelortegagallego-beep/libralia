@@ -11,6 +11,7 @@ import {
   eliminarContacto,
   enviarSolicitud,
 } from "@/lib/contactos-actions";
+import { IconoMensaje } from "@/components/iconos";
 import { AccionesContacto } from "./acciones-contacto";
 import { actualizarEstado } from "@/lib/libros-actions";
 import { Estrellas } from "@/components/iconos";
@@ -291,6 +292,19 @@ async function Contenido({
               </form>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
+                {/* Escribirle: solo a un contacto aceptado, que es a quien
+                    deja escribir la base (CLAUDE.md §4.20). Va con los
+                    botones de vínculo y por encima de la sección "Contacto",
+                    donde viven las acciones serias. */}
+                {contacto?.status === "accepted" && (
+                  <Link
+                    href={`/mensajes/${target.username}`}
+                    className="flex items-center gap-2 rounded-full border border-[#DAD2F8] px-4 py-2 text-sm font-semibold text-[#5B3FE0] transition active:scale-[0.97] hover:bg-[#EDE7FB]"
+                  >
+                    <IconoMensaje className="h-[15px] w-[15px]" />
+                    Enviar mensaje
+                  </Link>
+                )}
                 {!contacto && (
                   <form action={enviarSolicitud.bind(null, target.id, target.username)}>
                     <BotonPrimario>Añadir contacto</BotonPrimario>

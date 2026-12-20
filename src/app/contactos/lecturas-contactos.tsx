@@ -64,7 +64,7 @@ export async function LecturasDeContactos() {
         }
         accion={
           contactos.length === 0 ? (
-            <BotonPrincipal href="/contactos?tab=buscar">Buscar contactos</BotonPrincipal>
+            <BotonPrincipal href="/contactos">Buscar contactos</BotonPrincipal>
           ) : undefined
         }
       />

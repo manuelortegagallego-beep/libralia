@@ -12,6 +12,12 @@ import { hace } from "@/lib/actividad";
 // instante sin rehacer el feed entero. Lo que se pinta es optimista: si la
 // base dice que no (el autor dejó de compartir el evento, hay un bloqueo), se
 // deshace y se enseña el motivo. Quien manda sigue siendo RLS (CLAUDE.md §4).
+//
+// RESPUESTAS (20-12-2026): un comentario puede colgar de otro, y solo de uno
+// de primer nivel. Las respuestas van sangradas bajo su padre. Responder a
+// una respuesta no crea un tercer nivel: cae en el mismo hilo citando el
+// nombre con "@". Lo sujeta la base —un trigger rechaza el tercer nivel— así
+// que esto es cómo se ofrece, no la regla.
 export function Comentarios({
   fuente,
   eventId,
@@ -29,16 +35,25 @@ export function Comentarios({
 }) {
   const [lista, setLista] = useState(inicial);
   const [error, setError] = useState<string | null>(null);
+  // A qué comentario de primer nivel se está respondiendo, y con qué mención
+  // si lo que se contestaba era una respuesta.
+  const [respondiendoA, setRespondiendoA] = useState<string | null>(null);
+  const [mencion, setMencion] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
   // Lo que se pinta es optimista: el comentario aparece antes de que conteste
   // la base. Si dice que no, se quita y la caja devuelve el texto a su autor,
   // que para eso lo había escrito.
-  const publicar = async (texto: string, spoiler: boolean): Promise<string | null> => {
+  const publicar = async (
+    texto: string,
+    spoiler: boolean,
+    padreId: string | null = null
+  ): Promise<string | null> => {
     // Id provisional hasta que conteste la base; se sustituye al volver.
     const provisional = `nuevo-${Date.now()}`;
     const optimista: Comentario = {
       id: provisional,
+      padreId,
       fuente,
       texto,
       spoiler,
@@ -50,7 +65,7 @@ export function Comentarios({
     setLista((actual) => [...actual, optimista]);
     setError(null);
 
-    const r = await comentarEvento(fuente, eventId, texto, spoiler);
+    const r = await comentarEvento(fuente, eventId, texto, spoiler, padreId);
     if (r?.error) {
       setLista((actual) => actual.filter((c) => c.id !== provisional));
       return r.error;
@@ -63,7 +78,10 @@ export function Comentarios({
 
   const borrar = (c: Comentario) => {
     const previo = lista;
-    setLista(lista.filter((x) => x.id !== c.id));
+    // Borrar un comentario se lleva sus respuestas (`on delete cascade` en la
+    // base), así que aquí hay que quitarlas también o quedarían colgando
+    // hasta la siguiente carga.
+    setLista(lista.filter((x) => x.id !== c.id && x.padreId !== c.id));
     setError(null);
     startTransition(async () => {
       const r = await borrarComentario(c.fuente, c.id);
@@ -74,57 +92,63 @@ export function Comentarios({
     });
   };
 
+  // Responder a un comentario abre la caja bajo él; responder a una respuesta
+  // abre la misma caja —la de su padre— con el nombre ya citado. Así nunca se
+  // pasa de un nivel sin que el usuario tenga que entender la regla.
+  const responder = (c: Comentario) => {
+    setRespondiendoA(c.padreId ?? c.id);
+    setMencion(c.padreId ? c.nombre : null);
+  };
+
+  const raices = lista.filter((c) => c.padreId === null);
+  const respuestasDe = (id: string) => lista.filter((c) => c.padreId === id);
+
+  const propsFila = { yo, puedoModerar, onBorrar: borrar, onResponder: responder };
+
   return (
     <div className="flex flex-col gap-[6px] border-t border-[#F3F4F6] pt-[8px]">
-      {lista.length > 0 && (
-        <ul className="flex flex-col gap-[6px]">
-          {lista.map((c) => (
-            <li key={c.id} className="flex items-start gap-[6px]">
-              <div className="min-w-0 flex-1 text-[11px] leading-[15px] text-[#555064]">
-                <Link
-                  href={`/perfil/${c.username}`}
-                  className="font-semibold text-[#2B2440] hover:underline"
-                >
-                  {c.autorId === yo.userId ? "Tú" : c.nombre}
-                </Link>
-                <time
-                  dateTime={c.creadoEn}
-                  title={new Date(c.creadoEn).toLocaleString("es-ES")}
-                  className="ml-[5px] text-[#6B7280]"
-                >
-                  {hace(c.creadoEn)}
-                </time>
-                {c.spoiler ? (
-                  <details className="mt-[2px]">
-                    <summary className="cursor-pointer text-[#6B7280]">
-                      Contiene spoilers · mostrar
-                    </summary>
-                    <p className="mt-1 whitespace-pre-wrap break-words">{c.texto}</p>
-                  </details>
-                ) : (
-                  <p className="mt-[2px] whitespace-pre-wrap break-words">{c.texto}</p>
+      {raices.length > 0 && (
+        <ul className="flex flex-col gap-[8px]">
+          {raices.map((c) => {
+            const respuestas = respuestasDe(c.id);
+            return (
+              <li key={c.id} className="flex flex-col gap-[6px]">
+                <Fila c={c} {...propsFila} />
+
+                {(respuestas.length > 0 || respondiendoA === c.id) && (
+                  // Sangrado con una guía a la izquierda: a 390 px es lo único
+                  // que distingue una respuesta sin comerse el ancho.
+                  <div className="ml-[10px] flex flex-col gap-[6px] border-l border-[#F3F4F6] pl-[10px]">
+                    {respuestas.map((r) => (
+                      <Fila key={r.id} c={r} {...propsFila} />
+                    ))}
+
+                    {respondiendoA === c.id && (
+                      <CajaComentario
+                        // Remonta al cambiar la mención, para que el texto
+                        // inicial se aplique: `textoInicial` solo se lee al
+                        // montar, como cualquier campo no controlado.
+                        key={`${c.id}-${mencion ?? ""}`}
+                        idCampo={`respuesta-${c.id}`}
+                        etiquetaAbrir="Responder"
+                        abiertaAlMontar
+                        textoInicial={mencion ? `@${mencion} ` : ""}
+                        onPublicar={(texto, spoiler) => publicar(texto, spoiler, c.id)}
+                        onCerrar={() => setRespondiendoA(null)}
+                      />
+                    )}
+                  </div>
                 )}
-              </div>
-              {(c.autorId === yo.userId || puedoModerar) && (
-                <button
-                  type="button"
-                  onClick={() => borrar(c)}
-                  aria-label="Borrar comentario"
-                  title="Borrar comentario"
-                  className="flex-none rounded-full px-[6px] text-[13px] leading-[18px] text-[#6B7280] transition active:scale-[0.97] hover:bg-[#F3F4F6] hover:text-[#2B2440]"
-                >
-                  ×
-                </button>
-              )}
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
 
       <CajaComentario
         idCampo={`comentario-${fuente}-${eventId}`}
         etiquetaAbrir={lista.length > 0 ? "Añadir un comentario" : "Comentar"}
-        onPublicar={publicar}
+        onPublicar={(texto, spoiler) => publicar(texto, spoiler, null)}
       />
 
       {error && (
@@ -136,27 +160,112 @@ export function Comentarios({
   );
 }
 
-// La caja de escribir, aparte porque la usan dos sitios: el hilo de un evento
-// y la respuesta desde una notificación. Se encarga de su propio ciclo —abrir,
-// contar, publicar, devolver el texto si falla— y deja al de fuera decidir qué
-// significa publicar, que es lo único que cambia entre los dos.
+// Un comentario, sea de primer nivel o una respuesta: se leen igual, lo único
+// que cambia es dónde se pinta. Aparte para no duplicarlo en los dos sitios.
+function Fila({
+  c,
+  yo,
+  puedoModerar,
+  onBorrar,
+  onResponder,
+}: {
+  c: Comentario;
+  yo: { userId: string; username: string; nombre: string };
+  puedoModerar: boolean;
+  onBorrar: (c: Comentario) => void;
+  onResponder: (c: Comentario) => void;
+}) {
+  return (
+    <div className="flex items-start gap-[6px]">
+      <div className="min-w-0 flex-1 text-[11px] leading-[15px] text-[#555064]">
+        <Link
+          href={`/perfil/${c.username}`}
+          className="font-semibold text-[#2B2440] hover:underline"
+        >
+          {c.autorId === yo.userId ? "Tú" : c.nombre}
+        </Link>
+        <time
+          dateTime={c.creadoEn}
+          title={new Date(c.creadoEn).toLocaleString("es-ES")}
+          className="ml-[5px] text-[#6B7280]"
+        >
+          {hace(c.creadoEn)}
+        </time>
+        {c.spoiler ? (
+          <details className="mt-[2px]">
+            <summary className="cursor-pointer text-[#6B7280]">
+              Contiene spoilers · mostrar
+            </summary>
+            <p className="mt-1 whitespace-pre-wrap break-words">{c.texto}</p>
+          </details>
+        ) : (
+          <p className="mt-[2px] whitespace-pre-wrap break-words">{c.texto}</p>
+        )}
+        <button
+          type="button"
+          onClick={() => onResponder(c)}
+          // Con el id provisional de un comentario optimista todavía no se
+          // puede responder: la base no lo conoce.
+          disabled={c.id.startsWith("nuevo-")}
+          className="mt-[2px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] hover:underline disabled:opacity-40"
+        >
+          Responder
+        </button>
+      </div>
+      {(c.autorId === yo.userId || puedoModerar) && (
+        <button
+          type="button"
+          onClick={() => onBorrar(c)}
+          aria-label="Borrar comentario"
+          title="Borrar comentario"
+          className="flex-none rounded-full px-[6px] text-[13px] leading-[18px] text-[#6B7280] transition active:scale-[0.97] hover:bg-[#F3F4F6] hover:text-[#2B2440]"
+        >
+          ×
+        </button>
+      )}
+    </div>
+  );
+}
+
+// La caja de escribir, aparte porque la usan tres sitios: el hilo de un
+// evento, una respuesta dentro de ese hilo y la respuesta desde una
+// notificación. Se encarga de su propio ciclo —abrir, contar, publicar,
+// devolver el texto si falla— y deja al de fuera decidir qué significa
+// publicar, que es lo único que cambia entre ellos.
 export function CajaComentario({
   idCampo,
   etiquetaAbrir,
   onPublicar,
+  abiertaAlMontar = false,
+  textoInicial = "",
+  onCerrar,
 }: {
   idCampo: string;
   etiquetaAbrir: string;
   // Devuelve el error a enseñar, o null si ha ido bien.
   onPublicar: (texto: string, spoiler: boolean) => Promise<string | null>;
+  // Una respuesta nace abierta: ya se ha pulsado "Responder" para llegar aquí,
+  // y pedir un segundo clic para ver el campo sería un paso de más.
+  abiertaAlMontar?: boolean;
+  textoInicial?: string;
+  // Para que quien la abrió sepa que se ha cerrado y retire el hueco.
+  onCerrar?: () => void;
 }) {
-  const [texto, setTexto] = useState("");
+  const [texto, setTexto] = useState(textoInicial);
   const [spoiler, setSpoiler] = useState(false);
-  const [abierto, setAbierto] = useState(false);
+  const [abierto, setAbierto] = useState(abiertaAlMontar);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
   const restantes = MAX_COMENTARIO - texto.trim().length;
+
+  const cerrar = () => {
+    setAbierto(false);
+    setTexto("");
+    setSpoiler(false);
+    setError(null);
+    onCerrar?.();
+  };
 
   const publicar = () => {
     const limpio = texto.trim();
@@ -175,7 +284,10 @@ export function CajaComentario({
         setTexto(limpio);
         setSpoiler(eraSpoiler);
         setError(err);
+        return;
       }
+      // Publicada, la caja de respuesta se retira: el hilo ya la enseña.
+      onCerrar?.();
     });
   };
 
@@ -233,12 +345,7 @@ export function CajaComentario({
           </span>
           <button
             type="button"
-            onClick={() => {
-              setAbierto(false);
-              setTexto("");
-              setSpoiler(false);
-              setError(null);
-            }}
+            onClick={cerrar}
             className="text-[11px] leading-[14px] text-[#6B7280] hover:underline"
           >
             Cancelar

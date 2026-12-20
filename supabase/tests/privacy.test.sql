@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(106);
+select plan(124);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -1400,6 +1400,328 @@ do $$ begin perform set_config('test.n', (select count(*) from public.user_books
 reset role;
 select is(current_setting('test.n')::int, 1,
   '106. Con los dos bloqueos deshechos, el contacto sigue siendo contacto');
+
+
+-- ---------------------------------------------------------------------
+-- 107-110. Respuestas a los comentarios (20-12-2026).
+--
+-- NO HAY POLITICA NUEVA, y eso es justo lo que se comprueba en el 107:
+-- responder a alguien con quien no tienes ningun vinculo YA estaba permitido
+-- desde el 15-12-2026, porque comment_altas_insert solo mira el evento y
+-- nunca a los demas comentaristas (CLAUDE.md 4.16). Lo unico que anade esta
+-- migracion es a que comentario se refiere cada uno, y los limites de eso:
+-- un solo nivel y el padre del mismo evento, los dos en la base.
+--
+-- ESCENARIO PROPIO, y no es por comodidad: el alta de Bob que usaban los
+-- casos 67-74 la BORRA el caso 78, a proposito, para probar el
+-- "on delete set null" de la notificacion. Reusarla aqui daba 42501 al
+-- comentar, porque el evento ya no existe.
+--
+-- Iris publica. Jon y Kira son contactos SUYOS, pero NO entre ellos: esa es
+-- la situacion que importa, la de responderle a un desconocido.
+-- ---------------------------------------------------------------------
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-000000000025', 'iris@test.local', '{"username":"iris"}'),
+  ('00000000-0000-0000-0000-000000000026', 'jon@test.local',  '{"username":"jon"}'),
+  ('00000000-0000-0000-0000-000000000027', 'kira@test.local', '{"username":"kira"}');
+
+insert into public.contacts (requester_id, addressee_id, status) values
+  ('00000000-0000-0000-0000-000000000025', '00000000-0000-0000-0000-000000000026', 'accepted'),
+  ('00000000-0000-0000-0000-000000000025', '00000000-0000-0000-0000-000000000027', 'accepted');
+
+insert into public.works (id, original_title) values
+  ('10000000-0000-0000-0000-000000000040', 'Libro de Iris'),
+  ('10000000-0000-0000-0000-000000000041', 'Otro libro de Iris');
+
+-- `to_read` y no `read`: un alta que entra ya leida nace sin compartir
+-- (4.18, caso 93) y entonces no estaria en el feed de nadie.
+insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility) values
+  ('b0000000-0000-0000-0000-000000000107', '00000000-0000-0000-0000-000000000025',
+   '10000000-0000-0000-0000-000000000040', 'to_read', 'owned', 'contacts'),
+  ('b0000000-0000-0000-0000-000000000109', '00000000-0000-0000-0000-000000000025',
+   '10000000-0000-0000-0000-000000000041', 'to_read', 'owned', 'contacts');
+
+-- Jon comenta el evento de Iris, que ve en su feed.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000026","role":"authenticated"}', true); end $$;
+insert into public.comment_altas (id, event_id, author_id, body)
+values ('e0000000-0000-0000-0000-000000000107',
+        'b0000000-0000-0000-0000-000000000107',
+        '00000000-0000-0000-0000-000000000026', 'Yo lo lei el ano pasado');
+reset role;
+
+-- 107. Kira responde a Jon. Kira es contacto de Iris, NO de Jon: no se
+-- conocen de nada. Lo permite la regla de siempre: ve el evento, escribe.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000027","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.comment_altas (id, event_id, author_id, body, parent_id)
+    values ('e0000000-0000-0000-0000-000000000108',
+            'b0000000-0000-0000-0000-000000000107',
+            '00000000-0000-0000-0000-000000000027', 'A mi me encanto',
+            'e0000000-0000-0000-0000-000000000107');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), 'none',
+  '107. Se puede responder al comentario de un desconocido en un evento que ves');
+
+-- 108. Pero no se anida mas de un nivel: responder a una respuesta se
+-- rechaza en la base, no en el formulario. La interfaz manda siempre el id
+-- del padre de primer nivel; esto es lo que lo sujeta.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000026","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.comment_altas (event_id, author_id, body, parent_id)
+    values ('b0000000-0000-0000-0000-000000000107',
+            '00000000-0000-0000-0000-000000000026', 'Tercer nivel',
+            'e0000000-0000-0000-0000-000000000108');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), 'P0001', '108. Las respuestas no se anidan: un solo nivel');
+
+-- 109. Y el padre tiene que ser del MISMO evento. Sin esto se podria colgar
+-- una respuesta de un comentario de otro evento y colarla en una
+-- conversacion que su autor no eligio.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000026","role":"authenticated"}', true); end $$;
+insert into public.comment_altas (id, event_id, author_id, body)
+values ('e0000000-0000-0000-0000-000000000109',
+        'b0000000-0000-0000-0000-000000000109',
+        '00000000-0000-0000-0000-000000000026', 'Comentario en el otro libro');
+do $$ begin
+  begin
+    insert into public.comment_altas (event_id, author_id, body, parent_id)
+    values ('b0000000-0000-0000-0000-000000000107',
+            '00000000-0000-0000-0000-000000000026', 'Padre de otro evento',
+            'e0000000-0000-0000-0000-000000000109');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), 'P0001',
+  '109. No se puede responder a un comentario de otro evento');
+
+-- 110. Borrar el padre se lleva sus respuestas: una respuesta sin pregunta no
+-- se puede leer. Lo hace la clave ajena, asi que vale para las dos vias de
+-- borrado (el autor y el dueno del evento).
+delete from public.comment_altas where id = 'e0000000-0000-0000-0000-000000000107';
+select is(
+  (select count(*)::int from public.comment_altas
+    where id = 'e0000000-0000-0000-0000-000000000108'), 0,
+  '110. Borrar un comentario se lleva sus respuestas');
+
+-- ---------------------------------------------------------------------
+-- 111-124. Mensajes directos (20-12-2026).
+--
+-- SOLO ENTRE CONTACTOS ACEPTADOS. Lo que se comprueba aqui, por este orden:
+-- quien abre una conversacion, quien escribe, quien lee, que pasa al dejar
+-- de ser contactos (se lee, no se escribe), que pasa con un bloqueo (tapa en
+-- los dos sentidos y desbloquear devuelve), que no se edita y que cada uno
+-- borra lo suyo.
+--
+-- Gina y Hugo son nuevos para no arrastrar el estado de bloqueos de los
+-- casos anteriores. Carol hace de tercera.
+-- ---------------------------------------------------------------------
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-000000000023', 'gina@test.local', '{"username":"gina"}'),
+  ('00000000-0000-0000-0000-000000000024', 'hugo@test.local', '{"username":"hugo"}');
+
+insert into public.contacts (requester_id, addressee_id, status) values
+  ('00000000-0000-0000-0000-000000000023', '00000000-0000-0000-0000-000000000024', 'accepted');
+
+-- 111. Gina abre la conversacion con Hugo, que es contacto suyo.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000023","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.conversations (id, user_a, user_b)
+    values ('d0000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000023', '00000000-0000-0000-0000-000000000024');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), 'none', '111. Dos contactos pueden abrir una conversacion');
+
+-- 112. Carol no es contacto de Gina: no puede abrir ninguna con ella.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.conversations (user_a, user_b)
+    values ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-000000000023');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '42501', '112. Un no-contacto no puede abrir una conversacion');
+
+-- 113. Los dos escriben y los dos leen.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000023","role":"authenticated"}', true); end $$;
+insert into public.messages (id, conversation_id, sender_id, body) values
+  ('f0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001',
+   '00000000-0000-0000-0000-000000000023', 'Hola Hugo');
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000024","role":"authenticated"}', true); end $$;
+insert into public.messages (id, conversation_id, sender_id, body) values
+  ('f0000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0000-000000000001',
+   '00000000-0000-0000-0000-000000000024', 'Hola Gina');
+do $$ begin perform set_config('test.n', (select count(*) from public.messages
+  where conversation_id = 'd0000000-0000-0000-0000-000000000001')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 2, '113. Los dos escriben y los dos leen la conversacion');
+
+-- 114. Carol no ve nada de una conversacion ajena.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', ((select count(*) from public.messages)
+  + (select count(*) from public.conversations))::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '114. Un tercero no ve la conversacion ajena');
+
+-- 115. Ni puede escribir en ella.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.messages (conversation_id, sender_id, body)
+    values ('d0000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-00000000000c', 'Me cuelo');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '42501', '115. Un tercero no puede escribir en una conversacion ajena');
+
+-- 116. El mensaje avisa al destinatario, y a uno solo: el indice parcial
+-- sin obra agrupa por (destinatario, remitente, tipo).
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000024","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.notifications
+  where kind = 'mensaje'
+    and user_id = '00000000-0000-0000-0000-000000000024'
+    and actor_id = '00000000-0000-0000-0000-000000000023')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '116. Un mensaje avisa al destinatario, y solo una vez');
+
+-- 117. Marcar leida toca los mensajes del otro y deja los propios sin leer:
+-- asi el remitente sabe si lo han visto.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000024","role":"authenticated"}', true); end $$;
+do $$ begin perform public.marcar_conversacion_leida('d0000000-0000-0000-0000-000000000001'); end $$;
+reset role;
+select is(
+  (select (read_at is not null)::text from public.messages where id = 'f0000000-0000-0000-0000-000000000001')
+  || '/' ||
+  (select (read_at is null)::text from public.messages where id = 'f0000000-0000-0000-0000-000000000002'),
+  'true/true',
+  '117. Marcar leida solo toca los mensajes del otro');
+
+-- 118. Un mensaje NO se edita: no hay politica de update ni permiso de
+-- update sobre la tabla. Se borra y se vuelve a escribir (4.16).
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000024","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    update public.messages set body = 'Yo no dije eso'
+     where id = 'f0000000-0000-0000-0000-000000000001';
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '42501', '118. Un mensaje no se puede editar');
+
+-- 119. Hugo no borra el mensaje de Gina: aqui no hay dueno del muro que
+-- modere, una conversacion es de los dos.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000024","role":"authenticated"}', true); end $$;
+with borradas as (
+  delete from public.messages where id = 'f0000000-0000-0000-0000-000000000001' returning 1)
+select set_config('test.n', (select count(*) from borradas)::text, true);
+reset role;
+select is(current_setting('test.n')::int, 0, '119. Nadie borra el mensaje del otro');
+
+-- 120. Pero si el suyo.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000024","role":"authenticated"}', true); end $$;
+with borradas as (
+  delete from public.messages where id = 'f0000000-0000-0000-0000-000000000002' returning 1)
+select set_config('test.n', (select count(*) from borradas)::text, true);
+reset role;
+select is(current_setting('test.n')::int, 1, '120. Cada uno borra sus propios mensajes');
+
+-- 121. DEJAR DE SER CONTACTOS NO BORRA EL HISTORIAL: se sigue leyendo.
+-- Borrarlo seria el mismo error destructivo que corrigio 4.7 el 19-12-2026.
+delete from public.contacts
+ where requester_id = '00000000-0000-0000-0000-000000000023'
+   and addressee_id = '00000000-0000-0000-0000-000000000024';
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000024","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.messages
+  where conversation_id = 'd0000000-0000-0000-0000-000000000001')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '121. Dejar de ser contactos no borra el historial');
+
+-- 122. Pero ya no se escribe.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000024","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.messages (conversation_id, sender_id, body)
+    values ('d0000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000024', 'Una ultima cosa');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '42501',
+  '122. Sin contacto ya no se puede escribir, aunque se lea lo de antes');
+
+-- 123. Un bloqueo tapa la conversacion ENTERA, en los dos sentidos: la tapa
+-- tambien para quien bloquea. Patron de 4.7: tapado, no borrado.
+insert into public.contacts (requester_id, addressee_id, status) values
+  ('00000000-0000-0000-0000-000000000023', '00000000-0000-0000-0000-000000000024', 'accepted');
+insert into public.blocks (blocker_id, blocked_id) values
+  ('00000000-0000-0000-0000-000000000024', '00000000-0000-0000-0000-000000000023');
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000023","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', ((select count(*) from public.messages)
+  + (select count(*) from public.conversations))::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '123. Un bloqueo tapa la conversacion en los dos sentidos');
+
+-- 124. Y desbloquear la devuelve entera, con su historial.
+delete from public.blocks
+ where blocker_id = '00000000-0000-0000-0000-000000000024'
+   and blocked_id = '00000000-0000-0000-0000-000000000023';
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000023","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', ((select count(*) from public.messages)
+  + (select count(*) from public.conversations))::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 2, '124. Desbloquear devuelve la conversacion con su historial');
 
 select * from finish();
 rollback;

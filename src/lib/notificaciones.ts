@@ -15,7 +15,8 @@ export type KindNotificacion =
   | "reaction_lectura"
   | "comment_alta"
   | "comment_lectura"
-  | "apuntado";
+  | "apuntado"
+  | "mensaje";
 
 type Actor = { username: string; display_name: string | null; avatar_url: string | null };
 type Obra = { id: string; original_title: string; title_es: string | null };
@@ -157,6 +158,12 @@ export function describeNotificacion(n: Notificacion): FraseNotificacion {
         nombre,
         despues: ` se ha apuntado «${tituloObra(n.work)}» desde tu actividad.`,
       };
+    // Sin obra y sin texto: la notificación no copia contenido (§4.9), así
+    // que dice quién te ha escrito y el mensaje se lee en su sitio. Y uno
+    // solo por persona, aunque te escriba diez veces: el índice único sin
+    // obra agrupa por (destinatario, remitente, tipo).
+    case "mensaje":
+      return { antes: "", nombre, despues: " te ha escrito un mensaje." };
   }
 }
 
@@ -178,6 +185,11 @@ export function esSolicitud(n: Notificacion): boolean {
 export function enlaceNotificacion(n: Notificacion): string | null {
   if (n.kind === "contact_request" || n.kind === "contact_accepted") {
     return n.actor ? `/perfil/${n.actor.username}` : null;
+  }
+  // Entre dos personas solo hay una conversación, así que con el actor basta
+  // para llegar a ella: no hizo falta guardar su id en la notificación.
+  if (n.kind === "mensaje") {
+    return n.actor ? `/mensajes/${n.actor.username}` : null;
   }
   const evento = eventoDeNotificacion(n);
   if (evento) return `/actividad/${evento.fuente}/${evento.id}`;

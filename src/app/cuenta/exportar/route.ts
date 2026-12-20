@@ -56,6 +56,16 @@ export async function GET() {
     ...(comLecturas ?? []).map((c) => ({ ...c, sobre: 'lectura' })),
   ].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
 
+  // Los mensajes que ha escrito (RGPD, §9). Solo los suyos: los que le
+  // escribieron a él son de quien los escribió, y además el destinatario de
+  // la exportación ya los tiene delante en su bandeja. RLS solo le deja ver
+  // sus conversaciones, así que no hace falta acotar nada más que el autor.
+  const { data: mensajes } = await supabase
+    .from('messages')
+    .select('id, conversation_id, body, created_at')
+    .eq('sender_id', user.id)
+    .order('created_at', { ascending: true })
+
   const datos = {
     exportado_el: new Date().toISOString(),
     cuenta: { email: user.email, creada_el: user.created_at },
@@ -63,6 +73,7 @@ export async function GET() {
     libros: libros ?? [],
     lecturas: lecturas ?? [],
     comentarios,
+    mensajes: mensajes ?? [],
   }
 
   return new NextResponse(JSON.stringify(datos, null, 2), {

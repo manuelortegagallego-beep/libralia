@@ -116,7 +116,11 @@ export function NotificacionFila({
         href={destino}
         className="self-start text-[11px] font-semibold leading-[14px] text-[#5B3FE0] hover:underline"
       >
-        {evento ? "Ver la conversación" : "Ver el libro"}
+        {notificacion.kind === "mensaje"
+          ? "Abrir la conversación"
+          : evento
+            ? "Ver la conversación"
+            : "Ver el libro"}
       </Link>
     ) : null;
 
