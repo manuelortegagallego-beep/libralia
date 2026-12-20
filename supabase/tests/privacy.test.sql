@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(128);
+select plan(132);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -29,6 +29,32 @@ insert into public.works (id, original_title) values
 insert into public.works (id, original_title, data_source, verified, created_by) values
   ('10000000-0000-0000-0000-000000000006', 'Manuscrito sin verificar', 'user', false,
    '00000000-0000-0000-0000-00000000000a');
+
+-- Para los casos 129-131. Van como 'catalog' A PROPOSITO: el default de
+-- works.data_source es 'user' sin verificar, y entonces el filtro de
+-- 20261215000000 las esconderia y las tres pruebas darian 0 sin probar nada.
+-- Son obras de Google, que es justo de donde salen los titulos largos.
+--
+-- El par esta elegido: buscando "Maldita Roma",
+--   - el titulo largo entra SOLO por la rama nueva
+--     (strict_word_similarity = 1, similarity = 0,236 < 0,3)
+--   - "Maldito Karma" entra SOLO por la rama vieja
+--     (similarity = 0,35 > 0,3, strict_word_similarity = 0,40 < 0,5)
+-- asi que una sola busqueda prueba las dos mitades.
+insert into public.works (id, original_title, data_source, verified) values
+  ('10000000-0000-0000-0000-000000000050',
+   'Maldita Roma (Serie Julio Cesar 2): La conquista del poder de Julio Cesar',
+   'catalog', true),
+  ('10000000-0000-0000-0000-000000000051', 'Maldito Karma', 'catalog', true),
+  -- El titulo a secas, para el caso 132: con el titulo largo delante los dos
+  -- puntuan 1,0 y hay que desempatar.
+  ('10000000-0000-0000-0000-000000000053', 'Maldita Roma', 'catalog', true);
+
+-- Y una manual sin verificar, tambien de titulo largo, para el caso 131.
+insert into public.works (id, original_title, data_source, verified, created_by) values
+  ('10000000-0000-0000-0000-000000000052',
+   'Cuaderno secreto (Serie inventada 1): lo que nadie ha verificado todavia',
+   'user', false, '00000000-0000-0000-0000-00000000000a');
 
 insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility) values
   ('b0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a',
@@ -1764,6 +1790,65 @@ select is(
       and column_name = 'terms_accepted_at'),
   null,
   '128. terms_accepted_at no tiene default: no se relleno hacia atras');
+
+-- ------------------------------------- buscar por una PARTE del titulo
+-- Google guarda el titulo entero, con subtitulo y coleccion, y
+-- `similarity` normaliza por la longitud de las dos cadenas: comparar
+-- "Maldita Roma" (12 caracteres) con el titulo de 74 daba 0,236, por debajo
+-- del umbral de 0,3, asi que el libro que tenias en tu biblioteca NO salia
+-- en el buscador y la app te ofrecia anadirlo otra vez. Paso en la beta.
+-- Lo arregla 20261231030000 anadiendo `strict_word_similarity`.
+
+-- 129. Buscar una parte del titulo encuentra la obra.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n',
+  (select count(*) from public.search_works('Maldita Roma', 20) s
+    where s.id = '10000000-0000-0000-0000-000000000050')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1,
+  '129. El buscador encuentra un libro por una parte de su titulo largo');
+
+-- 130. Y NO se pierde lo que ya hacia. La MISMA busqueda tiene que seguir
+-- devolviendo "Maldito Karma", que entra solo por parecido global
+-- (similarity 0,35 > 0,3; strict_word_similarity 0,40 < 0,5). Es el candado
+-- contra cambiar `similarity` por `strict_word_similarity` en vez de sumarlo:
+-- si alguien lo hace, se pierde la tolerancia a erratas y salta esta.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n',
+  (select count(*) from public.search_works('Maldita Roma', 20) s
+    where s.id = '10000000-0000-0000-0000-000000000051')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1,
+  '130. El buscador sigue encontrando por parecido global (no se perdio similarity)');
+
+-- 131. La rama nueva NO se salta el filtro que esconde las altas manuales
+-- sin verificar: Carol no encuentra la de Alice ni buscando una parte de su
+-- titulo. Es el caso 36 por la puerta nueva.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n',
+  (select count(*) from public.search_works('Cuaderno secreto', 20) s
+    where s.id = '10000000-0000-0000-0000-000000000052')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0,
+  '131. Buscar por una parte del titulo no destapa un alta manual sin verificar');
+
+-- 132. Entre dos titulos que puntuan IGUAL gana el mas corto, que es la
+-- coincidencia mas ajustada. Lo pide 20261231040000: al sumar
+-- `strict_word_similarity`, "Maldita Roma" y "Maldita Roma (Serie Julio
+-- Cesar 2): ..." pasaron a empatar a 1,0, y con un empate el orden que
+-- devuelve PostgreSQL es arbitrario. En la beta eso se vio buscando
+-- "Patria", y tumbo smoke33, smoke34 y smoke39, que eligen el primer
+-- resultado y a partir de ahi comprueban avisos.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.t',
+  (select s.id::text from public.search_works('Maldita Roma', 20) s limit 1), true); end $$;
+reset role;
+select is(current_setting('test.t'), '10000000-0000-0000-0000-000000000053',
+  '132. Con el mismo score sale primero el titulo mas corto');
 
 select * from finish();
 rollback;
