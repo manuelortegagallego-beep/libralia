@@ -17,7 +17,7 @@ Contexto: proyecto personal de una sola persona, presupuesto mínimo, usuarios e
 ## 2. Stack (decidido)
 
 - Next.js (App Router) + TypeScript estricto + Tailwind CSS
-- Supabase: PostgreSQL, Auth, Storage, Row Level Security. Región UE.
+- Supabase: PostgreSQL, Auth, Storage, Row Level Security. **Región `eu-west-2`, que es Londres (Reino Unido), NO la UE** — ver §9.
 - Vercel para el despliegue (el plan Hobby es solo uso no comercial; con ingresos hará falta Pro)
 - Búsqueda con Postgres (`pg_trgm`). Nada de Redis, colas, microservicios ni motores de búsqueda externos.
 - Más adelante: Resend (email), Sentry, Claude API (fase 4), Expo (fase 5).
@@ -234,7 +234,21 @@ Resumen del modelo:
 
 ## 9. RGPD y datos
 
-Región UE, exportar y borrar datos desde el inicio, política de privacidad, consentimiento separado cuando aplique, no tratar una biblioteca como información inocua (reseñas y listas pueden revelar datos sensibles). Borrar un usuario en `auth.users` elimina perfil, libros y lecturas en cascada.
+**Los datos están en Londres (Reino Unido), no en la UE.** El proyecto de Supabase es `eu-west-2`, y hasta el 20-12-2026 este documento decía "Región UE" en dos sitios: era inexacto. **No hay que migrar nada**: el Reino Unido tiene decisión de adecuación de la Comisión Europea, renovada en diciembre de 2025 (Decisión de Ejecución (UE) 2025/2574) por seis años, así que la transferencia no necesita cláusulas contractuales tipo. Pero **hay que decirlo en la política de privacidad**, y hay que vigilar esa renovación: si decayera, habría que firmar cláusulas tipo o mover el proyecto, y mover un proyecto de Supabase de región no es un ajuste, es una migración.
+
+Exportar y borrar datos desde el inicio, política de privacidad, consentimiento separado cuando aplique, no tratar una biblioteca como información inocua (reseñas y listas pueden revelar datos sensibles). Borrar un usuario en `auth.users` elimina perfil, libros y lecturas en cascada.
+
+### Textos legales (20-12-2026)
+
+Cuatro páginas, en `/aviso-legal`, `/privacidad`, `/cookies` y `/terminos`, con marco propio en `src/components/pagina-legal.tsx`. **No usan `Pantalla`**: ese marco trae barra inferior y cara de perfil, y estas tienen que leerse **sin sesión**, que es justo cuando alguien las busca. Los enlaces van en el pie de los dos marcos (`Pantalla` y `MarcoAcceso`) y, antes del botón, en el registro.
+
+- **Salen del inventario real del código, no de una plantilla**: las tablas y columnas de `supabase/migrations/`, las tres cookies y el `localStorage` con sus duraciones exactas, y los terceros que de verdad toca la app.
+- **No hay banner de cookies, y es correcto**: las cuatro piezas de almacenamiento son técnicas, y el art. 22.2 LSSI-CE las exceptúa. **Deja de serlo en cuanto se añada analítica, Sentry o una pasarela de pago** (§2 las tiene previstas): entonces hace falta consentimiento previo y rehacer `/cookies`.
+- **El art. 9 del RGPD tiene apartado propio en `/privacidad`**, y no es relleno: lo que alguien lee puede revelar religión, ideología, orientación sexual o salud. Es §9 de este documento ("no tratar una biblioteca como información inocua") escrito donde el usuario puede leerlo.
+- **Dicen lo que la app hace, incluido lo que no hace**: que no hay moderación previa ni reporte de comentarios o mensajes (§4.16, §4.20), que las portadas las sirve Google y por tanto el navegador se conecta a Google, que los enlaces de compra hoy no son de afiliación (§7) y que la beta puede perder datos.
+- **Los datos del titular van entre corchetes y resaltados** (`<Pendiente>`), para que un hueco sin rellenar se vea en pantalla en vez de pasar desapercibido. Quedan 21 repartidos por las cuatro páginas.
+- **No es asesoramiento jurídico**: antes de abrir el registro más allá de la beta conviene que lo revise alguien con competencia para ello.
+- Lo vigila `legal.js` en el scratchpad.
 
 ## 10. Forma de trabajar
 

@@ -112,6 +112,23 @@ export default function RegistroPage() {
             </p>
           )}
 
+          {/* El aviso va ANTES del botón, no debajo: tiene que leerse antes
+              de pulsar, no después. No es una casilla obligatoria a
+              propósito — aceptar los términos es parte del contrato, no un
+              consentimiento del RGPD, y una casilla más aquí solo añade
+              fricción sin añadir validez. */}
+          <p className="text-[11px] leading-[15px] text-[#6B7280]">
+            Al crear la cuenta aceptas los{' '}
+            <Link href="/terminos" className="text-[#5B3FE0] hover:underline">
+              términos y condiciones
+            </Link>{' '}
+            y la{' '}
+            <Link href="/privacidad" className="text-[#5B3FE0] hover:underline">
+              política de privacidad
+            </Link>
+            . Debes tener al menos 14 años.
+          </p>
+
           <button
             type="submit"
             disabled={pending}

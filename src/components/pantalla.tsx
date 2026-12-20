@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BarraInferior } from "./barra-inferior";
 import { CaraPerfil } from "./cara-perfil";
 import { IconoMas } from "./iconos";
+import { PieLegal } from "./pagina-legal";
 
 export type Tab = { href: string; etiqueta: string; activa: boolean };
 
@@ -64,6 +65,12 @@ export function Pantalla({
       {tabs && <Tabs tabs={tabs} />}
 
       {children}
+
+      {/* Los enlaces legales van al pie de todas las pantallas internas, que
+          es donde se buscan, y no en un menú: no hay menú (§12). Van después
+          del contenido y antes de la barra, con margen propio para que no se
+          peguen a la última tarjeta de una lista. */}
+      <PieLegal className="mt-2" />
 
       <BarraInferior />
     </main>

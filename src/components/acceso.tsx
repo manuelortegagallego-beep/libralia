@@ -4,6 +4,7 @@ import Link from "next/link";
 import { fraunces } from "@/lib/fuentes";
 import { IconoAtras } from "@/components/iconos";
 import { LogoLibro } from "@/components/logo-libro";
+import { PieLegal } from "@/components/pagina-legal";
 
 // Las tres pantallas sin sesión (home, login y registro) comparten marco,
 // marca e ilustración: antes la home usaba las imágenes de public/img y
@@ -20,6 +21,10 @@ export function MarcoAcceso({ children }: { children: ReactNode }) {
       style={{ backgroundImage: DEGRADADO }}
     >
       <div className="flex w-full max-w-sm flex-1 flex-col">{children}</div>
+      {/* El pie legal también aquí: estas tres pantallas son las únicas que
+          se ven sin cuenta, así que son el sitio donde alguien va a leer la
+          privacidad ANTES de registrarse. */}
+      <PieLegal className="mt-6 justify-center" />
     </main>
   );
 }

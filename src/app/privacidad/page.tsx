@@ -1,0 +1,396 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import {
+  Lista,
+  PaginaLegal,
+  Pendiente,
+  Seccion,
+  Tabla,
+} from "@/components/pagina-legal";
+
+export const metadata: Metadata = {
+  title: "Política de privacidad · Libbook",
+  description:
+    "Qué datos trata Libbook, con qué base jurídica, quién los recibe y cómo ejercer tus derechos.",
+};
+
+export default function PrivacidadPage() {
+  return (
+    <PaginaLegal
+      titulo="Política de privacidad"
+      entradilla="Qué datos recogemos, para qué, quién los recibe y cómo controlarlos. Una biblioteca de lecturas no es información inocua, y esta política lo trata como lo que es."
+    >
+      <Seccion titulo="1. Responsable del tratamiento">
+        <Lista>
+          <li>
+            Responsable: <Pendiente>NOMBRE Y APELLIDOS O RAZÓN SOCIAL</Pendiente>
+          </li>
+          <li>
+            NIF/CIF: <Pendiente>NIF O CIF</Pendiente>
+          </li>
+          <li>
+            Domicilio: <Pendiente>DIRECCIÓN POSTAL COMPLETA</Pendiente>
+          </li>
+          <li>
+            Contacto para protección de datos:{" "}
+            <Pendiente>EMAIL DE CONTACTO</Pendiente>
+          </li>
+          <li>
+            Delegado de protección de datos:{" "}
+            <Pendiente>
+              NO DESIGNADO, O DATOS DEL DPD SI SE DESIGNA
+            </Pendiente>
+          </li>
+        </Lista>
+        <p>
+          Se aplican el Reglamento (UE) 2016/679 (RGPD), la Ley Orgánica 3/2018
+          (LOPDGDD) y la Ley 34/2002 (LSSI-CE).
+        </p>
+      </Seccion>
+
+      <Seccion titulo="2. Qué datos tratamos">
+        <p>
+          Esta lista sale del propio funcionamiento de la aplicación, no de una
+          plantilla. Todo lo que aparece aquí se guarda porque alguna función lo
+          necesita.
+        </p>
+
+        <p className="pt-1 font-medium text-[#2B2440]">Datos de la cuenta</p>
+        <Lista>
+          <li>
+            Dirección de correo electrónico y contraseña (guardada siempre
+            cifrada; el responsable no puede leerla).
+          </li>
+          <li>
+            Si entras con Google: el identificador de tu cuenta de Google y tu
+            correo, que nos facilita Google tras tu autorización.
+          </li>
+          <li>
+            Fecha de alta y fecha del último inicio de sesión, que usamos para
+            medir si la aplicación resulta útil durante la beta.
+          </li>
+        </Lista>
+
+        <p className="pt-1 font-medium text-[#2B2440]">Datos del perfil</p>
+        <Lista>
+          <li>Nombre de usuario, nombre visible y biografía (opcional).</li>
+          <li>Fotografía de perfil, si subes una.</li>
+          <li>
+            Tus preferencias de visibilidad: quién ve tu perfil, qué visibilidad
+            tienen por defecto los libros nuevos y si compartes actividad.
+          </li>
+        </Lista>
+
+        <p className="pt-1 font-medium text-[#2B2440]">
+          Tu biblioteca y tus lecturas
+        </p>
+        <Lista>
+          <li>
+            Qué libros añades, en qué estado están (leído, leyendo, pendiente,
+            lo quiero, abandonado), si los tienes en propiedad y en qué formato.
+          </li>
+          <li>
+            Cada lectura: fechas de inicio y fin, valoración, reseña, si
+            contiene spoilers y qué edición usaste.
+          </li>
+          <li>
+            Tus <strong>notas personales</strong>, que son siempre privadas y no
+            se comparten con nadie en ningún caso.
+          </li>
+        </Lista>
+
+        <p className="pt-1 font-medium text-[#2B2440]">Relaciones y contenido social</p>
+        <Lista>
+          <li>Tus contactos, y las solicitudes enviadas y recibidas.</li>
+          <li>
+            A quién has bloqueado, y los reportes que envías, incluido el motivo
+            que escribes.
+          </li>
+          <li>Comentarios y reacciones en la actividad de otras personas.</li>
+          <li>
+            Mensajes directos: su texto, cuándo se enviaron y cuándo se leyeron.
+          </li>
+          <li>Notificaciones que recibes y cuándo las has leído.</li>
+        </Lista>
+
+        <p className="pt-1 font-medium text-[#2B2440]">Datos técnicos</p>
+        <Lista>
+          <li>
+            Dirección IP y datos de la petición (navegador, idioma), tratados
+            por los proveedores de alojamiento para servir la página y prevenir
+            abusos.
+          </li>
+          <li>
+            No usamos herramientas de analítica, de perfilado ni de publicidad.
+            No hay cookies de seguimiento. No tomamos decisiones automatizadas
+            con efectos jurídicos sobre ti ni elaboramos perfiles con fines
+            publicitarios.
+          </li>
+        </Lista>
+      </Seccion>
+
+      <Seccion titulo="3. Datos que pueden revelar información sensible">
+        <p>
+          Esto merece un apartado propio y conviene leerlo. Lo que lees, lo que
+          puntúas y lo que escribes en una reseña{" "}
+          <strong>puede revelar datos de categorías especiales</strong> del
+          artículo 9 del RGPD: convicciones religiosas o filosóficas, opiniones
+          políticas, orientación sexual, afiliación sindical o información sobre
+          tu salud.
+        </p>
+        <p>
+          Libbook no te pide esos datos ni los deduce, pero sí los trataría si
+          tú los publicas al registrar un libro o escribir una reseña. La base
+          jurídica en ese caso es tu <strong>consentimiento explícito</strong>{" "}
+          (artículo 9.2.a del RGPD), que das al decidir publicar ese contenido y
+          al elegir con quién lo compartes.
+        </p>
+        <p>
+          Por eso la aplicación está construida para que la decisión sea tuya:
+          cada libro y cada lectura tienen su propio control de visibilidad,
+          existe el nivel &laquo;Privado&raquo;, y las notas personales no se
+          comparten nunca. Si no quieres que algo pueda deducirse de tu
+          biblioteca, guárdalo como privado o no lo registres.
+        </p>
+      </Seccion>
+
+      <Seccion titulo="4. Para qué y con qué base jurídica">
+        <Tabla
+          cabeceras={["Finalidad", "Base jurídica", "Conservación"]}
+          filas={[
+            [
+              "Crear y mantener tu cuenta y prestarte el servicio",
+              "Ejecución del contrato (art. 6.1.b RGPD)",
+              "Mientras tengas la cuenta activa",
+            ],
+            [
+              "Guardar tu biblioteca, tus lecturas y tus notas",
+              "Ejecución del contrato (art. 6.1.b)",
+              "Mientras tengas la cuenta activa",
+            ],
+            [
+              "Mostrar tu actividad a los contactos que tú decidas",
+              "Tu consentimiento, expresado con los controles de visibilidad (art. 6.1.a)",
+              "Hasta que cambies la visibilidad o borres el contenido",
+            ],
+            [
+              "Contactos, comentarios, reacciones y mensajes directos",
+              "Ejecución del contrato (art. 6.1.b)",
+              "Hasta que borres el contenido o la cuenta",
+            ],
+            [
+              "Bloqueos y reportes, para que puedas protegerte y para revisar abusos",
+              "Interés legítimo en la seguridad del servicio (art. 6.1.f)",
+              <>
+                <Pendiente>PLAZO: P. EJ. 2 AÑOS DESDE EL REPORTE</Pendiente>
+              </>,
+            ],
+            [
+              "Enviarte el correo para restablecer la contraseña",
+              "Ejecución del contrato (art. 6.1.b)",
+              "El enlace caduca en minutos; no guardamos el correo enviado",
+            ],
+            [
+              "Medir si la aplicación se usa (altas y fechas de acceso) durante la beta",
+              "Interés legítimo en mejorar el servicio (art. 6.1.f)",
+              "Mientras dure la fase de beta",
+            ],
+            [
+              "Cumplir obligaciones legales y atender requerimientos",
+              "Obligación legal (art. 6.1.c)",
+              "El plazo que exija cada norma",
+            ],
+          ]}
+        />
+        <p>
+          Cuando borras tu cuenta se eliminan en cascada tu perfil, tu
+          biblioteca, tus lecturas, tus notas, tus comentarios, tus reacciones y
+          los mensajes que escribiste.{" "}
+          <Pendiente>
+            CONFIRMAR SI SE GUARDA ALGUNA COPIA DE SEGURIDAD Y DURANTE CUÁNTO
+          </Pendiente>
+          . Los mensajes que otras personas te escribieron pertenecen a quien
+          los escribió y permanecen en su conversación.
+        </p>
+      </Seccion>
+
+      <Seccion titulo="5. Quién más ve tus datos">
+        <p className="font-medium text-[#2B2440]">Otras personas usuarias</p>
+        <p>
+          Lo que ven depende exclusivamente de la visibilidad que tú elijas. La
+          aplicación decide los permisos en la base de datos, no en la pantalla:
+          nadie puede ver un libro, una lectura o una lista marcados como
+          privados, y una persona bloqueada no ve nada tuyo, ni siquiera lo que
+          esté marcado como público.
+        </p>
+        <p>
+          Dos efectos que conviene conocer: quien reacciona o comenta en la
+          actividad de alguien{" "}
+          <strong>se muestra a todo el círculo de esa persona</strong>, que
+          puede incluir a gente que no es contacto tuyo; y los recuentos
+          agregados (como &laquo;libros de la semana&raquo;) se calculan sin
+          mostrar ningún nombre y excluyen lo que está marcado como privado.
+        </p>
+
+        <p className="pt-1 font-medium text-[#2B2440]">Proveedores (encargados del tratamiento)</p>
+        <Tabla
+          cabeceras={["Proveedor", "Para qué", "Dónde se tratan los datos"]}
+          filas={[
+            [
+              "Supabase Inc. (EE. UU.)",
+              "Base de datos, autenticación, almacenamiento de las fotos y envío del correo de recuperación",
+              "Servidores en Londres (Reino Unido)",
+            ],
+            [
+              "Vercel Inc. (EE. UU.)",
+              "Alojamiento y entrega de la aplicación web",
+              "Red de distribución con presencia en la UE (París)",
+            ],
+            [
+              "Cloudflare, Inc. (EE. UU.)",
+              "Únicamente resolución de DNS del dominio",
+              "No recibe el contenido de las peticiones",
+            ],
+          ]}
+        />
+
+        <p className="pt-1 font-medium text-[#2B2440]">Terceros a los que tu navegador se conecta</p>
+        <Lista>
+          <li>
+            <strong>Google</strong> (Google Books): cuando buscas un libro, el
+            servidor consulta su catálogo. Además, las portadas se muestran
+            desde los servidores de Google, de modo que{" "}
+            <strong>tu navegador se conecta directamente a Google</strong> y
+            este recibe tu dirección IP y puede leer las cookies que ya tuviera
+            en tu equipo. No le enviamos tu identidad en Libbook.
+          </li>
+          <li>
+            <strong>Google</strong> (inicio de sesión): solo si eliges
+            &laquo;Continuar con Google&raquo;.
+          </li>
+          <li>
+            <strong>Open Library / Internet Archive</strong>: consultas por ISBN
+            hechas desde nuestro servidor, no desde tu navegador.
+          </li>
+        </Lista>
+        <p>
+          No vendemos ni cedemos datos personales a terceros con fines
+          comerciales.
+        </p>
+      </Seccion>
+
+      <Seccion titulo="6. Transferencias internacionales">
+        <p>
+          Los datos se alojan en <strong>Londres (Reino Unido)</strong>. El
+          Reino Unido cuenta con una decisión de adecuación de la Comisión
+          Europea, renovada en diciembre de 2025, de modo que la transferencia
+          no requiere garantías adicionales.
+        </p>
+        <p>
+          Supabase, Vercel, Cloudflare y Google son empresas estadounidenses
+          que, en determinados supuestos (soporte técnico, administración de
+          sistemas), pueden acceder a datos desde fuera del Espacio Económico
+          Europeo. Esas transferencias se amparan en las cláusulas contractuales
+          tipo de la Comisión Europea o en el marco de privacidad de datos
+          UE-EE. UU. según el proveedor.{" "}
+          <Pendiente>
+            CONFIRMAR EL MECANISMO DE CADA PROVEEDOR Y GUARDAR SUS ACUERDOS DE
+            ENCARGADO (DPA)
+          </Pendiente>
+        </p>
+      </Seccion>
+
+      <Seccion titulo="7. Tus derechos">
+        <p>
+          Puedes ejercer en cualquier momento los derechos de acceso,
+          rectificación, supresión, oposición, limitación del tratamiento y
+          portabilidad, así como retirar tu consentimiento sin que ello afecte a
+          la licitud del tratamiento previo.
+        </p>
+        <p>
+          Dos de ellos los puedes ejercer tú directamente y al momento, desde{" "}
+          <strong>Perfil → Mi cuenta</strong>:
+        </p>
+        <Lista>
+          <li>
+            <strong>Exportar mis datos</strong>, que descarga en un fichero todo
+            lo que has creado (portabilidad y acceso).
+          </li>
+          <li>
+            <strong>Borrar mi cuenta</strong>, que elimina tus datos de forma
+            irreversible (supresión).
+          </li>
+        </Lista>
+        <p>
+          Para el resto, o si prefieres solicitarlo por escrito, escribe a{" "}
+          <Pendiente>EMAIL DE CONTACTO</Pendiente>. Responderemos en el plazo de
+          un mes, ampliable a dos si la solicitud es compleja. Podemos pedirte
+          que acredites tu identidad.
+        </p>
+        <p>
+          Si consideras que no hemos atendido correctamente tu solicitud, puedes
+          reclamar ante la Agencia Española de Protección de Datos (
+          <a
+            href="https://www.aepd.es"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#5B3FE0] hover:underline"
+          >
+            aepd.es
+          </a>
+          ), C/ Jorge Juan 6, 28001 Madrid.
+        </p>
+      </Seccion>
+
+      <Seccion titulo="8. Seguridad">
+        <p>
+          Las contraseñas se guardan cifradas, la conexión va siempre por HTTPS
+          y el acceso a cada dato se decide en la propia base de datos mediante
+          reglas de seguridad por fila, de modo que una petición no autorizada
+          no devuelve el dato aunque la pantalla se equivoque. Las fotos de
+          perfil se guardan en un almacén privado y se sirven con enlaces
+          temporales.
+        </p>
+        <p>
+          Ningún sistema es infalible. Si se produjera una brecha de seguridad
+          que suponga un riesgo para tus derechos, te lo comunicaríamos y lo
+          notificaríamos a la autoridad de control conforme a los artículos 33 y
+          34 del RGPD.
+        </p>
+      </Seccion>
+
+      <Seccion titulo="9. Menores de edad">
+        <p>
+          Para registrarte debes tener al menos <strong>14 años</strong>, de
+          acuerdo con el artículo 7 de la LOPDGDD. Si tienes menos, necesitas el
+          consentimiento de quien ejerza tu patria potestad o tutela. Si
+          detectamos una cuenta de un menor de 14 años sin ese consentimiento,
+          la eliminaremos.
+        </p>
+      </Seccion>
+
+      <Seccion titulo="10. Cambios en esta política">
+        <p>
+          Si esta política cambia de forma sustancial, lo avisaremos dentro de
+          la aplicación antes de que el cambio surta efecto. La fecha de la
+          última actualización aparece al principio de esta página.
+        </p>
+        <p>
+          Consulta también el{" "}
+          <Link href="/aviso-legal" className="text-[#5B3FE0] hover:underline">
+            aviso legal
+          </Link>
+          , la{" "}
+          <Link href="/cookies" className="text-[#5B3FE0] hover:underline">
+            política de cookies
+          </Link>{" "}
+          y los{" "}
+          <Link href="/terminos" className="text-[#5B3FE0] hover:underline">
+            términos y condiciones
+          </Link>
+          .
+        </p>
+      </Seccion>
+    </PaginaLegal>
+  );
+}
