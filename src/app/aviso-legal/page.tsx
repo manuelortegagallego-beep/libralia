@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Lista, PaginaLegal, Pendiente, Seccion } from "@/components/pagina-legal";
+import { Lista, PaginaLegal, Seccion } from "@/components/pagina-legal";
 
 export const metadata: Metadata = {
   title: "Aviso legal · Libbook",
@@ -20,25 +20,10 @@ export default function AvisoLegalPage() {
           informa de los datos del titular:
         </p>
         <Lista>
-          <li>
-            Titular: <Pendiente>NOMBRE Y APELLIDOS O RAZÓN SOCIAL</Pendiente>
-          </li>
-          <li>
-            NIF/CIF: <Pendiente>NIF O CIF</Pendiente>
-          </li>
-          <li>
-            Domicilio: <Pendiente>DIRECCIÓN POSTAL COMPLETA</Pendiente>
-          </li>
-          <li>
-            Correo de contacto: <Pendiente>EMAIL DE CONTACTO</Pendiente>
-          </li>
+          <li>Titular: Manuel Ortega Gallego</li>
+          <li>NIF: 44361039L</li>
+          <li>Correo de contacto: <a href="mailto:info@libbook.es" className="text-[#5B3FE0] hover:underline">info@libbook.es</a></li>
           <li>Sitio web: libbook.app</li>
-          <li>
-            Datos registrales:{" "}
-            <Pendiente>
-              REGISTRO MERCANTIL, TOMO, FOLIO Y HOJA — SOLO SI ES UNA SOCIEDAD
-            </Pendiente>
-          </li>
         </Lista>
       </Seccion>
 
@@ -91,7 +76,7 @@ export default function AvisoLegalPage() {
           y pertenecen a sus respectivos titulares. Libbook no descarga ni aloja
           las portadas: las muestra desde el servidor de origen. Si eres titular
           de derechos sobre algún contenido y quieres que se retire, escribe a{" "}
-          <Pendiente>EMAIL DE CONTACTO</Pendiente>.
+          <a href="mailto:info@libbook.es" className="text-[#5B3FE0] hover:underline">info@libbook.es</a>.
         </p>
         <p>
           El contenido que escribes tú —reseñas, notas, comentarios y
@@ -115,8 +100,7 @@ export default function AvisoLegalPage() {
           A fecha de esta versión, esos enlaces{" "}
           <strong>no son de afiliación</strong> y el titular no obtiene ninguna
           comisión por ellos. Si eso cambiara, se indicaría de forma visible y
-          se actualizarían este aviso y la política de privacidad.{" "}
-          <Pendiente>REVISAR SI SE ACTIVA LA AFILIACIÓN</Pendiente>
+          se actualizarían este aviso y la política de privacidad.
         </p>
       </Seccion>
 
@@ -131,7 +115,7 @@ export default function AvisoLegalPage() {
           Tampoco responde del contenido que publiquen los usuarios. Si
           encuentras contenido ilícito o que incumpla los términos, puedes
           reportar al usuario desde su perfil o escribir a{" "}
-          <Pendiente>EMAIL DE CONTACTO</Pendiente>.
+          <a href="mailto:info@libbook.es" className="text-[#5B3FE0] hover:underline">info@libbook.es</a>.
         </p>
       </Seccion>
 

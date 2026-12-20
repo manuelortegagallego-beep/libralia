@@ -3,7 +3,6 @@ import Link from "next/link";
 import {
   Lista,
   PaginaLegal,
-  Pendiente,
   Seccion,
   Tabla,
 } from "@/components/pagina-legal";
@@ -22,25 +21,9 @@ export default function PrivacidadPage() {
     >
       <Seccion titulo="1. Responsable del tratamiento">
         <Lista>
-          <li>
-            Responsable: <Pendiente>NOMBRE Y APELLIDOS O RAZÓN SOCIAL</Pendiente>
-          </li>
-          <li>
-            NIF/CIF: <Pendiente>NIF O CIF</Pendiente>
-          </li>
-          <li>
-            Domicilio: <Pendiente>DIRECCIÓN POSTAL COMPLETA</Pendiente>
-          </li>
-          <li>
-            Contacto para protección de datos:{" "}
-            <Pendiente>EMAIL DE CONTACTO</Pendiente>
-          </li>
-          <li>
-            Delegado de protección de datos:{" "}
-            <Pendiente>
-              NO DESIGNADO, O DATOS DEL DPD SI SE DESIGNA
-            </Pendiente>
-          </li>
+          <li>Responsable: Manuel Ortega Gallego</li>
+          <li>NIF: 44361039L</li>
+          <li>Contacto para protección de datos: <a href="mailto:info@libbook.es" className="text-[#5B3FE0] hover:underline">info@libbook.es</a></li>
         </Lista>
         <p>
           Se aplican el Reglamento (UE) 2016/679 (RGPD), la Ley Orgánica 3/2018
@@ -181,9 +164,7 @@ export default function PrivacidadPage() {
             [
               "Bloqueos y reportes, para que puedas protegerte y para revisar abusos",
               "Interés legítimo en la seguridad del servicio (art. 6.1.f)",
-              <>
-                <Pendiente>PLAZO: P. EJ. 2 AÑOS DESDE EL REPORTE</Pendiente>
-              </>,
+              "2 años desde el reporte, o mientras siga activo el bloqueo",
             ],
             [
               "Enviarte el correo para restablecer la contraseña",
@@ -205,11 +186,8 @@ export default function PrivacidadPage() {
         <p>
           Cuando borras tu cuenta se eliminan en cascada tu perfil, tu
           biblioteca, tus lecturas, tus notas, tus comentarios, tus reacciones y
-          los mensajes que escribiste.{" "}
-          <Pendiente>
-            CONFIRMAR SI SE GUARDA ALGUNA COPIA DE SEGURIDAD Y DURANTE CUÁNTO
-          </Pendiente>
-          . Los mensajes que otras personas te escribieron pertenecen a quien
+          los mensajes que escribiste. Los mensajes que otras personas te
+          escribieron pertenecen a quien
           los escribió y permanecen en su conversación.
         </p>
       </Seccion>
@@ -292,11 +270,7 @@ export default function PrivacidadPage() {
           sistemas), pueden acceder a datos desde fuera del Espacio Económico
           Europeo. Esas transferencias se amparan en las cláusulas contractuales
           tipo de la Comisión Europea o en el marco de privacidad de datos
-          UE-EE. UU. según el proveedor.{" "}
-          <Pendiente>
-            CONFIRMAR EL MECANISMO DE CADA PROVEEDOR Y GUARDAR SUS ACUERDOS DE
-            ENCARGADO (DPA)
-          </Pendiente>
+          UE-EE. UU. según el proveedor.
         </p>
       </Seccion>
 
@@ -323,7 +297,7 @@ export default function PrivacidadPage() {
         </Lista>
         <p>
           Para el resto, o si prefieres solicitarlo por escrito, escribe a{" "}
-          <Pendiente>EMAIL DE CONTACTO</Pendiente>. Responderemos en el plazo de
+          <a href="mailto:info@libbook.es" className="text-[#5B3FE0] hover:underline">info@libbook.es</a>. Responderemos en el plazo de
           un mes, ampliable a dos si la solicitud es compleja. Podemos pedirte
           que acredites tu identidad.
         </p>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Lista, PaginaLegal, Pendiente, Seccion } from "@/components/pagina-legal";
+import { Lista, PaginaLegal, Seccion } from "@/components/pagina-legal";
 
 export const metadata: Metadata = {
   title: "Términos y condiciones · Libbook",
@@ -27,8 +27,7 @@ export default function TerminosPage() {
           . Si no estás de acuerdo con alguno de ellos, no uses el servicio.
         </p>
         <p>
-          El titular del servicio es{" "}
-          <Pendiente>NOMBRE Y APELLIDOS O RAZÓN SOCIAL</Pendiente>, cuyos datos
+          El titular del servicio es Manuel Ortega Gallego, cuyos datos
           completos figuran en el aviso legal.
         </p>
       </Seccion>
@@ -146,7 +145,7 @@ export default function TerminosPage() {
           estos términos o la ley, con aviso previo cuando sea razonablemente
           posible, y sin él cuando el incumplimiento sea grave o manifiestamente
           ilícito. Si crees que una retirada ha sido un error, escribe a{" "}
-          <Pendiente>EMAIL DE CONTACTO</Pendiente>.
+          <a href="mailto:info@libbook.es" className="text-[#5B3FE0] hover:underline">info@libbook.es</a>.
         </p>
       </Seccion>
 
@@ -161,8 +160,7 @@ export default function TerminosPage() {
           Los enlaces para comprar un libro llevan a tiendas de terceros, ajenas
           al titular. A fecha de esta versión{" "}
           <strong>no son enlaces de afiliación</strong> y no generan ninguna
-          comisión.{" "}
-          <Pendiente>ACTUALIZAR SI SE ACTIVA LA AFILIACIÓN</Pendiente>
+          comisión.
         </p>
       </Seccion>
 

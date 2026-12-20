@@ -1,12 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  Lista,
-  PaginaLegal,
-  Pendiente,
-  Seccion,
-  Tabla,
-} from "@/components/pagina-legal";
+import { Lista, PaginaLegal, Seccion, Tabla } from "@/components/pagina-legal";
 
 export const metadata: Metadata = {
   title: "Política de cookies · Libbook",
@@ -151,10 +145,7 @@ export default function CookiesPage() {
         <p>
           Esta tabla se revisa cuando cambia el funcionamiento de la aplicación.
           Si se añadiera cualquier cookie no necesaria, se publicaría aquí y se
-          pediría consentimiento previo.{" "}
-          <Pendiente>
-            REVISAR ESTA TABLA SI SE AÑADE ANALÍTICA, SENTRY O PASARELA DE PAGO
-          </Pendiente>
+          pediría consentimiento previo.
         </p>
         <p>
           Más información en la{" "}
