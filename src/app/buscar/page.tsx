@@ -193,7 +193,7 @@ async function Resultados({ searchParams }: Props) {
       {q.length === 0 && (
         <EstadoVacio
           titulo="Descubre tu próxima lectura"
-          texto="Escribe un título o un autor. Buscamos en Libralia y completamos con el catálogo de Google Books."
+          texto="Escribe un título o un autor. Buscamos en Libbook y completamos con el catálogo de Google Books."
         />
       )}
 
@@ -267,7 +267,7 @@ async function Resultados({ searchParams }: Props) {
           )}
 
           <p className="text-[11px] leading-[14px] text-[#6B7280]">
-            Un libro que todavía no esté en Libralia se guarda al añadirlo, con
+            Un libro que todavía no esté en Libbook se guarda al añadirlo, con
             su procedencia.
           </p>
         </section>

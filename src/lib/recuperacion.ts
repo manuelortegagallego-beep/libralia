@@ -11,7 +11,7 @@ import { cookies } from 'next/headers'
 // Si el correo se abre en otro dispositivo, la cookie no estará y se entra
 // directamente a la app, ya con sesión: desde Perfil → Mi cuenta se cambia
 // la contraseña igual. Por eso esto no es la única puerta.
-const COOKIE = 'libralia_recuperando'
+const COOKIE = 'libbook_recuperando'
 
 // Corta a propósito: solo tiene que durar lo que se tarda en ir al correo.
 const DURACION = 60 * 30

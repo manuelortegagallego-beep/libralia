@@ -173,7 +173,7 @@ export type RecuperarState = { error?: string; enviado?: boolean } | undefined
 //
 // Responde siempre lo mismo, haya cuenta con ese email o no: si distinguiera
 // los dos casos, cualquiera podría usar esta pantalla para averiguar quién
-// está registrado en Libralia.
+// está registrado en Libbook.
 export async function pedirRecuperacion(
   _prevState: RecuperarState,
   formData: FormData

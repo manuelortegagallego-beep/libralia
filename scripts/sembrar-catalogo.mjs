@@ -16,7 +16,7 @@
 // El truco está en pedir las ediciones anidadas con language=spa: así Open
 // Library devuelve la edición española concreta (título en español, editorial,
 // ISBN y portada) además del título original de la obra, que es justo el
-// modelo obra/edición de Libralia.
+// modelo obra/edición de Libbook.
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const UA = 'Libralia/0.1 (+https://github.com/manuelortegagallego-beep/libralia)'
+const UA = 'Libbook/0.1 (+https://github.com/manuelortegagallego-beep/libralia)'
 
 // Open Library pide ir despacio y presentarse con un User-Agent descriptivo.
 const PAUSA_MS = 1100
@@ -178,7 +178,7 @@ function normalizar(texto) {
     .trim()
 }
 
-// De una obra de Open Library saca lo que Libralia guarda, o null si le falta
+// De una obra de Open Library saca lo que Libbook guarda, o null si le falta
 // lo imprescindible (autor y una edición española con ISBN-13).
 function aObra(doc) {
   const tituloObra = limpiarTitulo(doc.title)

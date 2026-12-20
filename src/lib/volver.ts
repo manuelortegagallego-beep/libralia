@@ -15,7 +15,7 @@
 // SEGURIDAD: esto sale de la URL, así que lo escribe quien quiera. Sin
 // filtrarlo sería un open redirect de manual — basta un enlace a
 // `/libros/x/leido?volver=https://otracosa` para que la app, después de
-// guardar, mande a alguien con sesión fuera de Libralia. Solo se aceptan
+// guardar, mande a alguien con sesión fuera de Libbook. Solo se aceptan
 // rutas internas.
 
 export const VOLVER_POR_DEFECTO = (workId: string) => `/libros/${workId}`

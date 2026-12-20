@@ -1,4 +1,4 @@
-// Service worker de Libralia.
+// Service worker de Libbook.
 //
 // Existe por UNA razón, y conviene que quede escrita: Chrome solo dispara
 // `beforeinstallprompt` —el evento con el que la app puede ofrecer "Instalar"
@@ -14,7 +14,7 @@
 // nada: ahí no existe ninguna API de instalación, con o sin service worker.
 //
 // NO CACHEA NADA, y es a propósito (CLAUDE.md §4.10). Casi todo lo que sirve
-// Libralia depende de quién mire: una respuesta guardada aquí sobreviviría a
+// Libbook depende de quién mire: una respuesta guardada aquí sobreviviría a
 // cerrar sesión, a cambiar de cuenta y a "borrar mi cuenta" (§9), y podría
 // seguir enseñando algo cuya visibilidad acaba de pasar a privado. Los
 // estáticos ya los guardan el navegador y la CDN, así que tampoco hay nada

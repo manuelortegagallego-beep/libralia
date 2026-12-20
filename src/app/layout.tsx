@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Libralia",
+  title: "Libbook",
   description: "Tu biblioteca personal de lecturas",
   manifest: "/manifest.webmanifest",
   // iOS mira esto, no solo el manifest: sin `capable` el icono de la pantalla
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   // completa. `title` es el nombre que queda debajo del icono.
   appleWebApp: {
     capable: true,
-    title: "Libralia",
+    title: "Libbook",
     statusBarStyle: "default",
   },
   icons: {

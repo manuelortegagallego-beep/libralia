@@ -14,7 +14,7 @@ import { aceptarSolicitud, buscarUsuario, enviarSolicitud } from "@/lib/contacto
 // nada: si buscabas a alguien que ya tenías, acababas en la pestaña
 // equivocada y encima te ofrecía mandarle una solicitud. Ahora se escribe en
 // un sitio: filtra los que ya tienes según tecleas y, si no encaja ninguno y
-// lo escrito es un nombre de usuario válido, ofrece buscarlo en Libralia.
+// lo escrito es un nombre de usuario válido, ofrece buscarlo en Libbook.
 //
 // El filtrado es en memoria sobre lo que el servidor ya ha traído. Buscar
 // fuera sigue siendo la búsqueda EXACTA de siempre (`find_user_by_username`):
@@ -103,7 +103,7 @@ export function ListaContactos({ contactos }: { contactos: ContactoVista[] }) {
         <form action={buscarAction}>
           <input type="hidden" name="username" value={limpio} />
           <BotonEnvio className="w-full rounded-full border border-[#DAD2F8] px-4 py-2 text-sm font-semibold text-[#5B3FE0] transition hover:bg-[#EDE7FB]">
-            {`Buscar @${limpio} en Libralia`}
+            {`Buscar @${limpio} en Libbook`}
           </BotonEnvio>
         </form>
       )}

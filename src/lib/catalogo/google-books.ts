@@ -176,7 +176,7 @@ function extraerAnio(publishedDate: string | undefined): number | null {
 }
 
 // Solo las categorías de un volumen concreto, para completar obras que
-// entraron en Libralia antes de que las guardáramos. Primero por id de
+// entraron en Libbook antes de que las guardáramos. Primero por id de
 // volumen (exacto) y, si no lo hay, por ISBN.
 export async function categoriasDeGoogle(
   volumenId: string | null,

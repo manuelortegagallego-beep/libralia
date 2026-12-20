@@ -25,7 +25,7 @@ export default async function PerfilPage({ searchParams }: Props) {
   const editando = editar === '1'
 
   return (
-    <Pantalla titulo="Perfil" subtitulo="Tu rincón en Libralia." tabs={tabsPerfil('perfil')}>
+    <Pantalla titulo="Perfil" subtitulo="Tu rincón en Libbook." tabs={tabsPerfil('perfil')}>
       <Suspense fallback={<p className="text-xs text-[#6B7280]">Cargando…</p>}>
         <Contenido editando={editando} />
       </Suspense>

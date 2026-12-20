@@ -6,7 +6,7 @@ import { guardarInvitacion } from '@/lib/invitacion'
 //
 // No se comprueba aquí si ese usuario existe, y es a propósito: esta ruta la
 // abre gente sin sesión, y responder distinto según exista o no convertiría
-// el enlace en una forma de averiguar quién está registrado en Libralia
+// el enlace en una forma de averiguar quién está registrado en Libbook
 // (por eso `find_user_by_username` exige sesión). Si el usuario no existe,
 // la invitación simplemente no hace nada al terminar el registro.
 const USERNAME_RE = /^[a-z0-9_]{3,30}$/

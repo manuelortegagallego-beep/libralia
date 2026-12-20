@@ -290,7 +290,7 @@
       // inglés, así que la de recuperar contraseña va escrita aquí.
       "template": {
         "recovery": {
-          "subject": "Cambia tu contraseña de Libralia",
+          "subject": "Cambia tu contraseña de Libbook",
           "content_path": "./supabase/templates/recovery.html"
         }
       },

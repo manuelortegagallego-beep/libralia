@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-// Hace que Libralia se pueda instalar en la pantalla de inicio. El valor está
+// Hace que Libbook se pueda instalar en la pantalla de inicio. El valor está
 // ahí: en la beta se mide retención a 1 semana y a 1 mes (CLAUDE.md §8), y un
 // enlace que llegó por WhatsApp se pierde en el historial, mientras que un
 // icono se vuelve a tocar.
@@ -14,8 +14,8 @@ import type { MetadataRoute } from "next";
 // build y no roza la regla de no cachear respuestas por usuario.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Libralia",
-    short_name: "Libralia",
+    name: "Libbook",
+    short_name: "Libbook",
     description: "Tu biblioteca personal de lecturas",
     lang: "es-ES",
     start_url: "/",

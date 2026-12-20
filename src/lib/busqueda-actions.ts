@@ -92,7 +92,7 @@ export async function guardarDesdeBusqueda(
     redirect('/login')
   }
 
-  // Un resultado que ya estaba en Libralia trae su id; uno de Google trae
+  // Un resultado que ya estaba en Libbook trae su id; uno de Google trae
   // sus datos en campos ocultos y hay que darlo de alta antes.
   const workIdRaw = String(formData.get('work_id') ?? '').trim()
   let workId: string | null = UUID_RE.test(workIdRaw) ? workIdRaw : null

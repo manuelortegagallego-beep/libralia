@@ -99,8 +99,8 @@ export async function completarCategorias(
     .insert(generoIds.map((genre_id) => ({ work_id: workId, genre_id })))
 }
 
-// Última red: una obra que ya estaba en Libralia sin categoría no pasa por
-// ningún alta (se elige de la lista "En Libralia" y se va derecho a la ficha),
+// Última red: una obra que ya estaba en Libbook sin categoría no pasa por
+// ningún alta (se elige de la lista "En Libbook" y se va derecho a la ficha),
 // así que se quedaría sin ella para siempre. Al abrir su ficha se le pregunta
 // a Google una vez y se guarda.
 //

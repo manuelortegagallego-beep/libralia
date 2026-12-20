@@ -142,7 +142,7 @@ function AvisoInvitacion() {
 
   return (
     <p className="w-full rounded-xl bg-[#EDE7FB] px-[11px] py-[9px] text-[12px] leading-4 text-[#5B3FE0]">
-      <span className="font-bold">@{invita}</span> te ha invitado a Libralia. En
+      <span className="font-bold">@{invita}</span> te ha invitado a Libbook. En
       cuanto crees tu cuenta le mandamos tu solicitud de contacto.
     </p>
   )

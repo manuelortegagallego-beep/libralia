@@ -183,7 +183,7 @@ async function Contenido() {
         <div className="flex items-center gap-[7px]">
           <LogoLibro tam={44} />
           <p className={`${fraunces.className} text-[25px] font-semibold leading-[31px] text-[#2B2440]`}>
-            Libralia
+            Libbook
           </p>
         </div>
       }
@@ -301,7 +301,7 @@ async function Contenido() {
         )}
 
         {/* Lo único de la portada que no habla de ti ni de tu círculo: lo que
-            más se terminó en Libralia la semana pasada. La semana es natural
+            más se terminó en Libbook la semana pasada. La semana es natural
             y cerrada, así que el número no se mueve mientras lo miras; la
             cuenta la hace la base, porque con el cliente del usuario RLS solo
             dejaría contar lo suyo (§4.1). La primera semana de vida no

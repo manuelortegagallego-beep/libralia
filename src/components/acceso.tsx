@@ -60,7 +60,7 @@ export function Marca({ grande = false }: { grande?: boolean }) {
             : "text-[43px] leading-[53px]"
         }`}
       >
-        Libralia
+        Libbook
       </p>
       {grande && (
         <p className="text-base font-medium leading-5 text-[#2B2440]">

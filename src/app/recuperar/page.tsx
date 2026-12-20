@@ -30,7 +30,7 @@ export default function RecuperarPage() {
       >
         {state?.enviado ? (
           // Se dice lo mismo exista o no esa cuenta: si no, esta pantalla
-          // serviría para averiguar quién está registrado en Libralia.
+          // serviría para averiguar quién está registrado en Libbook.
           <div className="flex w-full flex-col gap-[10px]">
             <p role="status" className="text-[13px] leading-[18px] text-[#555064]">
               Si hay una cuenta con ese email, va de camino un correo con el

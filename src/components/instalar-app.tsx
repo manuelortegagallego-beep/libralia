@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { PULSABLE } from "@/components/botones";
 import { IconoCompartirIOS, IconoCopiar, IconoInstalar } from "@/components/iconos";
 
-// Instalar Libralia en la pantalla de inicio.
+// Instalar Libbook en la pantalla de inicio.
 //
 // El valor está en CLAUDE.md §8 y §12: la beta mide retención a 1 semana y a
 // 1 mes, y un enlace que llegó por WhatsApp se pierde en el historial mientras
@@ -161,7 +161,7 @@ function situacionDelNavegador(): Situacion {
   return "menu";
 }
 
-const CLAVE_OCULTO = "libralia_instalar_oculto";
+const CLAVE_OCULTO = "libbook_instalar_oculto";
 const DIAS_OCULTO = 30;
 
 function estaOculto() {
@@ -284,7 +284,7 @@ export function InstalarApp({ modo }: { modo: "banner" | "ajustes" }) {
       {estado === "dentro" && (
         <>
           <p className="text-[13px] leading-[18px] text-[#555064]">
-            Estás viendo Libralia dentro de otra app, y desde aquí no se puede
+            Estás viendo Libbook dentro de otra app, y desde aquí no se puede
             instalar. Copia el enlace y ábrelo en Chrome o en Safari.
           </p>
           <button
@@ -310,7 +310,7 @@ export function InstalarApp({ modo }: { modo: "banner" | "ajustes" }) {
   if (modo === "ajustes") {
     return (
       <section className="flex flex-col gap-2 border-t border-gray-100 pt-6">
-        <h2 className="text-lg font-medium text-[#2B2440]">Descárgate Libralia.</h2>
+        <h2 className="text-lg font-medium text-[#2B2440]">Descárgate Libbook.</h2>
         {cuerpo}
       </section>
     );
@@ -325,7 +325,7 @@ export function InstalarApp({ modo }: { modo: "banner" | "ajustes" }) {
           <IconoInstalar className="h-[15px] w-[15px]" />
         </span>
         <p className="min-w-0 flex-1 text-[15px] font-bold leading-[20px] text-[#2B2440]">
-          {estado === "dentro" ? "Ábrelo en tu navegador" : "Instala Libralia"}
+          {estado === "dentro" ? "Ábrelo en tu navegador" : "Instala Libbook"}
         </p>
         <button
           type="button"

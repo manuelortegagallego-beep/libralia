@@ -13,7 +13,7 @@ import { origenPublico } from '@/lib/origen'
 // terminar el registro hay navegaciones (crear cuenta, o ir a iniciar sesión
 // si ya se tenía) en las que un parámetro se perdería.
 
-export const COOKIE_INVITACION = 'libralia_invita'
+export const COOKIE_INVITACION = 'libbook_invita'
 
 // Una semana: de sobra para registrarse, y no se queda ahí para siempre.
 const DURACION = 60 * 60 * 24 * 7
@@ -45,5 +45,5 @@ export async function enlaceDeInvitacion(username: string): Promise<string> {
 
 // El texto que se copia o se manda por WhatsApp.
 export function mensajeDeInvitacion(enlace: string): string {
-  return `Sígueme en Libralia, donde guardo lo que leo: ${enlace}`
+  return `Sígueme en Libbook, donde guardo lo que leo: ${enlace}`
 }
