@@ -5,6 +5,7 @@ import { useActionState } from 'react'
 import { borrarCuenta } from '@/lib/cuenta-actions'
 import { logout } from '@/lib/auth-actions'
 import { InstalarApp } from '@/components/instalar-app'
+import { AvisosPush } from '@/components/avisos-push'
 
 export function CuentaForm({ username, email }: { username: string; email: string }) {
   const [state, action, pending] = useActionState(borrarCuenta, undefined)
@@ -43,6 +44,11 @@ export function CuentaForm({ username, email }: { username: string; email: strin
           iPhone no hay botón que valga, así que tiene que haber un sitio fijo
           donde buscarlo. */}
       <InstalarApp modo="ajustes" />
+
+      {/* Debajo de "instalar" a proposito: en iPhone los avisos SOLO llegan
+          si antes se ha anadido Libbook a la pantalla de inicio, asi que el
+          orden de la pantalla es el orden en que hay que hacer las cosas. */}
+      <AvisosPush />
 
       <section className="flex flex-col gap-2 border-t border-gray-100 pt-6">
         <h2 className="text-lg font-medium text-[#2B2440]">Exportar mis datos</h2>

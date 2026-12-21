@@ -104,6 +104,13 @@ export default function PrivacidadPage() {
             abusos.
           </li>
           <li>
+            Si activas los avisos en el móvil: la dirección que tu navegador nos
+            da para hacértelos llegar y las claves con las que se cifran. No
+            identifican tu dispositivo más allá de eso, son de ese navegador y
+            no de tu cuenta, y se borran cuando los desactivas. El aviso que
+            enviamos dice quién y dónde, nunca lo que te han escrito.
+          </li>
+          <li>
             No usamos herramientas de analítica, de perfilado ni de publicidad.
             No hay cookies de seguimiento. No tomamos decisiones automatizadas
             con efectos jurídicos sobre ti ni elaboramos perfiles con fines
@@ -258,6 +265,17 @@ export default function PrivacidadPage() {
             quién eres en Libbook ni qué libros tienes. A partir de ahí te
             atiende Amazon con sus propias cookies y su propia política de
             privacidad.
+          </li>
+          <li>
+            <strong>El servicio de avisos de tu navegador</strong> (Google en
+            Chrome y Android, Apple en iPhone y iPad, Mozilla en Firefox): solo
+            si activas los avisos en el móvil. Es tu navegador quien nos da la
+            dirección a la que enviarlos, y por ahí pasa cada aviso. El
+            contenido va <strong>cifrado de extremo a extremo</strong>: ese
+            intermediario entrega el paquete pero no puede leerlo. Y lo que
+            viaja dentro es solo quién te ha escrito y a dónde ir, nunca el
+            texto. Puedes desactivarlos cuando quieras desde Mi cuenta, o
+            retirar el permiso en los ajustes de tu navegador.
           </li>
         </Lista>
         <p>

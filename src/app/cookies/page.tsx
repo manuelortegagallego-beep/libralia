@@ -25,7 +25,9 @@ export default function CookiesPage() {
           Todo lo que Libbook guarda en tu navegador entra en esa excepción:
           sirve para mantener tu sesión abierta, para no perder una invitación
           mientras te registras y para recordar que has dicho que no quieres
-          instalar la aplicación. Por eso{" "}
+          instalar la aplicación. Los avisos en el móvil también guardan algo en
+          tu navegador, pero solo si los activas tú: ahí el servicio es
+          justamente el que has solicitado. Por eso{" "}
           <strong>no verás un banner de cookies</strong>: no habría nada que
           consentir ni nada que rechazar.
         </p>
@@ -82,6 +84,22 @@ export default function CookiesPage() {
               "Recuerda que has descartado el aviso para instalar la aplicación, y así no vuelve a aparecer.",
               "30 días (se guarda en tu dispositivo, no se envía al servidor)",
             ],
+            [
+              <code key="e" className="text-[12px]">
+                sw.js
+              </code>,
+              "Service worker",
+              "Propia",
+              "Permite instalar Libbook en la pantalla de inicio y recibir los avisos. No guarda copia de ninguna página ni de ningún dato: no almacena nada que pudiera seguir viéndose después de cerrar sesión.",
+              "Hasta que desinstalas la aplicación o borras los datos del sitio",
+            ],
+            [
+              "Suscripción a los avisos",
+              "Almacenamiento del navegador (Push API)",
+              "Propia, a través del servicio de avisos de tu navegador",
+              "Solo si activas los avisos en Mi cuenta. Guarda la dirección a la que enviarlos y las claves con las que se cifran, para este navegador.",
+              "Hasta que los desactivas o retiras el permiso en el navegador",
+            ],
           ]}
         />
         <p>
@@ -94,7 +112,7 @@ export default function CookiesPage() {
 
       <Seccion titulo="3. Cookies de terceros">
         <p>
-          Libbook no instala cookies de terceros. Hay tres situaciones en las
+          Libbook no instala cookies de terceros. Hay cuatro situaciones en las
           que tu navegador se conecta a un dominio ajeno y conviene que las
           sepas:
         </p>
@@ -119,6 +137,13 @@ export default function CookiesPage() {
             Libbook no escribe nada en tu equipo al pulsarlo, y por eso esa
             cookie no entra en la tabla de arriba ni necesita tu permiso
             previo: la pone Amazon, ya dentro de Amazon, bajo su política.
+          </li>
+          <li>
+            <strong>Avisos en el móvil.</strong> Solo si los activas. Tu
+            navegador se conecta a su propio servicio de avisos —Google en
+            Chrome y Android, Apple en iPhone y iPad, Mozilla en Firefox— y por
+            ahí pasa cada aviso que te enviamos, cifrado: ese intermediario lo
+            entrega pero no puede leerlo. Se desactivan desde Mi cuenta.
           </li>
         </Lista>
       </Seccion>

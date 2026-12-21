@@ -1,0 +1,26 @@
+-- El select que le faltaba a `notifications` para la clave de servicio.
+--
+-- Lo descubrio smoke57 al probar /api/push de punta a punta, y habria sido un
+-- fallo en produccion, en silencio: el endpoint lee la fila de la
+-- notificacion con la clave de servicio —detras de un trigger no hay sesion,
+-- asi que no hay auth.uid() con el que aplicar RLS (§4.15)— y sin este grant
+-- la lectura devolvia 403 y NO se mandaba ninguna push. Como el endpoint
+-- contesta 200 con "sin fila" cuando no la encuentra, el trigger lo habria
+-- dado por bueno y nadie se habria enterado de nada salvo porque los avisos
+-- no sonaban.
+--
+-- La migracion de notificaciones (20261220000000) dio
+-- `grant select, update, delete ... to authenticated` y no nombro a
+-- service_role porque entonces nadie leia esta tabla con esa clave. En este
+-- proyecto los grants son explicitos tabla por tabla y no se heredan.
+--
+-- SOLO SELECT, a proposito: /api/push lee y no escribe. Marcar una
+-- notificacion como leida sigue siendo cosa del usuario con su sesion y su
+-- RLS. Y la tabla sigue SIN politica de insert (§4.15): las notificaciones
+-- las crean los triggers y private.notificar, que son security definer, asi
+-- que nadie puede inundar a nadie.
+--
+-- Ninguna politica cambia: esto es un privilegio de tabla, no autorizacion de
+-- filas, y service_role se salta RLS de todas formas.
+
+grant select on public.notifications to service_role;

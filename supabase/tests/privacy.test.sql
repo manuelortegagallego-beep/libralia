@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(135);
+select plan(142);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -1901,6 +1901,89 @@ select is(
   (select is_test from public.profiles where id = '00000000-0000-0000-0000-00000000000b'),
   true,
   '135. El usuario no puede quitarse la marca de cuenta de prueba');
+
+-- ===================== NOTIFICACIONES PUSH (136-142) =====================
+--
+-- La tabla no tiene politicas de escritura, a proposito: se escribe por dos
+-- funciones security definer que no reciben el id del usuario, igual que
+-- mis_bloqueados() (§12). Lo que hay que probar es justo eso: que por la
+-- puerta normal no se puede ni apuntar un aparato ajeno ni dejar sordo a
+-- nadie.
+
+-- 136. Solo ves tus propias suscripciones.
+--
+-- Ojo al escribir estos casos: la asercion se hace SIEMPRE despues de
+-- 'reset role'. resumir.sed (§3) acumula cada asercion en una tabla temporal,
+-- y el rol 'authenticated' no puede escribir en ella: dejar el rol puesto al
+-- llegar al select da 'permission denied for table _res'. Es el patron que
+-- sigue toda la suite desde el caso 1.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$
+begin
+  perform public.guardar_suscripcion_push('https://push.example/aaa', 'k1', 'a1');
+  perform set_config('test.push', 'ok', true);
+exception when others then
+  perform set_config('test.push', sqlerrm, true);
+end $$;
+reset role;
+select is(current_setting('test.push'), 'ok',
+  '136. Puedes guardar la suscripcion de tu navegador');
+
+-- 137. Y es tuya, no de otro: la funcion no recibe user_id, asi que no hay
+-- forma de apuntarsela a nadie.
+select is(
+  (select user_id from public.push_subscriptions where endpoint = 'https://push.example/aaa'),
+  '00000000-0000-0000-0000-00000000000a'::uuid,
+  '137. La suscripcion queda a nombre de quien la guarda');
+
+-- 138. Otro usuario no la ve.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.push_subscriptions
+  where endpoint = 'https://push.example/aaa')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0,
+  '138. Las suscripciones de otro no se ven');
+
+-- 139. Y no puede borrarla aunque conozca el endpoint, que NO es un secreto:
+-- si pudiera, dejaria sordo a cualquiera.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$
+begin
+  perform public.borrar_suscripcion_push('https://push.example/aaa');
+  perform set_config('test.push', 'ok', true);
+exception when others then
+  perform set_config('test.push', sqlerrm, true);
+end $$;
+reset role;
+do $$ begin perform set_config('request.jwt.claims', '', true); end $$;
+select is(current_setting('test.push'), 'ok',
+  '139. Borrar la suscripcion de otro no da error...');
+
+select is(
+  (select count(*)::int from public.push_subscriptions where endpoint = 'https://push.example/aaa'),
+  1,
+  '140. ...pero no la borra: sigue ahi');
+
+-- 141. No hay politica de INSERT: por la puerta normal no se escribe.
+select is_empty(
+  $$ select policyname from pg_policies
+      where schemaname = 'public' and tablename = 'push_subscriptions'
+        and cmd in ('INSERT', 'UPDATE', 'DELETE') $$,
+  '141. push_subscriptions no tiene politicas de escritura');
+
+-- 142. El trigger de push NO avisa de todo: solo de mensaje, comentario y
+-- solicitud de contacto. Si alguien amplia esa lista sin pensarlo, salta.
+select is(
+  (select count(*)::int
+     from pg_proc p
+     join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'private' and p.proname = 'avisar_push'
+      and p.prosrc like '%''mensaje'', ''comment_alta'', ''comment_lectura'', ''contact_request''%'),
+  1,
+  '142. La push solo suena para los cuatro tipos acordados');
 
 select * from finish();
 rollback;
