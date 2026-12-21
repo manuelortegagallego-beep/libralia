@@ -158,9 +158,10 @@ export default function TerminosPage() {
         </p>
         <p>
           Los enlaces para comprar un libro llevan a tiendas de terceros, ajenas
-          al titular. A fecha de esta versión{" "}
-          <strong>no son enlaces de afiliación</strong> y no generan ninguna
-          comisión.
+          al titular. Los de Amazon{" "}
+          <strong>son enlaces de afiliación</strong> y generan una comisión
+          para el titular, sin coste adicional para quien compra. La compra se
+          rige por las condiciones de esa tienda, no por estos términos.
         </p>
       </Seccion>
 

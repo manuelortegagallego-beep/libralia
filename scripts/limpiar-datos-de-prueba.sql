@@ -13,10 +13,17 @@
 --
 -- ================== CÓMO DECIDE A QUIÉN BORRA ==================
 --
--- Por la FORMA DEL NOMBRE, que es un criterio positivo, y NO por descarte.
--- La versión anterior de este fichero hacía lo contrario —conservaba una
--- lista de nombres y borraba todo lo demás— y eso es peligroso por dos
--- motivos, los dos vistos el 20-12-2026:
+-- Por `profiles.is_test`, la marca que la propia batería pone a cada cuenta
+-- nada más crearla (20261231050000 y pw-smoke/marcar-de-prueba.js).
+--
+-- ANTES SE DECIDÍA POR LA FORMA DEL NOMBRE, y se cambió el 20-12-2026 porque
+-- es frágil por los dos lados: basta que un script nuevo nombre a sus cuentas
+-- de otra manera para que una de prueba sobreviva, y basta que una persona
+-- elija un nombre con esa forma para que se la lleve por delante. Para una
+-- operación irreversible no vale.
+--
+-- Y antes de eso se conservaba una lista de nombres y se borraba todo lo
+-- demás, que era aún peor por dos motivos, los dos vistos ese mismo día:
 --
 --   1. La lista envejece. Aquel fichero conservaba solo `loloortega`, así que
 --      lanzarlo tal cual habría borrado a TODA la beta.
@@ -24,19 +31,16 @@
 --      en revisarla: mientras se preparaba la limpieza se registró alguien
 --      (`jifcrespo`, con Google) y habría caído dentro.
 --
--- Entra solo quien se llama `<prefijo>_[<letra>_]<5-6 alfanuméricos>`
--- (fot_31k3t, tam_a_83d5h, alice18_4i8lz9, priv_5d9ua), más el
--- `user_<10 caracteres>` que `private.handle_new_user` pone a quien entra con
--- Google y todavía no ha elegido nombre. Un nombre de persona no tiene esa
--- forma. Si algún día un script usa otra forma, lo que hay que cambiar es el
--- script, no esto.
+-- EL NOMBRE NO SE TIRA: PASA A SER UN CHIVATO. Abajo hay dos avisos que
+-- comparan las dos señales, de modo que se vigilan la una a la otra en vez de
+-- sustituirse. Ninguno aborta; se leen en el ensayo.
 --
 -- Y LA LISTA SE CONGELA ANTES DE BORRAR: el conjunto se calcula una vez en
 -- una tabla temporal y el `delete` va contra ella, así que quien se registre
 -- mientras corre no puede verse afectado.
 --
 -- Qué NO se toca: el catálogo (`data_source = 'catalog'`), los géneros de
--- seed.sql, y cualquier cuenta cuyo nombre no encaje en el patrón.
+-- seed.sql, y cualquier cuenta que no esté marcada.
 --
 -- Qué se borra: esas cuentas —en cascada se van perfil, libros, lecturas,
 -- contactos, bloqueos, reportes, comentarios, reacciones, notificaciones,
@@ -56,9 +60,10 @@ create temporary table _borrar on commit drop as
   select u.id, p.username
     from auth.users u
     left join public.profiles p on p.id = u.id
-   where p.username is null
-      or p.username ~ '^[a-z][a-z0-9]{1,9}(_[a-z])?_[a-z0-9]{5,6}$'
-      or p.username ~ '^user_[a-z0-9]{10}$';
+   where p.is_test
+      -- Una cuenta de auth sin perfil no la pudo marcar nadie, porque la
+      -- marca vive en profiles. Es basura por definición.
+      or p.username is null;
 
 -- 2. Guardas. Más vale fallar que borrar de más.
 do $$
@@ -71,20 +76,39 @@ begin
     raise exception 'No quedaría ninguna cuenta: abortado sin borrar nada';
   end if;
 
-  -- Ninguna de las que se van puede tener un nombre fuera del patrón. Es
-  -- redundante con el `where` de arriba, y a propósito: si alguien relaja ese
-  -- `where`, esto salta.
-  if exists (
-    select 1 from _borrar
-     where username is not null
-       and username !~ '^[a-z][a-z0-9]{1,9}(_[a-z])?_[a-z0-9]{5,6}$'
-       and username !~ '^user_[a-z0-9]{10}$'
-  ) then
-    raise exception 'Hay cuentas fuera del patrón en la lista: abortado sin borrar nada';
-  end if;
-
   raise notice 'Se borran % cuentas; quedan %.', n_borrar, n_queda;
 end $$;
+
+-- 2b. Los dos chivatos. El nombre ya no decide nada, pero sigue sabiendo
+-- algo, así que se cruzan las dos señales. Ninguno aborta: avisan.
+--
+-- VAN A UNA TABLA TEMPORAL Y SALEN EN EL `select` FINAL, no por `raise
+-- notice`: `supabase db query` solo devuelve la última fila de la última
+-- sentencia (CLAUDE.md §3), así que un `notice` aquí no lo lee nadie y el
+-- chivato sería decorativo. Es el mismo motivo por el que la suite pgTAP
+-- necesita `resumir.sed`.
+create temporary table _avisos (texto text) on commit drop;
+
+-- Marcadas con un nombre que NO parece de script: o un script cambió su
+-- forma de nombrar, o el marcador pilló a alguien por error. Mirar SIEMPRE
+-- esta lista antes de cambiar el rollback por commit.
+insert into _avisos
+select 'OJO marcadas con nombre que no parece de script: ' || string_agg(username, ', ')
+  from _borrar
+ where username is not null
+   and username !~ '^[a-z][a-z0-9]{1,9}(_[a-z])?_[a-z0-9]{5,6}$'
+   and username !~ '^user_[a-z0-9]{10}$'
+having count(*) > 0;
+
+-- Y al revés: nombre de script pero SIN marcar. Son cuentas de prueba que
+-- se escaparon (creadas antes de este cambio, o con el marcador caído).
+insert into _avisos
+select 'OJO parecen de prueba y no están marcadas: ' || string_agg(username, ', ')
+  from public.profiles p
+ where not p.is_test
+   and (p.username ~ '^[a-z][a-z0-9]{1,9}(_[a-z])?_[a-z0-9]{5,6}$'
+        or p.username ~ '^user_[a-z0-9]{10}$')
+having count(*) > 0;
 
 -- 3. Las cuentas.
 delete from auth.users u where u.id in (select id from _borrar);
@@ -127,6 +151,8 @@ select 'cuentas=' || (select count(*) from auth.users)::text
    || ' personas=' || (select count(*) from public.persons)::text
    || ' | quedan: ' || (select coalesce(string_agg(username, ', ' order by created_at), '-')
                           from public.profiles)
+   || ' | marcadas_que_quedan=' || (select count(*) from public.profiles where is_test)::text
+   || ' | avisos: ' || (select coalesce(string_agg(texto, ' // '), 'ninguno') from _avisos)
   as resultado;
 
 commit;

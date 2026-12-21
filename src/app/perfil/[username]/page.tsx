@@ -18,6 +18,7 @@ import { Estrellas } from "@/components/iconos";
 import { BOTON_ACCION_LIBRO } from "@/components/botones";
 import { BotonEnvio, EnlaceAccion } from "@/components/boton-accion";
 import { FilaLibro } from "@/components/fila-libro";
+import { BotonComprar, NotaAfiliado } from "@/components/boton-comprar";
 import { IrAlAncla } from "@/components/ir-al-ancla";
 import { Avatar } from "@/components/avatar";
 import { CaraPerfil } from "@/components/cara-perfil";
@@ -79,7 +80,7 @@ type Fila = {
     id: string;
     original_title: string;
     title_es: string | null;
-    editions: { cover_url: string | null }[];
+    editions: { cover_url: string | null; isbn13: string | null }[];
     work_contributors: { role: string; position: number; persons: { name: string } | null }[];
   } | null;
   reading_sessions: {
@@ -218,7 +219,7 @@ async function Contenido({
   const { data: libros } = await supabase
     .from("user_books")
     .select(
-      "id, reading_status, ownership, created_at, works ( id, original_title, title_es, editions ( cover_url ), work_contributors ( role, position, persons ( name ) ) ), reading_sessions ( id, finished_on, rating, review, contains_spoilers )"
+      "id, reading_status, ownership, created_at, works ( id, original_title, title_es, editions ( cover_url, isbn13 ), work_contributors ( role, position, persons ( name ) ) ), reading_sessions ( id, finished_on, rating, review, contains_spoilers )"
     )
     .eq("user_id", target.id)
     .order("created_at", { ascending: false })
@@ -385,6 +386,11 @@ async function Contenido({
               const workId = libro.works?.id;
               const puedoAnadir =
                 Boolean(user) && !esMiPropioPerfil && workId && !yaLosTengo.has(workId);
+              // Solo en "Los quiere": es su lista de deseos, o sea lo unico
+              // que de verdad le falta. En "Pendientes" ya lo tiene comprado
+              // y en "Sus lecturas" ya lo ha leido.
+              const regalable =
+                seccion.valor === "quiere" && !esMiPropioPerfil && Boolean(workId);
               // De una relectura vale la nota más alta, igual que en "Mis
               // libros favoritos": la valoración es de la lectura, no del
               // libro, y quedarse con la última castigaría una relectura
@@ -416,8 +422,15 @@ async function Contenido({
                       mejorNota !== null ? (
                         <Estrellas valor={mejorNota} tam={12} />
                       ) : (
+                        // "Lo quiero", no "Lo quiere": es lo que devuelve
+                        // describeEstado (src/lib/estado-lectura.ts), que
+                        // habla desde el duenno del libro. Decia "Lo quiere"
+                        // y por eso no coincidia nunca, asi que el chip se
+                        // pintaba en la pestana "Los quiere" —justo donde el
+                        // comentario de arriba dice que no debe salir— y de
+                        // paso robaba ancho al titulo.
                         estadoLabel !== "Leído" &&
-                        estadoLabel !== "Lo quiere" && (
+                        estadoLabel !== "Lo quiero" && (
                           <span className={`w-fit ${clasesEstado(estadoLabel)}`}>
                             {estadoLabel}
                           </span>
@@ -451,6 +464,24 @@ async function Contenido({
                     // más arriba, y en otro color.
                     debajo={
                       <>
+                        {/* "Regálaselo" NO depende de `puedoAnadir`: que tú ya
+                            tengas el libro no quita que él lo quiera, y de
+                            hecho es entonces cuando más sentido tiene
+                            regalárselo. Solo depende de que la lista sea la de
+                            deseos y de que no sea tu propio perfil. Va aquí, a
+                            lo ancho y debajo, por lo que explica
+                            src/components/boton-comprar.tsx. */}
+                        {regalable && (
+                          <BotonComprar
+                            datos={{
+                              isbn13: libro.works?.editions?.find((e) => e.isbn13)?.isbn13,
+                              titulo:
+                                libro.works?.title_es || libro.works?.original_title,
+                              autor,
+                            }}
+                            texto="Regálaselo"
+                          />
+                        )}
                         {libro.reading_sessions
                           .filter((se) => se.review)
                           .map((se) => (
@@ -477,6 +508,12 @@ async function Contenido({
               );
             })}
           </ul>
+        )}
+
+        {/* Una vez al pie, no en cada fila: tiene que leerse antes de pulsar,
+            pero repetida en cada libro seria ruido. */}
+        {seccion.valor === "quiere" && !esMiPropioPerfil && visibles.length > 0 && (
+          <NotaAfiliado />
         )}
       </div>
     </div>

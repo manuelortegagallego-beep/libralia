@@ -7,7 +7,8 @@ import { IconoMensaje } from "@/components/iconos";
 import { BotonEnvio } from "@/components/boton-accion";
 import { aceptarSolicitud, buscarUsuario, enviarSolicitud } from "@/lib/contactos-actions";
 
-// "Tus contactos", con su buscador (20-12-2026).
+// "Contactos", con su buscador (20-12-2026; la pestaña se llamó "Tus
+// contactos" hasta el 21-12-2026).
 //
 // UN SOLO CAMPO QUE HACE DOS COSAS. Hasta hoy había dos pestañas, "Tus
 // contactos" y "Buscar", y había que decidir a cuál ibas ANTES de escribir

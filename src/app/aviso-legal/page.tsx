@@ -97,10 +97,16 @@ export default function AvisoLegalPage() {
           responde de su contenido, sus precios ni sus condiciones.
         </p>
         <p>
-          A fecha de esta versión, esos enlaces{" "}
-          <strong>no son de afiliación</strong> y el titular no obtiene ninguna
-          comisión por ellos. Si eso cambiara, se indicaría de forma visible y
-          se actualizarían este aviso y la política de privacidad.
+          Los enlaces a Amazon <strong>son enlaces de afiliación</strong>: el
+          titular participa en el Programa de Afiliados de Amazon EU y obtiene
+          una comisión por las compras que se hagan a través de ellos. El
+          precio que paga quien compra es el mismo. Esto se indica también
+          junto a los propios enlaces, dentro de la aplicación.
+        </p>
+        <p>
+          Esa comisión no influye en qué libros se muestran ni en qué orden: el
+          enlace se genera a partir del ISBN o del título y el autor del libro
+          que el usuario ya ha elegido, y no hay ningún libro promocionado.
         </p>
       </Seccion>
 

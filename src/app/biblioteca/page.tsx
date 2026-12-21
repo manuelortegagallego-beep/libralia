@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { describeEstado, clasesEstado } from "@/lib/estado-lectura";
 import { BotonPrincipal, EstadoVacio, Pantalla, type Tab } from "@/components/pantalla";
 import { FilaLibro } from "@/components/fila-libro";
+import { BotonComprar, NotaAfiliado } from "@/components/boton-comprar";
 import { IconoMas } from "@/components/iconos";
 
 // La biblioteca es siempre la del usuario que la ve: nunca es estática.
@@ -112,7 +113,7 @@ type Fila = {
     original_title: string;
     title_es: string | null;
     first_year: number | null;
-    editions: { cover_url: string | null }[];
+    editions: { cover_url: string | null; isbn13: string | null }[];
     work_genres: { genres: { name_es: string } | null }[];
     work_contributors: Contribuidor[];
   } | null;
@@ -135,7 +136,7 @@ async function Lista({ searchParams }: Props) {
   let query = supabase
     .from("user_books")
     .select(
-      "id, reading_status, ownership, created_at, works ( id, original_title, title_es, first_year, editions ( cover_url ), work_genres ( genres ( name_es ) ), work_contributors ( role, position, persons ( name ) ) )"
+      "id, reading_status, ownership, created_at, works ( id, original_title, title_es, first_year, editions ( cover_url, isbn13 ), work_genres ( genres ( name_es ) ), work_contributors ( role, position, persons ( name ) ) )"
     )
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
@@ -234,11 +235,35 @@ async function Lista({ searchParams }: Props) {
                     <span className={clasesEstado(estadoLabel)}>{estadoLabel}</span>
                   </div>
                 }
+                // Solo en "Los quiero": es la lista de lo que te apetece y no
+                // tienes, o sea la unica donde comprar es el paso siguiente.
+                // En "Pendientes" ya lo tienes, y en "Mis lecturas" lo has
+                // leido: ahi el boton seria una invitacion a comprar algo que
+                // ya es tuyo.
+                //
+                // Va en `debajo` y no en `acciones`: a lo ancho, por lo que
+                // explica src/components/boton-comprar.tsx.
+                debajo={
+                  actual === "quiero" ? (
+                    <BotonComprar
+                      datos={{
+                        isbn13: libro.works?.editions?.find((e) => e.isbn13)?.isbn13,
+                        titulo: libro.works?.title_es || libro.works?.original_title,
+                        autor,
+                      }}
+                      texto="Regálatelo"
+                    />
+                  ) : undefined
+                }
               />
             </li>
           );
         })}
       </ul>
+
+      {/* La nota va una vez al pie, no en cada fila: tiene que leerse antes de
+          pulsar, pero repetida veinte veces seria ruido. */}
+      {actual === "quiero" && <NotaAfiliado />}
     </>
   );
 }

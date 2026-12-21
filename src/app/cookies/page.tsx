@@ -94,8 +94,9 @@ export default function CookiesPage() {
 
       <Seccion titulo="3. Cookies de terceros">
         <p>
-          Libbook no instala cookies de terceros. Hay dos situaciones en las que
-          tu navegador se conecta a un dominio ajeno y conviene que las sepas:
+          Libbook no instala cookies de terceros. Hay tres situaciones en las
+          que tu navegador se conecta a un dominio ajeno y conviene que las
+          sepas:
         </p>
         <Lista>
           <li>
@@ -110,6 +111,14 @@ export default function CookiesPage() {
             <strong>Inicio de sesión con Google.</strong> Solo si pulsas
             &laquo;Continuar con Google&raquo;. En ese momento te atiende Google
             con sus propias cookies y su propia política de privacidad.
+          </li>
+          <li>
+            <strong>Enlaces de compra en Amazon.</strong> Solo si pulsas uno.
+            Son enlaces de afiliación: Amazon guarda entonces una cookie{" "}
+            <em>en su propio dominio</em> para saber que llegaste desde aquí.
+            Libbook no escribe nada en tu equipo al pulsarlo, y por eso esa
+            cookie no entra en la tabla de arriba ni necesita tu permiso
+            previo: la pone Amazon, ya dentro de Amazon, bajo su política.
           </li>
         </Lista>
       </Seccion>

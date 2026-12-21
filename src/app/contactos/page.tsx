@@ -23,10 +23,11 @@ export const instant = false;
 //
 // El 20-12-2026 desapareció la pestaña "Buscar": buscar a alguien y mirar a
 // quién ya tienes eran la misma intención partida en dos sitios, y había que
-// elegir pestaña antes de escribir. El buscador vive ahora dentro de "Tus
-// contactos" y el hueco que dejó lo ocupa "Mensajes" (§4.20).
+// elegir pestaña antes de escribir. El buscador vive ahora dentro de
+// "Contactos" —que se llamó "Tus contactos" hasta el 21-12-2026— y el hueco
+// que dejó lo ocupa "Mensajes" (§4.20).
 const SECCIONES = [
-  { valor: "contactos", etiqueta: "Tus contactos" },
+  { valor: "contactos", etiqueta: "Contactos" },
   { valor: "lecturas", etiqueta: "Sus lecturas" },
   { valor: "mensajes", etiqueta: "Mensajes" },
   { valor: "solicitudes", etiqueta: "Solicitudes" },
@@ -39,7 +40,7 @@ type Props = { searchParams: Promise<{ tab?: string }> };
 export default async function ContactosPage({ searchParams }: Props) {
   const { tab } = await searchParams;
   // `?tab=buscar` ya no existe, pero hay enlaces repartidos (y gente con la
-  // pestaña abierta): cae en "Tus contactos", que es donde está ahora el
+  // pestaña abierta): cae en "Contactos", que es donde está ahora el
   // buscador. Mismo criterio que con `?tab=avisos` en Actividad (§12).
   const actual: Valor = SECCIONES.find((s) => s.valor === tab)?.valor ?? "contactos";
 
@@ -136,7 +137,7 @@ async function Listas({ seccion }: { seccion: "contactos" | "solicitudes" }) {
   // Se piden ANTES que las listas porque desde el 19-12-2026 bloquear ya no
   // borra el vínculo de contacto: la fila sigue ahí, tapada por `can_view`,
   // para que desbloquear la devuelva. Sin este filtro, un bloqueado saldría
-  // a la vez en "Tus contactos" (como "alguien", porque su perfil no se
+  // a la vez en "Contactos" (como "alguien", porque su perfil no se
   // puede leer) y en "Contactos bloqueados".
   const [{ data: bloqueadosRaw }, { data: reportesRaw }] = await Promise.all([
     supabase.rpc("mis_bloqueados"),
@@ -199,7 +200,7 @@ async function Listas({ seccion }: { seccion: "contactos" | "solicitudes" }) {
     );
   }
 
-  // "Tus contactos" ya no tiene estado vacío con ilustración: su sitio lo
+  // "Contactos" ya no tiene estado vacío con ilustración: su sitio lo
   // ocupan el buscador y el botón de invitar, que es lo que de verdad saca a
   // alguien de tener cero contactos. El botón que había llevaba a
   // `?tab=buscar`, una pestaña que ya no existe.

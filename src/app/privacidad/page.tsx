@@ -250,6 +250,15 @@ export default function PrivacidadPage() {
             <strong>Open Library / Internet Archive</strong>: consultas por ISBN
             hechas desde nuestro servidor, no desde tu navegador.
           </li>
+          <li>
+            <strong>Amazon</strong> (enlaces de compra): solo si pulsas uno. Son{" "}
+            <strong>enlaces de afiliación</strong>, de los que el titular
+            obtiene una comisión sin coste adicional para ti. El enlace lleva un
+            identificador de afiliado, no un identificador tuyo: no le decimos
+            quién eres en Libbook ni qué libros tienes. A partir de ahí te
+            atiende Amazon con sus propias cookies y su propia política de
+            privacidad.
+          </li>
         </Lista>
         <p>
           No vendemos ni cedemos datos personales a terceros con fines

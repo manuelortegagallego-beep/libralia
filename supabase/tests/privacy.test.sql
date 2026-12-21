@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(132);
+select plan(135);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -1849,6 +1849,58 @@ do $$ begin perform set_config('test.t',
 reset role;
 select is(current_setting('test.t'), '10000000-0000-0000-0000-000000000053',
   '132. Con el mismo score sale primero el titulo mas corto');
+
+-- ------------------------------------- cuentas de prueba (20261231050000)
+-- La bateria corre contra Supabase Cloud y deja cientos de cuentas en
+-- produccion. Hasta el 20-12-2026 la limpieza las distinguia por la FORMA
+-- DEL NOMBRE, que es fragil por los dos lados: un script que nombre distinto
+-- deja una viva, y una persona con un nombre de esa forma cae dentro. Ahora
+-- la cuenta lleva la marca encima.
+
+-- 133. Un perfil nace sin marcar. Es lo que hace que el default sea seguro:
+-- nadie es de prueba hasta que alguien lo diga expresamente.
+select is(
+  (select is_test from public.profiles where id = '00000000-0000-0000-0000-00000000000a'),
+  false,
+  '133. Un perfil nace sin la marca de cuenta de prueba');
+
+-- 134. El usuario NO puede marcarse ni desmarcarse, aunque profiles_update le
+-- deje escribir su perfil: una politica decide que FILAS, no que COLUMNAS
+-- (§4.20), asi que el trigger repone el valor. Sin esto, cualquiera podria
+-- marcarse y provocar que le borremos la cuenta, o desmarcarse para
+-- sobrevivir a la limpieza, y el criterio no probaria nada.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+update public.profiles set is_test = true
+ where id = '00000000-0000-0000-0000-00000000000a';
+reset role;
+select is(
+  (select is_test from public.profiles where id = '00000000-0000-0000-0000-00000000000a'),
+  false,
+  '134. El usuario no puede marcar su cuenta como de prueba');
+
+-- 135. Y tampoco puede quitarsela. Se marca primero sin sesion (que es como
+-- lo hace la bateria, con la clave de servicio) y se intenta borrar la marca
+-- desde la aplicacion.
+--
+-- Hay que VACIAR request.jwt.claims antes del update administrativo, y no es
+-- un detalle: `reset role` devuelve el rol, pero el claim sigue puesto del
+-- caso anterior y es lo que lee auth.uid(). Sin esto el trigger creeria que
+-- detras hay un usuario autenticado, repondria el valor, la cuenta no se
+-- marcaria y la prueba daria rojo sin que nada estuviera roto. Con la clave
+-- de servicio no hay claim ninguno, que es lo que se esta imitando aqui.
+do $$ begin perform set_config('request.jwt.claims', '', true); end $$;
+update public.profiles set is_test = true
+ where id = '00000000-0000-0000-0000-00000000000b';
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+update public.profiles set is_test = false
+ where id = '00000000-0000-0000-0000-00000000000b';
+reset role;
+select is(
+  (select is_test from public.profiles where id = '00000000-0000-0000-0000-00000000000b'),
+  true,
+  '135. El usuario no puede quitarse la marca de cuenta de prueba');
 
 select * from finish();
 rollback;
