@@ -29,6 +29,40 @@ export default function RegistroPage() {
   const [email, setEmail] = useState('')
   const [clave, setClave] = useState('')
 
+  // Con la confirmación por correo activada, el alta no termina al pulsar el
+  // botón: falta abrir el enlace. Esta pantalla sustituye al formulario, que
+  // si no se quedaría igual que estaba y parecería que no ha pasado nada.
+  // Sin botón de volver, como /bienvenida: es el último paso del registro.
+  if (state?.confirmar) {
+    return (
+      <MarcoAcceso>
+        <div className="flex flex-col pb-5 pt-1">
+          <Marca />
+        </div>
+
+        <TarjetaAcceso titulo="Revisa tu correo" subtitulo="Ya casi está.">
+          <p className="w-full text-[13px] leading-[19px] text-[#555064]">
+            Hemos enviado un enlace a{' '}
+            <span className="font-bold text-[#2B2440]">{state.confirmar}</span>.
+            Ábrelo para confirmar que esa dirección es tuya y entrar en Libbook.
+          </p>
+          <p className="w-full text-[12px] leading-[17px] text-[#6B7280]">
+            Si no te llega en unos minutos, mira en la carpeta de spam. El
+            enlace caduca en una hora y puedes abrirlo en el móvil aunque te
+            hayas registrado en el ordenador.
+          </p>
+        </TarjetaAcceso>
+
+        <p className="flex justify-center gap-[5px] pt-[17px] text-[13px] leading-4">
+          <span className="font-medium text-[#2B2440]">¿Ya lo has confirmado?</span>
+          <Link href="/login" className="font-bold text-[#5B3FE0] hover:underline">
+            Iniciar sesión
+          </Link>
+        </p>
+      </MarcoAcceso>
+    )
+  }
+
   return (
     <MarcoAcceso>
       <BotonVolver />

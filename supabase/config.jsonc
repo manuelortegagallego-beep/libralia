@@ -286,9 +286,16 @@
       //   "sender_name": "Admin"
       // },
 
-      // La interfaz es en español (España) y la plantilla de serie llega en
-      // inglés, así que la de recuperar contraseña va escrita aquí.
+      // La interfaz es en español (España) y las plantillas de serie llegan en
+      // inglés, así que van escritas aquí. OJO: este fichero solo DOCUMENTA.
+      // "supabase config push" está prohibido (sobrescribiría el client_id de
+      // Google en producción), así que el asunto y el HTML hay que pegarlos a
+      // mano en el panel de Supabase, en Authentication → Emails.
       "template": {
+        "confirmation": {
+          "subject": "Confirma tu correo de Libbook",
+          "content_path": "./supabase/templates/confirmation.html"
+        },
         "recovery": {
           "subject": "Cambia tu contraseña de Libbook",
           "content_path": "./supabase/templates/recovery.html"

@@ -2,6 +2,14 @@ import { cookies } from 'next/headers'
 
 // Marca "acabo de pedir una contraseña nueva".
 //
+// YA NO ES EL CAMINO PRINCIPAL (21-12-2026). Desde que la plantilla del
+// correo apunta a `/auth/confirm?...&type=recovery`, el tipo viaja en la
+// propia URL y esta cookie no hace falta para saber a dónde ir. Se mantiene,
+// y con ella la rama de /auth/callback que la lee, por dos motivos: los
+// correos ya enviados con la plantilla vieja siguen llegando a /auth/callback
+// y tienen que seguir funcionando, y si alguna vez se pega mal una plantilla
+// en el panel, el camino viejo sigue entero. No estorba a nadie.
+//
 // El enlace del correo vuelve a /auth/callback sin parámetros (si llevara
 // "?next=..." habría que ampliar la lista blanca de redirecciones del
 // proyecto en Supabase, y esa lista no se toca desde el código). Esta cookie

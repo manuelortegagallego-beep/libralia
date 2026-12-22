@@ -101,8 +101,21 @@ export default function LoginPage() {
 }
 
 function ErrorGoogle() {
-  const searchParams = useSearchParams()
-  if (searchParams.get('error') !== 'google') return null
+  const error = useSearchParams().get('error')
+
+  // "enlace" lo pone /auth/callback cuando el código del correo no se puede
+  // canjear: caducado, ya usado, o abierto en otro dispositivo. Vale igual
+  // para el alta y para la recuperación, porque por ahí llegan las dos.
+  if (error === 'enlace') {
+    return (
+      <p role="alert" className="text-[11px] leading-[14px] text-red-600">
+        Ese enlace ya no vale: puede haber caducado, haberse usado ya o
+        haberse abierto en otro dispositivo. Inicia sesión aquí abajo.
+      </p>
+    )
+  }
+
+  if (error !== 'google') return null
 
   return (
     <p role="alert" className="text-[11px] leading-[14px] text-red-600">

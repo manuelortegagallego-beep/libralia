@@ -13,7 +13,10 @@ import {
   normalizarUsuario,
 } from '@/lib/usuario'
 
-export type AuthState = { error?: string } | undefined
+// `confirmar` lleva el email al que se acaba de mandar el enlace de alta.
+// Solo se usa cuando el proyecto tiene activada la confirmación por correo:
+// entonces signUp no abre sesión y el alta no termina aquí.
+export type AuthState = { error?: string; confirmar?: string } | undefined
 
 // Mira si el nombre ya está cogido antes de intentar el alta. Hace falta la
 // clave de servicio porque quien se registra todavía no tiene sesión y las
@@ -47,6 +50,15 @@ export async function login(
   if (error) {
     if (error.code === 'invalid_credentials') {
       return { error: 'Email o contraseña incorrectos.' }
+    }
+    // Solo llega con la confirmación por correo activada: la cuenta existe y
+    // la contraseña es correcta, pero falta abrir el enlace. Sin este caso
+    // el mensaje sería el genérico y nadie sabría que tiene que ir al correo.
+    if (error.code === 'email_not_confirmed') {
+      return {
+        error:
+          'Te falta confirmar tu correo. Busca el enlace que te enviamos al crear la cuenta (mira también en spam).',
+      }
     }
     return { error: 'No se ha podido iniciar sesión. Inténtalo de nuevo.' }
   }
@@ -85,10 +97,18 @@ export async function signup(
   }
 
   const supabase = await createClient()
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { username, display_name: username } },
+    options: {
+      data: { username, display_name: username },
+      // Con la confirmación por correo activada, el enlace del correo tiene
+      // que volver a /auth/callback, que es quien canjea el código por
+      // sesión. Sin esto Supabase manda a "site_url" y se aterriza en la
+      // portada SIN sesión, sin que nada explique por qué. La dirección va
+      // entera en la lista blanca del proyecto (ver config.jsonc).
+      emailRedirectTo: `${await origenPublico()}/auth/callback`,
+    },
   })
 
   if (error) {
@@ -98,7 +118,32 @@ export async function signup(
     if (error.code === 'weak_password') {
       return { error: 'Esa contraseña es demasiado débil.' }
     }
+    if (error.code === 'over_email_send_rate_limit') {
+      return {
+        error:
+          'Se han creado muchas cuentas seguidas. Espera unos minutos y vuelve a intentarlo.',
+      }
+    }
     return { error: 'No se ha podido crear la cuenta. Inténtalo de nuevo.' }
+  }
+
+  // Con la confirmación activada, Supabase devuelve el usuario SIN sesión y
+  // sin error: el alta no termina hasta que se pulse el enlace del correo.
+  // Con ella apagada (que es como está hoy el proyecto) siempre hay sesión y
+  // este bloque no se pisa, así que el comportamiento no cambia.
+  if (!data.session) {
+    // Y en ese modo Supabase deja de avisar de que el email ya estaba
+    // cogido, a propósito, para que nadie pueda usar el registro como lista
+    // de quién tiene cuenta: devuelve un usuario de pega con la lista de
+    // identidades vacía. Es la única señal que queda.
+    if (data.user && data.user.identities?.length === 0) {
+      return { error: 'Ya existe una cuenta con ese email.' }
+    }
+    // La invitación NO se cumple aquí: todavía no hay sesión con la que
+    // firmar la solicitud, y contacts_insert exige que el solicitante sea
+    // auth.uid(). La cookie dura 7 días (§12) y la recoge el callback
+    // cuando se confirme el correo.
+    return { confirmar: email }
   }
 
   await cumplirInvitacionPendiente()

@@ -15,7 +15,7 @@
 
           <p style="margin:0 0 20px;">
             <a
-              href="{{ .ConfirmationURL }}"
+              href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery"
               style="display:inline-block;background:#5B3FE0;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 22px;border-radius:999px;"
               >Elegir contraseña nueva</a
             >
@@ -23,7 +23,7 @@
 
           <p style="margin:0 0 20px;font-size:12px;line-height:18px;color:#6B7280;">
             Si el botón no funciona, copia esta dirección en tu navegador:<br />
-            <span style="word-break:break-all;color:#5B3FE0;">{{ .ConfirmationURL }}</span>
+            <span style="word-break:break-all;color:#5B3FE0;">{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery</span>
           </p>
 
           <p style="margin:0;font-size:12px;line-height:18px;color:#6B7280;">

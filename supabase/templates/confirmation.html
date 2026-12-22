@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+  <body style="margin:0;padding:24px;background:#FDEFE2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#2B2440;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:20px;padding:28px;">
+      <tr>
+        <td>
+          <p style="margin:0 0 20px;font-size:22px;font-weight:700;color:#5B3FE0;">Libbook</p>
+
+          <p style="margin:0 0 12px;font-size:17px;font-weight:700;">Confirma tu correo</p>
+
+          <p style="margin:0 0 20px;font-size:14px;line-height:21px;color:#555064;">
+            Te damos la bienvenida a Libbook, tu biblioteca personal de lecturas.
+            Solo falta que confirmes que este correo es tuyo. El enlace caduca en
+            una hora.
+          </p>
+
+          <p style="margin:0 0 20px;">
+            <a
+              href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup"
+              style="display:inline-block;background:#5B3FE0;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 22px;border-radius:999px;"
+              >Confirmar mi correo</a
+            >
+          </p>
+
+          <p style="margin:0 0 20px;font-size:12px;line-height:18px;color:#6B7280;">
+            Si el botón no funciona, copia esta dirección en tu navegador:<br />
+            <span style="word-break:break-all;color:#5B3FE0;">{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup</span>
+          </p>
+
+          <p style="margin:0;font-size:12px;line-height:18px;color:#6B7280;">
+            Si no te has registrado tú en Libbook, no hace falta que hagas nada:
+            sin confirmar, esta cuenta no llega a usarse.
+          </p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

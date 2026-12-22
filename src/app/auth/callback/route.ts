@@ -45,12 +45,23 @@ export async function GET(request: Request) {
         }
       }
 
-      // Entrar con Google también cuenta como llegar: si había una
-      // invitación pendiente, se cumple aquí.
+      // Entrar con Google también cuenta como llegar, y confirmar el correo
+      // del alta pasa por aquí igual: en los dos casos es ahora cuando hay
+      // sesión por primera vez, así que si había una invitación pendiente se
+      // cumple aquí. Quien se registra con email ya eligió su nombre en el
+      // formulario, de modo que no pasa por /bienvenida y cae en esta línea.
       await cumplirInvitacionPendiente()
       return NextResponse.redirect(`${origin}${next}`)
     }
+
+    // Había código y no se ha podido canjear: el enlace ha caducado, ya se
+    // usó, o se abrió en un dispositivo distinto del que lo pidió (el
+    // verificador de PKCE vive en una cookie del primero). Decir "Google"
+    // aquí sería mentira, porque por este camino llegan también la
+    // confirmación del alta y la recuperación de contraseña.
+    return NextResponse.redirect(`${origin}/login?error=enlace`)
   }
 
+  // Sin código: esto solo pasa volviendo de Google.
   return NextResponse.redirect(`${origin}/login?error=google`)
 }
