@@ -17,7 +17,7 @@ const DEGRADADO =
 export function MarcoAcceso({ children }: { children: ReactNode }) {
   return (
     <main
-      className="flex min-h-screen flex-col items-center px-[26px] pb-10 pt-6"
+      className="flex min-h-dvh flex-col items-center px-[26px] pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-6"
       style={{ backgroundImage: DEGRADADO }}
     >
       <div className="flex w-full max-w-sm flex-1 flex-col">{children}</div>

@@ -19,7 +19,7 @@ export function NuevoLibroForm({ generos }: { generos: Genero[] }) {
   const estadoInicial = searchParams.get('estado') ?? 'lo_quiero'
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-5 px-5 pb-28 pt-6">
+    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-5 px-5 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6">
       <header className="flex items-center">
         <CaraPerfil />
       </header>

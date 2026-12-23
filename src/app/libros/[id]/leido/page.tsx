@@ -28,7 +28,7 @@ type Props = {
 export default async function LeidoPage({ params, searchParams }: Props) {
   const { id } = await params;
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-[15px] px-[22px] pb-10 pt-6">
+    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-[15px] px-[22px] pb-[calc(5rem+env(safe-area-inset-bottom))] pt-6">
       <Suspense fallback={<p className="text-xs text-[#6B7280]">Cargando…</p>}>
         <Contenido workId={id} searchParams={searchParams} />
       </Suspense>

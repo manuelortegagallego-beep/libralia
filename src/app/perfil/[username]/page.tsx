@@ -58,7 +58,7 @@ const SECCIONES = [
 export default async function PerfilPublicoPage({ params, searchParams }: Props) {
   const { username } = await params;
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-5 px-5 pb-28 pt-6">
+    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-5 px-5 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6">
       {/* Esta pantalla lleva marco propio, así que la cara se pone a mano:
           va donde la barra inferior, que es la regla (ver cara-perfil.tsx). */}
       <header className="flex items-center">

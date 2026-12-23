@@ -34,7 +34,7 @@ export function PaginaLegal({
   children: ReactNode;
 }) {
   return (
-    <main className="mx-auto w-full max-w-2xl px-[22px] pb-16 pt-4">
+    <main className="mx-auto w-full max-w-2xl px-[22px] pb-[calc(4rem+env(safe-area-inset-bottom))] pt-4">
       <Link
         href="/"
         className="-ml-1 inline-flex items-center gap-1 rounded-lg p-1 text-sm font-medium text-[#6B7280] transition hover:text-[#2B2440]"

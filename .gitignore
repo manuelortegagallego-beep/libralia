@@ -43,3 +43,6 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# Bloc de notas local: ha llegado a tener dentro el client secret de Google.
+doc.txt

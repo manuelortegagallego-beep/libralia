@@ -40,6 +40,21 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#FFFFFF",
+  // Sin esto, `env(safe-area-inset-*)` vale CERO en todos los iPhone, y el
+  // `pb-[env(safe-area-inset-bottom)]` de la barra inferior no hace nada.
+  // Con `cover` la página llega a los bordes de la pantalla y somos nosotros
+  // quienes dejamos sitio al indicador de inicio y a los controles de Safari,
+  // sumando ese `env()` a cada padding de abajo (ver `pantalla.tsx`).
+  //
+  // 22-12-2026, visto en un iPhone 17 con iOS 26: la barra inferior y el
+  // botón de guardar quedaban tapados. Lo principal era `100vh`, que en
+  // Safari mide el viewport CON las barras ocultas y por tanto más alto que
+  // el visible; eso se arregló pasando a `dvh`. Esta línea es la otra mitad,
+  // y es la menos segura de las dos: la documentación de terceros sobre la
+  // barra flotante de iOS 26 se contradice y Apple no ha publicado guía. Si
+  // empeorase, se quita solo esta propiedad y el resto del arreglo sigue en
+  // pie.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

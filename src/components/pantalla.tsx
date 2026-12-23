@@ -35,7 +35,7 @@ export function Pantalla({
   children: ReactNode;
 }) {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-[15px] px-[22px] pb-28 pt-4">
+    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-[15px] px-[22px] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-4">
       {/* La cara va en todas las pantallas con navegación, porque es la
           única puerta de Perfil (ver cara-perfil.tsx). En Inicio es la
           cabecera de la pantalla y va grande, a la altura del logo; en el
