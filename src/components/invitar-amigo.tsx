@@ -70,7 +70,7 @@ export function InvitarAmigo({
     variante === "banner" ? (
       <BannerPromo
         titulo="Leer es mejor en compañía"
-        imagen={{ src: "/img/banner-invitar.webp", alt: "" }}
+        imagen={{ src: "/img/banner-invitar.webp", alt: "", ancho: 720, alto: 336 }}
         icono={<IconoInvitar />}
         onDescartar={descartar}
       >

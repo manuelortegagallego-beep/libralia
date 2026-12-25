@@ -30,9 +30,13 @@ export function BannerPromo({
   children,
 }: {
   titulo: string;
-  // Ilustración opcional, cuadrada y con fondo transparente. Mientras no la
-  // haya, el icono ocupa su sitio: el banner funciona igual, solo más sobrio.
-  imagen?: { src: string; alt: string };
+  // Ilustración opcional, con fondo transparente. Lleva sus medidas reales
+  // porque las dos no comparten proporción —la de invitar es apaisada y la de
+  // instalar casi cuadrada—, y con un alto escrito a fuego aquí la segunda
+  // reservaría un hueco que no es el suyo y la fila daría un salto al cargar.
+  // Mientras no haya ilustración, el icono ocupa su sitio: el banner funciona
+  // igual, solo más sobrio.
+  imagen?: { src: string; alt: string; ancho: number; alto: number };
   icono?: ReactNode;
   // Sin esto no se pinta la "×": la entrada de Mi cuenta no se descarta nunca.
   onDescartar?: () => void;
@@ -41,13 +45,13 @@ export function BannerPromo({
   return (
     <section className="relative flex items-start gap-[11px] overflow-hidden rounded-[20px] border border-[#F3D9BE] bg-[#FDEFE2] px-[14px] py-[13px]">
       {imagen ? (
-        // Apaisada, no cuadrada: las ilustraciones son escenas con varias
-        // figuras y en un cuadrado de 60 px se convierten en una mancha.
+        // 84 px de ancho y el alto que le toque: las ilustraciones son escenas
+        // con varias figuras y en un cuadrado de 60 px se vuelven una mancha.
         <Image
           src={imagen.src}
           alt={imagen.alt}
-          width={720}
-          height={336}
+          width={imagen.ancho}
+          height={imagen.alto}
           className="mt-[2px] h-auto w-[84px] flex-none"
         />
       ) : (

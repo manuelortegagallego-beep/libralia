@@ -372,7 +372,7 @@ export function InstalarApp({ modo }: { modo: "banner" | "ajustes" }) {
   return (
     <BannerPromo
       titulo={estado === "dentro" ? "Ábrelo en tu navegador" : "Tenla a mano"}
-      imagen={{ src: "/img/banner-instalar.png", alt: "" }}
+      imagen={{ src: "/img/banner-instalar.webp", alt: "", ancho: 720, alto: 604 }}
       icono={<IconoInstalar className="h-[15px] w-[15px]" />}
       onDescartar={descartar}
     >
