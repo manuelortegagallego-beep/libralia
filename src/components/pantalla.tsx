@@ -81,10 +81,10 @@ function CabeceraIlustrada() {
   return (
     <div className="-mx-[22px] -mt-4 flex justify-center bg-gradient-to-b from-[#FDEFE2] to-[#FAE0C7] px-[22px] pb-5 pt-8">
       <Image
-        src="/img/ilustracion-home.png"
+        src="/img/ilustracion-home.webp"
         alt=""
-        width={1152}
-        height={864}
+        width={800}
+        height={600}
         priority
         className="w-full max-w-[13rem]"
       />
@@ -107,10 +107,10 @@ export function EstadoVacio({
   return (
     <div className="flex flex-col items-center gap-3 py-8 text-center">
       <Image
-        src="/img/ilustracion-home.png"
+        src="/img/ilustracion-home.webp"
         alt=""
-        width={1152}
-        height={864}
+        width={800}
+        height={600}
         className="w-full max-w-[13rem]"
       />
       {titulo && (

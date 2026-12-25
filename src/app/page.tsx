@@ -11,6 +11,7 @@ import { BOTON_ACCION_LIBRO } from "@/components/botones";
 import { EnlaceAccion } from "@/components/boton-accion";
 import { FilaLibro } from "@/components/fila-libro";
 import { InstalarApp } from "@/components/instalar-app";
+import { BotonInvitar } from "@/components/boton-invitar";
 import { IrAlAncla } from "@/components/ir-al-ancla";
 import { LogoLibro } from "@/components/logo-libro";
 import { BotonGoogle } from "@/components/boton-google";
@@ -197,16 +198,26 @@ async function Contenido() {
             <p className="text-[13px] font-medium leading-4 text-[#554369]">Un capítulo más.</p>
           </div>
           <Image
-            src="/img/ilustracion-home.png"
+            src="/img/ilustracion-home.webp"
             alt=""
-            width={1152}
-            height={864}
+            width={800}
+            height={600}
             priority
             className="h-[120px] w-[174px] flex-none object-contain"
           />
         </section>
 
+        {/* Dos banners: el de instalar y el de invitar. Nunca salen los dos
+            a la vez — el de invitar cede el paso, ver `useBannerInstalarVisible`
+            — y los dos se descartan por separado, 30 días cada uno.
+            El de invitar deja de ofrecerse al llegar a 10 contactos, el mismo
+            tope que ya usaba el botón de Actividad. */}
         {tieneAlgo && <InstalarApp modo="banner" />}
+        {tieneAlgo && (
+          <Suspense fallback={null}>
+            <BotonInvitar variante="banner" maximoContactos={10} />
+          </Suspense>
+        )}
 
         <section className="flex flex-col gap-[11px]">
           <Titulo texto="Estás leyendo" href="/biblioteca" enlace="Ver biblioteca" />

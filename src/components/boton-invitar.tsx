@@ -14,7 +14,7 @@ export async function BotonInvitar({
   variante,
 }: {
   maximoContactos?: number;
-  variante?: "secundario" | "principal";
+  variante?: "secundario" | "principal" | "banner";
 }) {
   await connection();
   const supabase = await createClient();

@@ -1,8 +1,15 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import type { ReactNode } from "react";
 import { PULSABLE } from "@/components/botones";
 import { IconoCompartirIOS, IconoCopiar, IconoInstalar } from "@/components/iconos";
+import {
+  BannerPromo,
+  BOTON_BANNER,
+  BOTON_BANNER_SECUNDARIO,
+  TextoBanner,
+} from "@/components/banner-promo";
 
 // Instalar Libbook en la pantalla de inicio.
 //
@@ -189,6 +196,49 @@ const BOTON_INSTALAR =
 const BOTON_COPIAR =
   "inline-flex items-center justify-center gap-[6px] rounded-full border border-[#DAD2F8] bg-white px-[14px] py-[7px] text-[12px] font-semibold text-[#5B3FE0] hover:bg-[#EDE7FB]";
 
+// El mismo contenido se lee en dos sitios con dos tipografías: el banner de
+// Inicio (melocotón, texto pequeño) y la entrada de Mi cuenta (sobre blanco,
+// texto normal). Va declarado aquí fuera, no dentro del componente: uno creado
+// durante el render es un componente distinto en cada pintada.
+function Texto({ banner, children }: { banner: boolean; children: ReactNode }) {
+  if (banner) return <TextoBanner>{children}</TextoBanner>;
+  return <p className="text-[13px] leading-[18px] text-[#555064]">{children}</p>;
+}
+
+// Qué se puede ofrecer y si merece salir en Inicio. Va fuera del componente
+// porque lo necesitan dos: el propio banner y `useBannerInstalarVisible`, que
+// usa el banner de invitar para no salir los dos a la vez.
+function decidir({ evento, instalada, situacion, oculto }: Estado) {
+  const estado: Situacion = instalada ? "instalada" : situacion;
+
+  // De un toque solo cuando Chrome ha ofrecido el evento. Ojo: ahí el estado
+  // leído de la UA es `menu`, porque Chrome de Android no es ni iOS ni un
+  // navegador incrustado; el evento manda sobre esa lectura.
+  const puedeDeUnToque =
+    evento !== null && estado !== "instalada" && estado !== "dentro";
+
+  // En Inicio solo se asoma cuando hay algo accionable que decir. En un
+  // escritorio sin evento no sale: ahí la entrada está en Mi cuenta y no
+  // merece robarle sitio a la portada.
+  const vale = puedeDeUnToque || estado === "ios" || estado === "dentro";
+
+  return {
+    estado,
+    puedeDeUnToque,
+    saleEnInicio: estado !== "cargando" && estado !== "instalada" && !oculto && vale,
+  };
+}
+
+/**
+ * ¿Está el banner de instalar ocupando su sitio en Inicio? Lo pregunta el
+ * banner de invitar, que cede el paso: dos banners seguidos bajo el saludo
+ * son una pared de avisos, y la retención manda sobre el crecimiento en la
+ * fase 2 (CLAUDE.md §8).
+ */
+export function useBannerInstalarVisible(): boolean {
+  return decidir(useSyncExternalStore(suscribir, leer, leerEnElServidor)).saleEnInicio;
+}
+
 /**
  * @param modo `banner` es la invitación de Inicio, que se puede descartar;
  * `ajustes` es la entrada permanente de Perfil → Mi cuenta, que no se oculta
@@ -205,23 +255,15 @@ export function InstalarApp({ modo }: { modo: "banner" | "ajustes" }) {
   );
   const [copiado, setCopiado] = useState(false);
 
-  const estado: Situacion = instalada ? "instalada" : situacion;
-
-  // De un toque solo cuando Chrome ha ofrecido el evento. Ojo: ahí el estado
-  // leído de la UA es `menu`, porque Chrome de Android no es ni iOS ni un
-  // navegador incrustado; el evento manda sobre esa lectura.
-  const puedeDeUnToque =
-    evento !== null && estado !== "instalada" && estado !== "dentro";
-
-  // En Inicio solo se asoma cuando hay algo accionable que decir. En un
-  // escritorio sin evento no sale: ahí la entrada está en Mi cuenta y no
-  // merece robarle sitio a la portada.
-  const vale = puedeDeUnToque || estado === "ios" || estado === "dentro";
+  const { estado, puedeDeUnToque, saleEnInicio } = decidir({
+    evento,
+    instalada,
+    situacion,
+    oculto,
+  });
 
   if (estado === "cargando") return null;
-  if (modo === "banner" && (oculto || estado === "instalada" || !vale)) {
-    return null;
-  }
+  if (modo === "banner" && !saleEnInicio) return null;
 
   async function instalar() {
     if (!evento) return;
@@ -249,6 +291,13 @@ export function InstalarApp({ modo }: { modo: "banner" | "ajustes" }) {
     cambiar({ oculto: true });
   }
 
+  // El mismo contenido se pinta en dos sitios con dos tipografías: el banner
+  // de Inicio (melocotón, texto pequeño) y la entrada de Mi cuenta (sobre
+  // blanco, texto normal). Lo que cambia es la envoltura, no las frases.
+  const esBanner = modo === "banner";
+  const claseBoton = esBanner ? BOTON_BANNER : BOTON_INSTALAR;
+  const claseSecundario = esBanner ? BOTON_BANNER_SECUNDARIO : BOTON_COPIAR;
+
   const cuerpo = (
     <>
       {estado === "instalada" && (
@@ -259,38 +308,42 @@ export function InstalarApp({ modo }: { modo: "banner" | "ajustes" }) {
 
       {puedeDeUnToque && (
         <>
-          <p className="text-[13px] leading-[18px] text-[#555064]">
-            Añádela a tu pantalla de inicio y disfruta de una experiencia más
-            cómoda
-          </p>
-          <button type="button" onClick={instalar} className={`${PULSABLE} ${BOTON_INSTALAR} self-start`}>
+          <Texto banner={esBanner}>
+            Añádela a tu pantalla de inicio y tenla siempre a un toque, como
+            cualquier otra app.
+          </Texto>
+          <button
+            type="button"
+            onClick={instalar}
+            className={`${PULSABLE} ${claseBoton} self-start`}
+          >
             <IconoInstalar className="h-[15px] w-[15px]" />
-            Instalar
+            Instalar Libbook
           </button>
         </>
       )}
 
       {estado === "ios" && !puedeDeUnToque && (
-        <p className="text-[13px] leading-[20px] text-[#555064]">
+        <Texto banner={esBanner}>
           En Safari, toca{" "}
           {/* El icono va dentro del texto, no en una fila aparte: en una fila
               la frase se partía justo detrás de él. */}
           <IconoCompartirIOS className="inline-block h-[15px] w-[15px] align-text-bottom text-[#5B3FE0]" />
           <span className="sr-only">Compartir</span> y elige «Añadir a pantalla
           de inicio».
-        </p>
+        </Texto>
       )}
 
       {estado === "dentro" && (
         <>
-          <p className="text-[13px] leading-[18px] text-[#555064]">
+          <Texto banner={esBanner}>
             Estás viendo Libbook dentro de otra app, y desde aquí no se puede
             instalar. Copia el enlace y ábrelo en Chrome o en Safari.
-          </p>
+          </Texto>
           <button
             type="button"
             onClick={copiarEnlace}
-            className={`${PULSABLE} ${BOTON_COPIAR} self-start`}
+            className={`${PULSABLE} ${claseSecundario} self-start`}
           >
             <IconoCopiar className="h-[14px] w-[14px]" />
             {copiado ? "Enlace copiado" : "Copiar enlace"}
@@ -299,10 +352,10 @@ export function InstalarApp({ modo }: { modo: "banner" | "ajustes" }) {
       )}
 
       {estado === "menu" && !puedeDeUnToque && (
-        <p className="text-[13px] leading-[18px] text-[#555064]">
+        <Texto banner={esBanner}>
           Abre el menú de tu navegador y elige «Instalar app» o «Añadir a la
           pantalla de inicio».
-        </p>
+        </Texto>
       )}
     </>
   );
@@ -317,26 +370,13 @@ export function InstalarApp({ modo }: { modo: "banner" | "ajustes" }) {
   }
 
   return (
-    // Fondo blanco y no lila: justo encima va la tarjeta de saludo, que ya es
-    // lila, y en lila los dos se leían como un solo bloque.
-    <section className="flex flex-col gap-[9px] rounded-[20px] border border-[#DAD2F8] bg-white px-[15px] py-[14px]">
-      <div className="flex items-start gap-[9px]">
-        <span className="mt-[1px] flex h-[26px] w-[26px] flex-none items-center justify-center rounded-full bg-[#EDE7FB] text-[#5B3FE0]">
-          <IconoInstalar className="h-[15px] w-[15px]" />
-        </span>
-        <p className="min-w-0 flex-1 text-[15px] font-bold leading-[20px] text-[#2B2440]">
-          {estado === "dentro" ? "Ábrelo en tu navegador" : "Instala Libbook"}
-        </p>
-        <button
-          type="button"
-          onClick={descartar}
-          aria-label="Ahora no"
-          className={`${PULSABLE} -mr-[4px] -mt-[2px] flex h-[26px] w-[26px] flex-none items-center justify-center rounded-full text-[18px] leading-none text-[#6B7280] hover:bg-[#F3F4F6]`}
-        >
-          ×
-        </button>
-      </div>
-      <div className="flex flex-col gap-[9px] pl-[35px]">{cuerpo}</div>
-    </section>
+    <BannerPromo
+      titulo={estado === "dentro" ? "Ábrelo en tu navegador" : "Tenla a mano"}
+      imagen={{ src: "/img/banner-instalar.png", alt: "" }}
+      icono={<IconoInstalar className="h-[15px] w-[15px]" />}
+      onDescartar={descartar}
+    >
+      {cuerpo}
+    </BannerPromo>
   );
 }
