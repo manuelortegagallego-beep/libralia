@@ -22,6 +22,7 @@ export function Hilo({
   conversacionId,
   inicial,
   puedoEscribir,
+  textoInicial,
 }: {
   otroUsername: string;
   otroNombre: string;
@@ -30,9 +31,12 @@ export function Hilo({
   conversacionId: string | null;
   inicial: Mensaje[];
   puedoEscribir: boolean;
+  // Lo que deja escrito "Enviar a un contacto" al compartir un libro (§12).
+  // NO se envía solo: el usuario lo ve en la caja y pulsa enviar él.
+  textoInicial?: string;
 }) {
   const [lista, setLista] = useState(inicial);
-  const [texto, setTexto] = useState("");
+  const [texto, setTexto] = useState(textoInicial ?? "");
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const final = useRef<HTMLDivElement>(null);

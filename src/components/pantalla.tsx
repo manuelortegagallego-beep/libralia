@@ -3,8 +3,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { BarraInferior } from "./barra-inferior";
 import { CaraPerfil } from "./cara-perfil";
+import { LogoLibro } from "./logo-libro";
 import { IconoMas } from "./iconos";
 import { PieLegal } from "./pagina-legal";
+import { fraunces } from "@/lib/fuentes";
+import { usuarioActual } from "@/lib/sesion";
 
 export type Tab = { href: string; etiqueta: string; activa: boolean };
 
@@ -12,7 +15,7 @@ export type Tab = { href: string; etiqueta: string; activa: boolean };
 // y misma barra inferior. La cabecera ilustrada solo se usa en las pantallas
 // de baja frecuencia (Inicio, Perfil, vacíos): en una lista de libros
 // empujaría el contenido fuera de pantalla.
-export function Pantalla({
+export async function Pantalla({
   titulo,
   subtitulo,
   cabecera = false,
@@ -34,15 +37,28 @@ export function Pantalla({
   accion?: ReactNode;
   children: ReactNode;
 }) {
+  // Casi todas las pantallas redirigen a /login antes de llegar aquí, así que
+  // en la práctica esto solo cambia la ficha de un libro, que desde el
+  // 26-12-2026 se puede abrir sin cuenta: es la página que aterriza quien
+  // recibe un enlace compartido (CLAUDE.md §12).
+  //
+  // A ese visitante no se le pinta la barra inferior: sus cinco pestañas le
+  // mandarían a /login, que es una pared, no una navegación. En su lugar ve
+  // la marca arriba y, al pie, por dónde entrar.
+  //
+  // `usuarioActual` está memoizada por petición (src/lib/sesion.ts), y el
+  // layout raíz ya la usa para la cara, así que esto NO añade un viaje.
+  const haySesion = Boolean(await usuarioActual());
+
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-[15px] px-[22px] pb-[calc(7rem+env(safe-area-inset-bottom))] pt-4">
+    <main className={`mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-[15px] px-[22px] pt-4 ${haySesion ? "pb-[calc(7rem+env(safe-area-inset-bottom))]" : "pb-[calc(2.5rem+env(safe-area-inset-bottom))]"}`}>
       {/* La cara va en todas las pantallas con navegación, porque es la
           única puerta de Perfil (ver cara-perfil.tsx). En Inicio es la
           cabecera de la pantalla y va grande, a la altura del logo; en el
           resto es cromo y va pequeña, para no comerse 44 px de alto en cada
           lista. */}
       <header className="flex items-center justify-between gap-3">
-        <CaraPerfil tamano={marca ? "medio" : "pequeno"} />
+        {haySesion ? <CaraPerfil tamano={marca ? "medio" : "pequeno"} /> : <MarcaLibbook />}
         {marca}
       </header>
 
@@ -70,10 +86,54 @@ export function Pantalla({
           es donde se buscan, y no en un menú: no hay menú (§12). Van después
           del contenido y antes de la barra, con margen propio para que no se
           peguen a la última tarjeta de una lista. */}
+      {!haySesion && <PieSinSesion />}
+
       <PieLegal className="mt-2" />
 
-      <BarraInferior />
+      {haySesion && <BarraInferior />}
     </main>
+  );
+}
+
+// La marca, arriba a la izquierda, en lugar de la cara: sin sesión no hay
+// cara que enseñar, y un círculo vacío que no lleva a ninguna parte sería
+// peor que nada. De paso dice dónde ha aterrizado quien abre el enlace.
+function MarcaLibbook() {
+  return (
+    <Link href="/" className="flex items-center gap-[7px] transition hover:opacity-70">
+      <LogoLibro tam={30} />
+      <span
+        className={`${fraunces.className} text-[19px] font-semibold leading-[24px] text-[#2B2440]`}
+      >
+        Libbook
+      </span>
+    </Link>
+  );
+}
+
+// Por dónde entrar, al pie de una pantalla abierta sin cuenta. Va DESPUÉS del
+// contenido a propósito: quien llega por un enlace viene a ver un libro, no a
+// registrarse, y pedírselo antes de enseñárselo es el modo más rápido de que
+// cierre la pestaña.
+function PieSinSesion() {
+  return (
+    <section className="mt-2 flex flex-col items-center gap-[10px] rounded-[20px] border border-[#F3D9BE] bg-[#FDEFE2] px-[18px] py-[17px] text-center">
+      <p className="text-[14px] font-bold leading-[18px] tracking-[-0.2px] text-[#2B2440]">
+        Guarda lo que lees en Libbook
+      </p>
+      <p className="max-w-[280px] text-[12.5px] leading-[17px] text-[#6B5B4A]">
+        Tu biblioteca, tus lecturas y lo que leen tus amigos. Tú decides qué compartes.
+      </p>
+      <Link
+        href="/registro"
+        className="inline-flex items-center justify-center rounded-full bg-[#5B3FE0] px-[18px] py-[10px] text-xs font-semibold leading-[15px] text-white transition active:scale-[0.97] hover:bg-[#4B32C4]"
+      >
+        Crear cuenta
+      </Link>
+      <Link href="/login" className="text-[11px] font-semibold leading-[14px] text-[#5B3FE0]">
+        Ya tengo cuenta
+      </Link>
+    </section>
   );
 }
 

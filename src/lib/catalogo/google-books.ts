@@ -11,6 +11,7 @@ type VolumenGoogleBooks = {
     pageCount?: number
     language?: string
     categories?: string[]
+    description?: string
     industryIdentifiers?: { type?: string; identifier?: string }[]
     imageLinks?: { thumbnail?: string; smallThumbnail?: string }
   }
@@ -134,6 +135,45 @@ export async function buscarPorTituloEnGoogleBooks(
       return esA - esB || a.orden - b.orden
     })
     .map(({ libro }) => libro)
+}
+
+// Un volumen concreto por su id de Google (26-12-2026).
+//
+// Lo pide la vista previa de catálogo, `/catalogo/google/[id]`: desde el
+// 26-12-2026 un resultado de la búsqueda se puede ABRIR antes de añadirlo,
+// y para eso hay que poder recuperarlo por su id sin volver a buscar.
+//
+// Devuelve además la sinopsis, que la búsqueda por título no usa: en una
+// fila de resultados no cabe, y en una ficha es lo que se viene a leer.
+//
+// Como el resto del módulo: el navegador NUNCA llama a Google (§6), la
+// respuesta se cachea 24 h y va con `country=ES`.
+export async function buscarVolumenGoogle(
+  volumeId: string
+): Promise<(LibroCatalogo & { description: string | null }) | null> {
+  const apiKey = process.env.GOOGLE_BOOKS_API_KEY
+  if (!apiKey) return null
+
+  // El id va dentro de la RUTA, no de la query, así que se valida antes de
+  // pegarlo: los de Google son alfanuméricos con guiones. Sin esto, un id
+  // con `../` dentro apuntaría la petición a otro endpoint de Google.
+  if (!/^[A-Za-z0-9_-]{1,40}$/.test(volumeId)) return null
+
+  const url = `https://www.googleapis.com/books/v1/volumes/${volumeId}?country=ES&key=${apiKey}`
+
+  let item: VolumenGoogleBooks
+  try {
+    const res = await fetch(url, { next: { revalidate: 86400 } })
+    if (!res.ok) return null
+    item = await res.json()
+  } catch {
+    return null
+  }
+
+  const libro = aLibroCatalogo(item)
+  if (!libro) return null
+
+  return { ...libro, description: item.volumeInfo?.description ?? null }
 }
 
 function aLibroCatalogo(item: VolumenGoogleBooks): LibroCatalogo | null {

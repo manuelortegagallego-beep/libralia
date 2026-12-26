@@ -11,6 +11,9 @@ import {
 } from "@/lib/catalogo";
 import { buscarAutores, buscarPortadas } from "@/lib/actividad";
 import { obrasEnMiBiblioteca } from "@/lib/reacciones";
+import { CamposCatalogo } from "@/components/campos-catalogo";
+import { misLibrosPorTitulo, type LibroMio } from "@/lib/duplicados";
+import { normalizarTitulo } from "@/lib/sugerencias";
 import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
 import { IconoBuscar } from "@/components/iconos";
 import { IrAlAncla } from "@/components/ir-al-ancla";
@@ -91,11 +94,18 @@ async function Resultados({ searchParams }: Props) {
 
   // Al complementar, lo de fuera que ya tenemos en casa sobra: saldría dos
   // veces y añadirlo crearía un duplicado visual del mismo libro.
+  //
+  // Se compara por título NORMALIZADO (sin acentos ni signos) desde el
+  // 26-12-2026, no por `trim().toLowerCase()`: así escrito, «Jason» y
+  // «Jasón» eran distintos y los dos salían en la lista, que es como una
+  // cuenta acabó con el mismo libro dos veces. Es la normalización SUAVE, no
+  // `claveDeTitulo`: la agresiva corta por `": "` y se llevaría por delante
+  // «Harry Potter: la cámara secreta» por tener ya «…: la piedra filosofal».
   const titulosPropios = new Set(
-    propios.map((o) => (o.title_es || o.original_title).trim().toLowerCase())
+    propios.map((o) => normalizarTitulo(o.title_es || o.original_title))
   );
   const externosNuevos = externos.filter(
-    (l) => !titulosPropios.has(l.title.trim().toLowerCase())
+    (l) => !titulosPropios.has(normalizarTitulo(l.title))
   );
 
   // Lo de casa no trae portada ni autor en la búsqueda: se piden aparte, con
@@ -103,11 +113,22 @@ async function Resultados({ searchParams }: Props) {
   // Y de paso se mira cuáles ya tiene, que es lo que hay que decir antes de
   // ofrecer "Añadir".
   const idsPropios = propios.map((o) => o.id);
-  const [portadas, autores, yaTengo] = await Promise.all([
+  const [portadas, autores, yaTengo, misPorTitulo] = await Promise.all([
     buscarPortadas(supabase, idsPropios),
     buscarAutores(supabase, idsPropios),
     obrasEnMiBiblioteca(supabase, idsPropios, user.id),
+    // Para avisar de que ya tienes un libro que se llama igual, aunque sea
+    // otra obra del catálogo: ver src/lib/duplicados.ts.
+    misLibrosPorTitulo(supabase, user.id),
   ]);
+
+  // El que ya tienes con ese mismo título, si no es el resultado mismo.
+  const yaTienesParecido = (titulo: string, workId?: string): LibroMio | null => {
+    const mio = misPorTitulo.get(normalizarTitulo(titulo));
+    // Si es exactamente la obra que estás mirando, el chip "En tu
+    // biblioteca" ya lo dice: el aviso sobraría y además se contradiría.
+    return mio && mio.workId !== workId ? mio : null;
+  };
 
   const estadoInicial: EstadoForm =
     destino === "pendiente" || destino === "lo_quiero" ? destino : "leido";
@@ -224,6 +245,7 @@ async function Resultados({ searchParams }: Props) {
                   ) : undefined
                 }
                 yaLoTengo={yaTengo.has(obra.id)}
+                yaTienes={yaTienesParecido(obra.title_es || obra.original_title, obra.id)}
                 campos={<input type="hidden" name="work_id" value={obra.id} />}
                 volver={volver}
                 maxVisibilidad={perfil?.default_visibility ?? "private"}
@@ -235,6 +257,14 @@ async function Resultados({ searchParams }: Props) {
               <FilaResultado
                 key={claveExterna(libro)}
                 clave={claveExterna(libro)}
+                // Desde el 26-12-2026 un resultado de Google SÍ se puede
+                // abrir, en una vista previa que no escribe nada en el
+                // catálogo (§5.2). Antes no tenía a dónde enlazar.
+                href={
+                  libro.provider === "google_books"
+                    ? `/catalogo/google/${libro.externalId}`
+                    : undefined
+                }
                 portada={libro.coverUrl ?? null}
                 titulo={libro.title}
                 autor={libro.authors.join(", ") || null}
@@ -244,6 +274,7 @@ async function Resultados({ searchParams }: Props) {
                   </span>
                 }
                 yaLoTengo={false}
+                yaTienes={yaTienesParecido(libro.title)}
                 campos={<CamposCatalogo libro={libro} />}
                 volver={volver}
                 maxVisibilidad={perfil?.default_visibility ?? "private"}
@@ -313,24 +344,6 @@ function enlaceBuscar(q: string, estado: string | undefined, mas: boolean): stri
 
 // Los datos del libro viajan en campos ocultos: el usuario ya los ha visto en
 // pantalla, y así no hace falta volver a consultar a Google para guardarlo.
-function CamposCatalogo({ libro }: { libro: LibroCatalogo }) {
-  return (
-    <>
-      <input type="hidden" name="provider" value={libro.provider} />
-      <input type="hidden" name="external_id" value={libro.externalId} />
-      <input type="hidden" name="title" value={libro.title} />
-      <input type="hidden" name="authors" value={libro.authors.join(", ")} />
-      <input type="hidden" name="isbn13" value={libro.isbn13 ?? ""} />
-      <input type="hidden" name="publisher" value={libro.publisher ?? ""} />
-      <input type="hidden" name="year" value={libro.year ?? ""} />
-      <input type="hidden" name="language" value={libro.language ?? ""} />
-      <input type="hidden" name="pages" value={libro.pages ?? ""} />
-      <input type="hidden" name="cover_url" value={libro.coverUrl ?? ""} />
-      <input type="hidden" name="categories" value={libro.categories.join("|")} />
-    </>
-  );
-}
-
 async function buscar(
   supabase: Awaited<ReturnType<typeof createClient>>,
   q: string,

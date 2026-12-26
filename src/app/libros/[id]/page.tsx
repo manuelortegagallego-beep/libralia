@@ -1,4 +1,5 @@
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -22,6 +23,13 @@ import { Pantalla } from "@/components/pantalla";
 import { ToggleVisibilidad } from "@/components/toggle-visibilidad";
 import { ETIQUETA_VISIBILIDAD } from "@/lib/visibilidad";
 import { Estrellas, IconoAtras, IconoLibro } from "@/components/iconos";
+import { origenPublico } from "@/lib/origen";
+import { usuarioActual } from "@/lib/sesion";
+import { portadaParaCompartir, subtituloDeLibro } from "@/lib/open-graph";
+import { mensajeDeLibro } from "@/lib/compartir";
+import { CompartirLibro } from "@/components/compartir-libro";
+import { EnviarAContacto } from "@/components/enviar-a-contacto";
+import { BotonComprar, NotaAfiliado } from "@/components/boton-comprar";
 
 // La ficha muestra siempre el estado del usuario que la ve: nunca es estática.
 export const instant = false;
@@ -36,7 +44,13 @@ type Contribuidor = {
   persons: { name: string } | null;
 };
 
-type Edicion = { cover_url: string | null; publisher: string | null };
+type Edicion = {
+  cover_url: string | null;
+  publisher: string | null;
+  // Para el botón de comprar (CLAUDE.md §7): el enlace se genera a partir del
+  // ISBN, o de título + autor cuando la edición no lo trae.
+  isbn13: string | null;
+};
 
 type Genero = { id: number; slug: string; name_es: string };
 
@@ -46,27 +60,25 @@ type GeneroAsignado = {
 
 type Visibilidad = "private" | "contacts" | "public";
 
-export default async function LibroPage({ params }: Props) {
-  // La ficha consulta Supabase ya en la cabecera (título, portada, autores),
-  // así que no hay nada que prerenderizar: sin esto, Next intenta hacer
-  // estática esta parte y avisa de "unstable value Date.now()" al construir
-  // el cliente de Supabase. La página ya era dinámica (instant = false).
-  await connection();
-  const { id } = await params;
+// La obra y sus datos de catálogo, una sola vez por petición.
+//
+// Next llama a `generateMetadata` y al componente por separado, así que sin
+// `cache` de React esta consulta se haría DOS veces en cada visita a una
+// ficha. `cache` no es una caché entre peticiones (eso chocaría con §4.10):
+// memoiza dentro de una misma petición y muere con ella, igual que
+// `perfilDeLaSesion` en src/lib/perfil-sesion.ts.
+const cargarObra = cache(async (id: string) => {
   const supabase = await createClient();
-
   const { data: work } = await supabase
     .from("works")
     .select(
-      "id, original_title, title_es, first_year, original_language, created_by, verified, data_source, editions ( cover_url, publisher ), work_contributors ( role, position, persons ( name ) )"
+      "id, original_title, title_es, first_year, original_language, created_by, verified, data_source, editions ( cover_url, publisher, isbn13 ), work_contributors ( role, position, persons ( name ) )"
     )
     .eq("id", id)
     .is("merged_into", null)
     .single();
 
-  if (!work) {
-    notFound();
-  }
+  if (!work) return null;
 
   const autores = ((work.work_contributors ?? []) as unknown as Contribuidor[])
     .filter((c) => c.role === "author")
@@ -75,18 +87,90 @@ export default async function LibroPage({ params }: Props) {
     .filter((nombre): nombre is string => Boolean(nombre));
 
   const ediciones = (work.editions ?? []) as unknown as Edicion[];
-  const portada = ediciones.find((e) => e.cover_url)?.cover_url ?? null;
-  const editorial = ediciones.find((e) => e.publisher)?.publisher ?? null;
+
+  return {
+    work,
+    autores,
+    titulo: work.title_es || work.original_title,
+    portada: ediciones.find((e) => e.cover_url)?.cover_url ?? null,
+    editorial: ediciones.find((e) => e.publisher)?.publisher ?? null,
+    isbn13: ediciones.find((e) => e.isbn13)?.isbn13 ?? null,
+  };
+});
+
+// Lo que se ve al pegar el enlace de un libro en WhatsApp (26-12-2026).
+// El porqué, y por qué no choca con §4.10, está en src/lib/open-graph.ts.
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  const datos = await cargarObra(id);
+
+  // Una obra que no existe no necesita tarjeta: la página dará 404.
+  if (!datos) return { title: "Libro no encontrado · Libbook" };
+
+  const descripcion = subtituloDeLibro({
+    autores: datos.autores,
+    anio: datos.work.first_year,
+    editorial: datos.editorial,
+  });
+  const imagen = portadaParaCompartir(datos.portada);
+
+  return {
+    title: `${datos.titulo} · Libbook`,
+    description: descripcion,
+    openGraph: {
+      title: datos.titulo,
+      description: descripcion,
+      url: `${await origenPublico()}/libros/${datos.work.id}`,
+      siteName: "Libbook",
+      type: "book",
+      locale: "es_ES",
+      ...(imagen ? { images: [{ url: imagen, alt: `Portada de ${datos.titulo}` }] } : {}),
+    },
+    twitter: {
+      // Sin portada, la tarjeta ancha deja una franja vacía enorme.
+      card: imagen ? "summary_large_image" : "summary",
+      title: datos.titulo,
+      description: descripcion,
+      ...(imagen ? { images: [imagen] } : {}),
+    },
+  };
+}
+
+export default async function LibroPage({ params }: Props) {
+  // La ficha consulta Supabase ya en la cabecera (título, portada, autores),
+  // así que no hay nada que prerenderizar: sin esto, Next intenta hacer
+  // estática esta parte y avisa de "unstable value Date.now()" al construir
+  // el cliente de Supabase. La página ya era dinámica (instant = false).
+  await connection();
+  const { id } = await params;
+
+  // La misma consulta que ya hizo `generateMetadata`: `cargarObra` la memoiza
+  // dentro de esta petición, así que aquí no hay un segundo viaje.
+  const datos = await cargarObra(id);
+  if (!datos) {
+    notFound();
+  }
+
+  const { work, autores, titulo, portada, editorial, isbn13 } = datos;
+  const enlace = `${await origenPublico()}/libros/${work.id}`;
+  // Memoizada por petición (src/lib/sesion.ts), así que no cuesta un viaje:
+  // `Pantalla` ya la ha preguntado.
+  const haySesion = Boolean(await usuarioActual());
 
   return (
     <Pantalla>
-      <Link
-        href="/biblioteca"
-        className="flex w-fit items-center gap-[5px] text-xs font-semibold leading-[15px] text-[#5B3FE0]"
-      >
-        <IconoAtras />
-        Mi biblioteca
-      </Link>
+      {/* Sin sesión esta vuelta atrás no lleva a ninguna parte: /biblioteca
+          redirige a /login, o sea una pared justo en la primera línea de la
+          página que abre quien recibe un enlace compartido. */}
+      {haySesion && (
+        <Link
+          href="/biblioteca"
+          className="flex w-fit items-center gap-[5px] text-xs font-semibold leading-[15px] text-[#5B3FE0]"
+        >
+          <IconoAtras />
+          Mi biblioteca
+        </Link>
+      )}
 
       <div className="flex items-center gap-[15px]">
         {portada ? (
@@ -103,7 +187,7 @@ export default async function LibroPage({ params }: Props) {
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-[6px]">
           <h1 className="text-[25px] font-bold leading-[31px] text-[#2B2440]">
-            {work.title_es || work.original_title}
+            {titulo}
           </h1>
           <p className="text-[13px] font-medium leading-4 text-[#6B7280]">
             {autores.length ? autores.join(", ") : "Autor desconocido"}
@@ -118,6 +202,34 @@ export default async function LibroPage({ params }: Props) {
             </p>
           )}
         </div>
+      </div>
+
+      {/* Compartir y comprar van ANTES de "Tu estado", y a lo ancho, porque
+          desde el 26-12-2026 esta ficha es también la página que abre alguien
+          SIN cuenta al recibir el enlace: para él, estas dos son las únicas
+          acciones que existen. Para quien sí la tiene, su estado sigue justo
+          debajo. */}
+      <div className="flex flex-col gap-[7px]">
+        <CompartirLibro
+          titulo={titulo}
+          enlace={enlace}
+          mensaje={mensajeDeLibro({ titulo, autores, enlace })}
+        >
+          {/* Dentro de un Suspense propio: necesita sesión y contactos, y no
+              debe retrasar el modal ni el resto de la ficha. */}
+          <Suspense fallback={null}>
+            <EnviarAContacto workId={work.id} />
+          </Suspense>
+        </CompartirLibro>
+
+        {/* El texto es neutro, no "Regálatelo"/"Regálaselo" como en las listas
+            de deseos: aquí no se sabe de quién es el libro —eso vive dentro
+            del Suspense de abajo— y "Cómpralo" vale para los dos casos. */}
+        <BotonComprar
+          datos={{ isbn13, titulo, autor: autores[0] ?? null }}
+          texto="Cómpralo"
+        />
+        {isbn13 || titulo ? <NotaAfiliado /> : null}
       </div>
 
       <VistaPreviaGoogleBooks workId={work.id} />

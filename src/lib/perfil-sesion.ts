@@ -2,6 +2,7 @@ import { cache } from "react";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { firmarAvatar } from "@/lib/avatares";
+import { usuarioActual } from "@/lib/sesion";
 
 // Quién eres, para pintarte a ti mismo: nombre, nombre mostrado y la foto ya
 // firmada. Es lo que necesita la cara de la cabecera (cara-perfil.tsx).
@@ -28,9 +29,11 @@ export const perfilDeLaSesion = cache(async (): Promise<PerfilSesion | null> => 
   // inestable en todas las rutas, porque esto lo arranca el layout raíz.
   await connection();
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Por `usuarioActual` y no por `supabase.auth.getUser()` a secas: las dos
+  // hacen la misma ida y vuelta a Supabase (~70 ms) y cada una con su propio
+  // `cache` la haría por su cuenta. Desde el 26-12-2026 `Pantalla` también
+  // pregunta si hay sesión, así que compartirla deja de ser un detalle.
+  const user = await usuarioActual();
   if (!user) return null;
 
   const { data: perfil } = await supabase

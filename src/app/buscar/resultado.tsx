@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { guardarDesdeBusqueda } from "@/lib/busqueda-actions";
+import type { LibroMio } from "@/lib/duplicados";
 import { LeidoForm } from "@/app/libros/[id]/leido/leido-form";
 import { FilaLibro } from "@/components/fila-libro";
 import { BOTON_ACCION_LIBRO } from "@/components/botones";
@@ -28,6 +30,7 @@ export function FilaResultado({
   autor,
   tercera,
   yaLoTengo,
+  yaTienes,
   campos,
   volver,
   maxVisibilidad,
@@ -43,6 +46,10 @@ export function FilaResultado({
   autor: string | null;
   tercera?: ReactNode;
   yaLoTengo: boolean;
+  // Un libro TUYO que se llama igual, cuando no es este mismo. Avisa, no
+  // impide: dos libros distintos pueden llamarse igual, así que "Añadir"
+  // sigue estando. Ver src/lib/duplicados.ts.
+  yaTienes?: LibroMio | null;
   // `work_id`, o los datos del catálogo para poder crear la obra al guardar.
   campos: ReactNode;
   volver: string;
@@ -82,7 +89,21 @@ export function FilaResultado({
           )
         }
         debajo={
-          abierto ? (
+          <>
+            {yaTienes && !yaLoTengo && (
+              <p className="mt-[7px] rounded-xl border border-[#F3D9BE] bg-[#FDEFE2] px-[10px] py-[7px] text-[11px] leading-[15px] text-[#6B5B4A]">
+                Ya tienes{" "}
+                <Link
+                  href={`/libros/${yaTienes.workId}`}
+                  className="font-semibold text-[#5B3FE0] hover:underline"
+                >
+                  «{yaTienes.titulo}»
+                </Link>
+                {yaTienes.autor ? `, de ${yaTienes.autor}` : ""}. Si no es el mismo libro,
+                puedes añadirlo igual.
+              </p>
+            )}
+            {abierto ? (
             <div className="mt-[9px] rounded-2xl border border-[#F3F4F6] bg-[#FAFAFA] p-[11px]">
               <LeidoForm
                 action={guardarDesdeBusqueda}
@@ -98,7 +119,8 @@ export function FilaResultado({
                 volver={volver}
               />
             </div>
-          ) : undefined
+          ) : null}
+          </>
         }
       />
     </li>

@@ -35,6 +35,32 @@ const POR_AUTOR = 2;
 // ("Circe -- Free Preview -- The First 3 Chapters").
 const CORTES = [" / ", " -- ", ": ", " ("];
 
+/**
+ * Normalización SUAVE: minúsculas, sin acentos, sin signos y espacios
+ * colapsados. NO corta el título por ninguna parte.
+ *
+ * Separada de `claveDeTitulo` el 26-12-2026 para poder usarla en la
+ * búsqueda, donde los cortes de abajo serían un error grave: "Harry Potter:
+ * la piedra filosofal" y "Harry Potter: la cámara secreta" dan la MISMA clave
+ * agresiva, así que al deduplicar resultados se perdería el segundo libro y
+ * no habría forma de añadirlo. Aquí dan claves distintas, y "Jason" y
+ * "Jasón" —que es el duplicado real que provocó todo esto— dan la misma.
+ */
+export function normalizarTitulo(titulo: string): string {
+  return titulo
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Normalización AGRESIVA: la suave más el corte por los separadores de
+ * arriba. Para recomendar, donde perder una sugerencia por juntar dos
+ * volúmenes de una serie es un coste asumido (ver la nota de CORTES).
+ */
 export function claveDeTitulo(titulo: string): string {
   let t = titulo
     .toLowerCase()
@@ -46,7 +72,7 @@ export function claveDeTitulo(titulo: string): string {
     const i = t.indexOf(corte);
     if (i > 0) t = t.slice(0, i);
   }
-  return t.replace(/\s+/g, " ").replace(/[^a-z0-9 ]/g, "").trim();
+  return normalizarTitulo(t);
 }
 
 type MiLibro = {
