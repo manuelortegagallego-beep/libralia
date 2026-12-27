@@ -1,0 +1,172 @@
+# Categorías revisadas a mano, una obra por línea. CLAUDE.md §6.
+#
+#   <uuid de la obra>;<principal>[,<2ª>[,<3ª>]];Título — Autor
+#
+# La PRIMERA categoría es la principal: es la que se enseña en la fila de
+# Biblioteca y la que define el libro. Las otras dos matizan. Máximo tres.
+#
+# El título del final es SOLO UN COMENTARIO para que este fichero se pueda
+# leer y corregir; el script no lo usa para nada.
+#
+# «clasico» es transversal, no un género: nunca puede ir la primera, y el
+# script lo rechaza si lo intenta.
+#
+# Se aplica con:
+#   node scripts/aplicar-categorias.mjs             # ensayo
+#   node scripts/aplicar-categorias.mjs --escribir
+#
+# --- Tanda 1 (27-12-2026): las obras que están en la biblioteca de alguna
+# --- persona real. 118 de 122; las cuatro que faltan están al final.
+
+ec0ff41a-2f20-40a4-8f79-a55681a3777d;novela,clasico;Anna Karenina — Leo Tolstoy
+f66fd3bc-2d0a-476e-8594-d6c786824abc;poesia;Antología poética — Mario Benedetti
+e914003d-88e1-4483-8aa0-bbe461888670;novela-historica,aventuras;Argo. Espadas de Bronce I: Espadas de bronce — Mark Knowles
+5126ad1a-716d-4eff-8155-1236e87822e5;novela;Atlas de geografía humana — Almudena Grandes
+12cfc02f-f05b-4633-845e-1ce6364b7948;novela,clasico;Carta de una desconocida — Stefan Zweig
+6b9f14b7-86ce-45b9-8af1-425998cc11df;fantasia,novela-historica;Circe — Madeline Miller
+c996627f-5627-43a4-b640-cfe5fdd1d575;novela-historica;Cleopatra: A Novel — Saara El-Arifi
+14b9347d-e1f5-4ae5-b936-05c36956b61b;novela;Cometas en el cielo — Khaled Hosseini
+95507c6b-3ff9-42f4-a6d6-1efaa04476cb;novela;Cometas en el cielo/ The Kite Runner — Khaled Hosseini
+9292ea90-f537-4b4d-97d1-be457b02e3fa;novela,romantica;Como agua para chocolate — Laura Esquivel
+ea6db7da-6efd-4257-a71c-6c556adeb817;psicologia,ensayo;Concierto para instrumentos desafinados — Juan Antonio Vallejo-Nágera
+c84a84c0-c3a5-4687-baea-67861140fdbc;thriller;Contrabando blanco — Stuart Woods
+b4a0f604-4f98-4ce2-b1b3-a990f31cc430;novela;Cosmofobia — Lucía Etxebarría
+2e70a253-d621-4680-8a9c-671ed37e31ed;autoayuda,cuento;CUENTOS PARA PENSAR. — JORGE. BUCAY
+cca7d316-f9df-4bf1-9c4a-160370a13604;novela,romantica,clasico;Cumbres Borrascosas / Wuthering Heights — Emily Bronte
+e7f81b0b-b61c-4ee8-b0b9-d77b1e1dc66a;novela-historica;Dispara, yo ya estoy muerto / Shoot, I'm Already Dead — Julia Navarro
+6d4eea06-fb3f-40c4-8f40-cc9d4dd6b409;novela-negra,clasico;El asesinato de Roger Ackroyd (Spanish) — Agatha Christie
+0a2ca6d6-e7ed-45b2-a8c6-b155514b207c;novela;El baile de las marionetas — Mercedes Guerrero
+3fc60eee-383c-46df-9855-ee6ae18af602;novela-historica,aventuras;El capitán Alatriste (Las aventuras del capitán Alatriste 1) — Arturo Pérez-Reverte
+55af3cee-ebf0-44bc-818c-0b5aaebadd59;novela;El Curioso incidente del perro a medianoche — Mark Haddon
+146892d2-8b20-4b01-9d12-92656ab16a5d;novela,clasico;El guardian entre el centeno — J. D. Salinger
+99ee421b-9841-4e12-88eb-6c8dd5fc0b80;novela,novela-negra;El Juego del Ángel — Carlos Ruiz Zafón
+311f8ec6-40a9-49de-af9c-c5e7ca3366db;poesia,clasico;El Libro de buen amor — Juan Ruiz
+30b28787-a66d-40d6-9cf8-2f7df4a75ddb;romantica,novela;El pájaro espino — Colleen McCullough
+2e8dc8e4-224a-44bb-985e-bc974678b3b7;novela-negra,clasico;El perro de los Baskerville — Arthur Conan Doyle
+7de1bc82-0c7d-48be-998a-dc7f6e24786d;novela,novela-negra;El prisionero del cielo — Carlos Ruiz Zafón
+6704c351-d4cc-4dd8-88b1-4c8fbb6dbfd9;novela,novela-negra;El Prisionero del Cielo = The Prisoner of Heaven — Carlos Ruiz Zafón
+41f3dc7e-0a57-4d8d-a7c1-0b772e2e450f;novela-historica;El sanador de caballos — Gonzalo Giner
+5249305c-73e4-4e3d-8660-31788589f9ad;psicologia;El sentimiento de culpa — Carmen Durán
+5d57bebe-eda6-420e-9854-7d77ee4c441c;thriller,terror;El Silencio De Los Corderos — Thomas Harris
+2a827c21-631b-4f03-9eba-083a10faaef1;novela-historica;El tiempo entre costuras: Una novela — Maria Duenas
+658d58bc-d3b3-4bd1-92f8-711f5a9c9de6;thriller,novela;El valle de los leones / Lie Down with Lions — Ken Follett
+0a4cfd15-7266-4464-8397-9db4d2221937;novela;El viaje — Eloy Moreno
+7874ade1-af2e-46cb-87e1-cb2348219d81;novela;El viñedo dorado — Mercedes Guerrero
+d89d5ae2-7bc5-4e8d-b707-9590a38195ef;novela-historica;En una tierra libre — Jesús Maeso de la Torre
+9d3571ff-e968-4427-9c39-54f20a82551a;novela-historica;Esclava de la libertad — Ildefonso Falcones
+22322c2a-d74b-4a1c-853f-a2c7525a3ff3;psicologia,clasico;Escritos sobre la histeria/ Writings on Hysteria (Bibliteca D… — Sigmund Freud
+bd58bce5-4aaf-497f-be1f-e8cf3c13a7c1;thriller;Espinas en el aire — Javier Castillo
+f4bfbed2-2f6e-47be-8eb1-4e0fbd479543;divulgacion;Excusas para no pensar — Eduardo Punset
+4d89e7a1-4aae-4b80-93d9-a4435611f1cb;viajes,historia;Guadalquivir — Juan Eslava Galán
+81712f6b-885e-4996-a031-8d7d8379e92c;novela-historica,clasico;Guerra y Paz — LEON. TOLSTOI
+1c4e065a-4bba-4309-8f02-9b1967192761;biografia,psicologia;Hacia el amanecer — Michael Greenberg
+a7420d53-e0b5-4147-bdcf-344be81edefc;humor,novela;Happy Family — David Safier
+23d32c0d-34ff-4a98-a19c-0aa01b62a944;novela-historica,aventuras;Jason — Mark Knowles
+f9d1c012-5b57-421d-a505-5352d50a1d69;infantil;Jasón y los argonautas: Libro infantil con juegos y actividad… — Javier Alonso López
+e85d4afd-36ef-4e1c-86e8-86c2750f7bed;novela-negra;Jotadé (Jotadé 1) — Santiago Díaz
+1c04cbb6-6a72-46f6-a250-e1966ff52999;novela-historica;La arquitectriz — Melania G. Mazzucco
+443c03e7-20f4-4175-811e-8ee64aa56ee0;thriller,novela-historica;La Biblia de barro — Julia Navarro
+4599d217-f349-4f92-b21e-648d29362dd7;novela-historica;La caída de los gigantes — Ken Follett
+4d9e2feb-afe8-4547-9098-67eb41e144ec;novela-historica;La caída de los gigantes / Fall of Giants — Ken Follett
+1a050f33-4a1f-4b35-b145-09f5510b5f77;fantasia,novela-historica;La canción de Aquiles — Madeline Miller
+1d85d404-24c0-491f-953d-782d9c0d48d4;fantasia,novela-historica;La canción de Aquiles (AdN) — Madeline Miller
+54aad217-e34b-45af-9739-3de6c89164cb;novela;La canción de Dorotea — Rosa Regàs
+3351ed03-7c36-47aa-bc88-ee1b9bc9168b;novela-historica;La Casa de los siete pecados — Mari Pau Domínguez
+33d06ff5-c5a4-441d-ae3b-d3643ee16eb7;novela-historica;La catedral del mar — Ildefonso Falcones
+104c8241-6328-4ad1-9998-2bf03be100d9;novela-historica;La dama de la ciudad prohibida — Jesús Maeso de la Torre
+c53f3ce1-c2d7-4156-aec0-5eee32811b5e;novela-historica;La enfermera de Brunete — Manuel Maristany
+994c7cb3-7863-4d02-8fb4-f9a0880830b0;novela;La hija del Canibal / The Cannibal?s Daughter — Rosa Montero
+19fa8915-9a42-4e1d-bf34-7653207f4493;fantasia,juvenil;La Historia Interminable: Una Novela Fantástica Sobre la Imag… — Michael Andreas Helmuth Ende
+ad467446-9bf7-4d8f-bf18-5ed8b1f43e17;novela-historica,aventuras;La leyenda del ladrón / The Legend of the Thief — Juan Gomez-Jurado
+764dfc5b-1842-47a1-8fa9-7bc1c226e89d;biografia,ensayo;La loca de la casa — Rosa Montero
+3ded38c3-f756-4ff5-8531-c5db05a24920;juvenil,aventuras;La muy catastrófica visita al zoo — Joël Dicker
+a4fabe91-a6dd-4d52-b755-144cb294cca0;novela,clasico;La Regenta... — Leopoldo Alas y. Urena
+a17d0d65-d0e4-4b09-a0a9-e447f48c6d8b;biografia;La Reina — Pilar Urbano
+f90249b9-c777-47d9-8251-dfaee21f2ffc;novela-historica;La reina descalza — Ildefonso Falcones
+b44be897-d890-4879-930c-75867d756f36;thriller,novela-historica;La sangre de los inocentes — Julia Navarro
+ca713def-2663-4898-936b-83db378ec9c7;novela;La sinfonía de Julia — Mercedes Guerrero
+cd1eb62e-656e-4166-a6c0-b7cca0daae6a;novela,novela-negra;La sombra del viento — Carlos Ruiz Zafón
+25a51996-200f-43b8-96e7-8da8b6475aae;novela-historica,thriller;La Sospecha de Sofía / Sofia's Suspicion — Paloma Sánchez-Garnica
+f761ee68-e387-4db7-b1a0-0df653dccfd6;juvenil,terror;La Trilogía de la Niebla — Carlos Ruiz Zafón
+4f6e2fdc-79f1-4125-b7c1-9f2a707575bf;autoayuda,biografia;La última lección — Randy Pausch
+79d1741d-f621-445e-bde4-5f1d74cb30f7;novela;La vegetariana: Premio Nobel de Literatura 2024 — Han Kang
+63d0c07b-e95e-4eb5-adee-a75ddc11fb0e;novela-historica;Las tinieblas y el alba (La precuela de Los pilares de la Tie… — Ken Follett
+967c028f-ad20-4a26-8c8c-a73b51c72212;novela;Las vidas de Eva — Núria Amat
+72138ff3-3d28-451b-989a-270aa8182c3e;viajes,autoayuda;Las voces del desierto — Marlo Morgan
+d4c675f2-eb29-4dcf-932c-e403b14a34cb;novela-historica,clasico;Les Miserables: The Only Complete and Unabridged Paperback Ed… — Victor Hugo
+d40690d2-cba9-4e09-9651-4d04dcd80566;novela;Llevará tu nombre — Sonsoles Ónega
+767291e9-7b30-4138-bf5c-10ad67f2f099;novela-negra;Los caballeros las prefieren muertas — Carmen Moreno
+8b28a2a1-28a8-478e-9859-cce218ee9d5c;novela-historica;Los cipreses de Córdoba (bolsillo) — Yael Guiladi
+58496f7b-41dc-4c33-be30-26cc2fa70dc0;novela,clasico;Los Milagros de la Vida — Stefan Zweig
+4e538b49-a204-40d2-b309-3022071dd5f0;novela,clasico;Los Milagros de la Vida / The Miracles of Life — Stefan Zweig
+f90dc076-3986-46ba-9949-b2db7040e8f9;novela-historica;Los pilares de la tierra — Ken Follett
+eb43bb6f-d6ca-41ac-b025-3bedb9d08030;novela,thriller;Los renglones torcidos de Dios — Torcuato Luca de Tena
+899c8cd0-4802-4076-98ff-9f7cd7986ed8;novela-historica;Los tres mundos — Santiago Posteguillo
+08294a5c-e184-4d6b-8417-0ad3ea53851a;biografia,historia;Magallanes: El hombre y su gesta — Stefan Zweig
+ecfc7581-dbeb-4f6f-8e05-6dde4037fe97;novela-historica;Maldita Roma (Serie Julio César 2): La conquista del poder de… — Santiago Posteguillo
+17081e12-5b9c-4da4-8b2b-fdef3ae5aa02;humor,novela;Maldito Karma — David Safier
+9e82c74f-a973-4aa2-a14c-216fa0f3a36b;novela;Malena es un nombre de tango — Almudena Grandes
+51249824-c854-4b53-8b1a-4193c36c7f4b;teatro,clasico;Martes de Carnaval — Ramón del Valle-Inclán
+e65705a4-2e7c-422c-94f7-a8995e6272b9;novela-historica;Memorias de una geisha — Arthur Golden
+2fed2e25-463d-4d9c-ae17-383dc0929ae7;novela;Mision olvido (The Heart Has Its Reasons Spanish Edition): Un… — Maria Duenas
+49de765c-432d-4603-a87f-02a03257e1ed;historia,ensayo;Momentos Estelares de La Humanidad — Stefan Zweig
+a437118f-ede5-4826-969f-20272acb6636;humor,novela;MUH! — David Safier
+0590fd65-2633-4d0f-a6fe-9dc11f03e67e;educacion,divulgacion;Neurociencia para educadores: Todo lo que los educadores siem… — David Bueno i Torrens
+f1839e4e-f6dd-41df-9da4-56a745a61c7e;viajes,clasico;Notas de America / American Notes — Charles Dickens
+1b913b70-8c7e-4111-acc6-d0fd39c53e4d;novela,clasico;Novela de ajedrez — Stefan Zweig
+7cd7eb81-ca99-476c-85a3-7d264c81c326;novela,clasico;OJOS DEL HERMANO ETERNO, LOS — Zweig
+411453e9-b98f-4a2d-9b01-ad01372f6ce4;novela,clasico;Oliver Twist — Charles Dickens
+4f01515f-c3f5-4dad-829b-d612e9011a4d;novela;Patria — Fernando Aramburu
+48abf275-8bd4-4ba4-9b90-9f8c740b360a;novela-negra;Pequeñas infamias (nueva presentación en Espasa) — Carmen Posadas
+88ef235d-6052-49ad-a7bf-9a0d0099beae;fantasia,juvenil;Percy Jackson y los dioses del Olimpo - La serie completa: (p… — Rick Riordan
+b6e2ac77-b9db-4252-b3a4-c1c8b7f4e314;biografia,psicologia;Por si las voces vuelven — Ángel Martín
+346911a2-5bba-43e6-8568-51f3977facd7;novela-historica;Purga — Sofi Oksanen
+210d24fc-9b03-45d4-a630-7c600dafd089;novela-historica;Roma soy yo (Serie Julio César 1): La verdadera historia de J… — Santiago Posteguillo
+51f881a9-ff91-4768-8aa7-7044f6687457;novela;Seda — Alessandro Baricco
+fb5cc1d9-5c75-4590-a81c-9d5e12616497;novela-historica,clasico;Sinuhé, el egipcio — Mika Waltari
+c42acc33-2205-4b05-89d0-82952672ba64;novela-historica;Sira — María Dueñas
+c379da10-50e3-4548-937c-a85079390d90;biografia;Sultana — Jean P. Sasson
+8fad75fe-b97b-4a15-8380-00a1b77d8e44;novela;Te trataré como a una reina — Rosa Montero
+18b17c75-76b2-4ce3-bde6-8f07526a6917;novela-historica,aventuras;Tierra Firme: Trilogía de Martín Ojo de Plata I — Matilde Asensi
+c01620a5-0c3c-4fe9-8d63-188fa5a0601a;novela-historica;Últimos días en BerlíN. Finalista Premio Planeta 2021 (Novela… — Paloma Sánchez-Garnica
+46ec2a2c-920e-4b2b-a357-c6080fdeea37;novela;Un burka por amor — Reyes Monforte
+1a7001b3-2f98-48f9-992c-2456bbeadee1;novela;Un mar violeta oscuro: Finalista Premio Planeta 2018 — Ayanta Barilli
+307b5852-1648-45ba-8933-6a5f2b534ee3;novela-historica;Un mundo sin fin — Ken Follett
+916a2c77-ccc7-4836-b16c-4952122fc72a;novela-historica;Un mundo sin fin / World Without End — Ken Follett
+1735bc0a-9868-464f-9012-efe58eee1200;thriller,romantica;Verity — Colleen Hoover
+88b94978-13a7-4761-8a4e-e929fb06c43b;novela-historica;Victoria. Premio Planeta 2024 (Novela) / Victory. Planeta Pri… — Paloma Sánchez-Garnica
+588411d7-55d3-48f5-b8ec-b085ba45af59;novela;Viento armado — Rosa Regas
+
+# --- SIN CATEGORIZAR, a propósito ------------------------------------------
+#
+# Dos son libros generados que Google sirve como si fueran obras: «resúmenes
+# no oficiales» firmados por un nombre que no es el del autor del libro del
+# que hablan. No se les pone categoría porque lo que habría que hacer con
+# ellos es otra cosa.
+#   d5a576de-3474-4237-b983-82a758258d5b  Beatriz Serrano and El descontento… — Camila Serrano
+#   5a10f8d8-ccc7-4503-a43b-dea7b226cbc0  Eloy Moreno and Invisible… — Camila Serrano
+#
+# Y dos que no se reconocen con la seguridad suficiente. Inventarles una
+# categoría sería repetir el error que este fichero corrige.
+#   d00e0285-09da-46f0-b33d-0ad849b4a964  El atún equilibrista — José Luis Morera
+#   1e1b10e1-7469-493c-97cb-c472c8d2710a  El viaje de Luis — José Manuel Gil Antón
+
+# --- Tanda 2 (27-12-2026): los libros de verdad que estaban solo en
+# --- bibliotecas de cuentas de prueba. De las 71 obras de ese grupo, estas
+# --- 10 son libros; el resto son fixtures de la batería de Playwright
+# --- («Ancla libro 1 c04b0», «Cara 9zpm1», «Pájaros de fuego ws1gfc»…).
+# ---
+# --- Los fixtures NO se tocan, y no es dejadez: «Libro con generos» y
+# --- «Libro stats uno/dos» llevan categorías puestas A PROPÓSITO por los
+# --- scripts que prueban Estadísticas. Quitárselas rompería esas pruebas.
+
+b0e66b8a-2a38-49e9-b8b3-7b5a6696b919;ensayo,historia;El infinito en un junco: La invención de los libros en el mun… — Irene Vallejo
+e10d28cf-6ab0-464a-b340-f3e8cdc38d31;novela-historica;El invierno del mundo (The Century 2) — Ken Follett
+ff0f6844-0799-46dc-b940-4aabe8678479;biografia,ensayo;Feria — Ana Iris Simón
+9fb3d234-d257-48be-8d45-eb386f5685fe;novela,humor;Los asquerosos — sin autor
+b74b5811-0b8f-4fb9-89a4-2530605e90c2;autoayuda;No lo pienses, hazlo ya: Supera tus miedos con disciplina par… — Sergio Luque
+9e9f9ce7-8bc7-4ea2-9950-56863f24750b;thriller;Papel moneda — Ken Follett
+08ffc165-18c0-4403-9871-a25967a9198d;novela;Patria: (basado en la novela homónima de Fernando Aramburu) — Aitor Gabilondo
+3230972f-21ff-4a33-a0a6-008a94e841dd;novela,clasico;Rayuela — Julio Cortázar
+9c6eca72-be09-4dd5-9d55-565a784a9be6;comic,humor;Universo Mafalda — Quino
+b5576dfe-fd3a-4fa5-9589-33da55be9e9c;poesia,clasico;Veinte poemas de amor y una canción desesperada — Pablo Neruda

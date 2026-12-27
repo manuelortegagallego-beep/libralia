@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(142);
+select plan(146);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -1984,6 +1984,54 @@ select is(
       and p.prosrc like '%''mensaje'', ''comment_alta'', ''comment_lectura'', ''contact_request''%'),
   1,
   '142. La push solo suena para los cuatro tipos acordados');
+
+-- ===========================================================================
+-- Categorias revisadas a mano (27-12-2026, 20270101000000). Casos 143-146.
+--
+-- Esto NO es autorizacion: `genres` y `work_genres` son catalogo publico
+-- (`using (true)`). Lo que se vigila aqui es el OTRO candado, el de los
+-- privilegios de tabla, que es lo unico que mantiene las categorias revisadas
+-- y su marca fuera del alcance de la aplicacion. En este proyecto esos
+-- privilegios son explicitos uno a uno y no se heredan, asi que un `grant`
+-- de mas abriria la puerta sin que ninguna politica cambiase.
+-- ===========================================================================
+
+-- 143. `service_role` SI puede borrar de work_genres: sin esto el script de
+-- revision no podria sustituir una categoria mala, solo anadir encima.
+select is(
+  has_table_privilege('service_role', 'public.work_genres', 'DELETE'),
+  true,
+  '143. service_role puede borrar categorias de una obra');
+
+-- 144. ...y `authenticated` NO. Es lo que impide que desde la aplicacion se
+-- deshaga una revision hecha a mano.
+select is(
+  has_table_privilege('authenticated', 'public.work_genres', 'DELETE'),
+  false,
+  '144. authenticated no puede borrar categorias');
+
+-- 145. `works` no tiene UPDATE para `authenticated`, y ademas no existe
+-- ninguna politica de UPDATE sobre la tabla. Son los dos candados que hacen
+-- innecesario el trigger de inmutabilidad que si necesitaron
+-- `alta_redundante`, `terms_accepted_at` e `is_test`, que cuelgan de tablas
+-- que SI tienen politica de update.
+select is(
+  (select has_table_privilege('authenticated', 'public.works', 'UPDATE')::text
+          || ' / '
+          || (select count(*)::text from pg_policies
+               where schemaname = 'public' and tablename = 'works' and cmd = 'UPDATE')),
+  'false / 0',
+  '145. categories_reviewed_at no se puede escribir desde la aplicacion');
+
+-- 146. La columna NO tiene default, por lo mismo que el caso 128: un
+-- `add column ... default` habria rellenado las 619 obras existentes y eso
+-- afirmaria que ya se revisaron una por una, que es falso.
+select is(
+  (select column_default from information_schema.columns
+    where table_schema = 'public' and table_name = 'works'
+      and column_name = 'categories_reviewed_at'),
+  null,
+  '146. categories_reviewed_at no tiene default: no se marco hacia atras');
 
 select * from finish();
 rollback;

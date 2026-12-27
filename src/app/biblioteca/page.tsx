@@ -114,7 +114,7 @@ type Fila = {
     title_es: string | null;
     first_year: number | null;
     editions: { cover_url: string | null; isbn13: string | null }[];
-    work_genres: { genres: { name_es: string } | null }[];
+    work_genres: { position: number; genres: { name_es: string } | null }[];
     work_contributors: Contribuidor[];
   } | null;
 };
@@ -136,7 +136,7 @@ async function Lista({ searchParams }: Props) {
   let query = supabase
     .from("user_books")
     .select(
-      "id, reading_status, ownership, created_at, works ( id, original_title, title_es, first_year, editions ( cover_url, isbn13 ), work_genres ( genres ( name_es ) ), work_contributors ( role, position, persons ( name ) ) )"
+      "id, reading_status, ownership, created_at, works ( id, original_title, title_es, first_year, editions ( cover_url, isbn13 ), work_genres ( position, genres ( name_es ) ), work_contributors ( role, position, persons ( name ) ) )"
     )
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
@@ -204,10 +204,13 @@ async function Lista({ searchParams }: Props) {
             .sort((a, b) => a.position - b.position)[0]?.persons?.name;
           const portada = libro.works?.editions?.find((e) => e.cover_url)?.cover_url;
           const estadoLabel = describeEstado(libro);
-          // La categoría viene del catálogo (CLAUDE.md §6): se enseña la
-          // primera, que el diccionario deja siempre como la más específica.
-          const categoria = (libro.works?.work_genres ?? []).find((wg) => wg.genres)
-            ?.genres?.name_es;
+          // Se enseña la PRINCIPAL, que es la de `position` más baja
+          // (27-12-2026). Antes era `.find(...)`, o sea la primera que
+          // llegara: con varias categorías salía una al azar, y podía ser la
+          // menos representativa del libro.
+          const categoria = [...(libro.works?.work_genres ?? [])]
+            .filter((wg) => wg.genres)
+            .sort((a, b) => a.position - b.position)[0]?.genres?.name_es;
 
           return (
             <li

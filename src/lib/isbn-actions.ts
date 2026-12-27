@@ -175,7 +175,7 @@ export async function crearLibroDesdeCatalogo(
   if (generoIds.length > 0) {
     await admin
       .from('work_genres')
-      .insert(generoIds.map((genre_id) => ({ work_id: work.id, genre_id })))
+      .insert(generoIds.map((genre_id, position) => ({ work_id: work.id, genre_id, position })))
   }
 
   await admin.from('editions').insert({

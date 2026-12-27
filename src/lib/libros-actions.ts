@@ -123,7 +123,7 @@ export async function crearLibro(
   if (generoIds.length > 0) {
     await supabase
       .from('work_genres')
-      .insert(generoIds.map((genre_id) => ({ work_id: work.id, genre_id })))
+      .insert(generoIds.map((genre_id, position) => ({ work_id: work.id, genre_id, position })))
   }
 
   if (isbn13) {
@@ -660,7 +660,7 @@ export async function anadirGeneros(workId: string, formData: FormData) {
     await supabase
       .from('work_genres')
       .upsert(
-        generoIds.map((genre_id) => ({ work_id: workId, genre_id })),
+        generoIds.map((genre_id, position) => ({ work_id: workId, genre_id, position })),
         { onConflict: 'work_id,genre_id', ignoreDuplicates: true }
       )
   }

@@ -282,7 +282,13 @@ async function MiEstado({
 
   // Estas dos no dependen una de otra: pedirlas a la vez ahorra un viaje.
   const [{ data: generosDeLaObra }, { data: userBook }] = await Promise.all([
-    supabase.from("work_genres").select("genres ( id, slug, name_es )").eq("work_id", workId),
+    supabase
+      .from("work_genres")
+      .select("position, genres ( id, slug, name_es )")
+      .eq("work_id", workId)
+      // La primera es la principal (27-12-2026): el orden lo da
+      // `position`, no el que devuelva la base.
+      .order("position"),
     user
       ? supabase
           .from("user_books")

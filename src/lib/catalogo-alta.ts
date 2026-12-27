@@ -72,6 +72,25 @@ export async function idsDeCategorias(categorias: string[]): Promise<number[]> {
     .filter((id): id is number => typeof id === 'number')
 }
 
+// `works.categories_reviewed_at` dice que las categorías de esa obra se
+// repasaron a mano (27-12-2026). Mientras esté puesta, lo que diga Google no
+// cuenta: fue justo Google quien marcó «Patria» y «Cometas en el cielo» como
+// infantiles. La columna no se escribe desde la aplicación —`works` no tiene
+// política de UPDATE y `authenticated` no tiene el grant—, solo desde
+// `scripts/aplicar-categorias.mjs` con la clave de servicio.
+async function yaRevisada(
+  admin: ReturnType<typeof createAdminClient>,
+  workId: string
+): Promise<boolean> {
+  const { data } = await admin
+    .from('works')
+    .select('categories_reviewed_at')
+    .eq('id', workId)
+    .maybeSingle()
+
+  return Boolean(data?.categories_reviewed_at)
+}
+
 // Una obra que ya estaba en nuestra base no pasa por el alta, así que se
 // quedaría sin categoría para siempre. Si no tiene ninguna y el proveedor nos
 // acaba de dar una, se le pone: no cuesta una llamada más, los datos ya vienen
@@ -83,6 +102,12 @@ export async function completarCategorias(
   if (categorias.length === 0) return
 
   const admin = createAdminClient()
+
+  // Una obra revisada a mano no se toca, ni aunque se haya quedado sin
+  // ninguna categoría: si se decidió que ninguna encaja, Google no puede
+  // deshacerlo por detrás (27-12-2026, CLAUDE.md §6).
+  if (await yaRevisada(admin, workId)) return
+
   const { data: yaTiene } = await admin
     .from('work_genres')
     .select('work_id')
@@ -96,7 +121,7 @@ export async function completarCategorias(
 
   await admin
     .from('work_genres')
-    .insert(generoIds.map((genre_id) => ({ work_id: workId, genre_id })))
+    .insert(generoIds.map((genre_id, position) => ({ work_id: workId, genre_id, position })))
 }
 
 // Última red: una obra que ya estaba en Libbook sin categoría no pasa por
@@ -117,6 +142,8 @@ export async function asegurarCategorias(
   if (dataSource !== 'catalog') return false
 
   const admin = createAdminClient()
+
+  if (await yaRevisada(admin, workId)) return false
 
   const { data: tiene } = await admin
     .from('work_genres')
@@ -152,7 +179,7 @@ export async function asegurarCategorias(
 
   await admin
     .from('work_genres')
-    .insert(generoIds.map((genre_id) => ({ work_id: workId, genre_id })))
+    .insert(generoIds.map((genre_id, position) => ({ work_id: workId, genre_id, position })))
 
   return true
 }
@@ -208,7 +235,7 @@ export async function guardarLibroDeCatalogo(
   if (generoIds.length > 0) {
     await admin
       .from('work_genres')
-      .insert(generoIds.map((genre_id) => ({ work_id: work.id, genre_id })))
+      .insert(generoIds.map((genre_id, position) => ({ work_id: work.id, genre_id, position })))
   }
 
   // La edición guarda el ISBN cuando lo hay; sin él sigue siendo útil como

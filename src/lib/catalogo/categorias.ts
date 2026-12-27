@@ -30,18 +30,34 @@ const TRADUCCIONES: Record<string, string> = {
   'spanish fiction': 'novela',
   'fiction in spanish': 'novela',
   'latin american fiction': 'novela',
-  'historical fiction': 'novela',
-  'fiction historical': 'novela',
   'domestic fiction': 'novela',
   'psychological fiction': 'novela',
-  'adventure stories': 'novela',
-  'fiction action adventure': 'novela',
   novel: 'novela',
   novela: 'novela',
   novelas: 'novela',
   ficcion: 'novela',
   narrativa: 'novela',
   literatura: 'novela',
+
+  // --- Novela histórica ---------------------------------------------------
+  // Hasta el 27-12-2026 estas tres iban a 'novela', porque no existía la
+  // categoría. Era la causa de que «Novela» fuese el 54 % de las filas:
+  // Falcones, Posteguillo, Asensi, Follett y Maeso de la Torre caían ahí.
+  'historical fiction': 'novela-historica',
+  'fiction historical': 'novela-historica',
+  'fiction historical general': 'novela-historica',
+  'fiction historical medieval': 'novela-historica',
+  'fiction historical ancient': 'novela-historica',
+  'historical novel': 'novela-historica',
+  'novela historica': 'novela-historica',
+
+  // --- Aventuras ----------------------------------------------------------
+  'adventure stories': 'aventuras',
+  'fiction action adventure': 'aventuras',
+  'action adventure': 'aventuras',
+  'sea stories': 'aventuras',
+  aventuras: 'aventuras',
+  'novela de aventuras': 'aventuras',
 
   // --- Cuento y relato ---------------------------------------------------
   'short stories': 'cuento',
@@ -83,9 +99,6 @@ const TRADUCCIONES: Record<string, string> = {
   'literary criticism': 'ensayo',
   'literary criticism general': 'ensayo',
   'social science': 'ensayo',
-  'political science': 'ensayo',
-  'business economics': 'ensayo',
-  religion: 'ensayo',
   'language arts disciplines': 'ensayo',
   ensayo: 'ensayo',
   ensayos: 'ensayo',
@@ -149,11 +162,6 @@ const TRADUCCIONES: Record<string, string> = {
   'detective and mystery stories': 'novela-negra',
   mystery: 'novela-negra',
   'mystery fiction': 'novela-negra',
-  thriller: 'novela-negra',
-  thrillers: 'novela-negra',
-  'fiction thrillers': 'novela-negra',
-  'fiction thrillers suspense': 'novela-negra',
-  suspense: 'novela-negra',
   'fiction crime': 'novela-negra',
   'crime fiction': 'novela-negra',
   'true crime': 'novela-negra',
@@ -162,6 +170,22 @@ const TRADUCCIONES: Record<string, string> = {
   policiaca: 'novela-negra',
   'novela policiaca': 'novela-negra',
   'misterio ficcion': 'novela-negra',
+
+  // --- Thriller y suspense ------------------------------------------------
+  // Hasta el 27-12-2026 caían en 'novela-negra'. Se separan porque no son lo
+  // mismo: «El silencio de los corderos» no es una novela de detectives.
+  thriller: 'thriller',
+  thrillers: 'thriller',
+  'fiction thrillers': 'thriller',
+  'fiction thrillers general': 'thriller',
+  'fiction thrillers suspense': 'thriller',
+  'fiction thrillers psychological': 'thriller',
+  'fiction thrillers espionage': 'thriller',
+  suspense: 'thriller',
+  'suspense fiction': 'thriller',
+  'espionage fiction': 'thriller',
+  'spy stories': 'thriller',
+  suspenso: 'thriller',
 
   // --- Terror ------------------------------------------------------------
   horror: 'terror',
@@ -176,21 +200,54 @@ const TRADUCCIONES: Record<string, string> = {
   romance: 'romantica',
   'fiction romance': 'romantica',
   'fiction romance general': 'romantica',
+  'fiction romance historical': 'romantica',
   'love stories': 'romantica',
   'romance fiction': 'romantica',
   romantica: 'romantica',
   'novela romantica': 'romantica',
 
+  // --- Erótica ------------------------------------------------------------
+  'fiction erotica': 'erotica',
+  'fiction erotica general': 'erotica',
+  erotica: 'erotica',
+  erotic: 'erotica',
+  'literatura erotica': 'erotica',
+
+  // --- Humor --------------------------------------------------------------
+  humor: 'humor',
+  'humor general': 'humor',
+  'fiction humorous': 'humor',
+  'fiction humorous general': 'humor',
+  'humorous stories': 'humor',
+  satire: 'humor',
+  comedy: 'humor',
+
   // --- Infantil ----------------------------------------------------------
-  'juvenile fiction': 'infantil',
-  'juvenile nonfiction': 'infantil',
-  'juvenile literature': 'infantil',
+  //
+  // OJO: 'juvenile fiction', 'juvenile nonfiction' y 'juvenile literature'
+  // ESTABAN AQUÍ y se quitaron el 27-12-2026. Google usa «Juvenile Fiction»
+  // como cajón BISAC para casi todo lo que no etiqueta como adulto, así que
+  // esa línea marcaba como infantiles «Patria», «Cometas en el cielo», «Un
+  // mundo sin fin», «Novela de ajedrez» y «Los asquerosos». Medido: de los 7
+  // libros «Infantil» que alguien tenía en su biblioteca, 6 estaban mal.
+  //
+  // Es la regla de la cabecera de este fichero aplicada: mejor un libro sin
+  // categoría que un libro mal categorizado. Las etiquetas específicas que
+  // empiezan por "juvenile" (ver 'juvenile fiction science fiction' arriba)
+  // SÍ se quedan: ahí Google aporta información de verdad.
   'children s fiction': 'infantil',
   'childrens fiction': 'infantil',
   'children s stories': 'infantil',
   'children s books': 'infantil',
   'picture books for children': 'infantil',
   'fairy tales': 'infantil',
+  'fairy tales folklore': 'infantil',
+  'fairy tales folklore general': 'infantil',
+  // Subcategorias de "juvenile" que SI son fiables: dicen de que va el
+  // libro, no solo que Google no lo etiqueto como adulto.
+  'juvenile fiction fairy tales folklore': 'infantil',
+  'juvenile fiction readers chapter books': 'infantil',
+  'juvenile fiction readers beginner': 'infantil',
   infantil: 'infantil',
   'literatura infantil': 'infantil',
   'cuentos infantiles': 'infantil',
@@ -221,15 +278,10 @@ const TRADUCCIONES: Record<string, string> = {
   science: 'divulgacion',
   'science general': 'divulgacion',
   'popular science': 'divulgacion',
-  nature: 'divulgacion',
   mathematics: 'divulgacion',
-  'technology engineering': 'divulgacion',
-  medical: 'divulgacion',
-  psychology: 'divulgacion',
   astronomy: 'divulgacion',
   biology: 'divulgacion',
   physics: 'divulgacion',
-  computers: 'divulgacion',
   ciencia: 'divulgacion',
   'divulgacion cientifica': 'divulgacion',
 
@@ -240,7 +292,133 @@ const TRADUCCIONES: Record<string, string> = {
   filosofia: 'filosofia',
   etica: 'filosofia',
 
-  // --- Clásicos ----------------------------------------------------------
+  // --- Psicología ---------------------------------------------------------
+  // Iba a 'divulgacion' hasta el 27-12-2026, que no es lo mismo.
+  psychology: 'psicologia',
+  'psychology general': 'psicologia',
+  'psychology psychotherapy': 'psicologia',
+  psicologia: 'psicologia',
+
+  // --- Autoayuda y desarrollo personal ------------------------------------
+  'self help': 'autoayuda',
+  'self help general': 'autoayuda',
+  'self help personal growth': 'autoayuda',
+  'self help motivational inspirational': 'autoayuda',
+  'personal growth': 'autoayuda',
+  motivational: 'autoayuda',
+  autoayuda: 'autoayuda',
+  'desarrollo personal': 'autoayuda',
+  'crecimiento personal': 'autoayuda',
+
+  // --- Salud y bienestar --------------------------------------------------
+  medical: 'salud',
+  'medical general': 'salud',
+  'health fitness': 'salud',
+  'health fitness general': 'salud',
+  health: 'salud',
+  salud: 'salud',
+  nutricion: 'salud',
+
+  // --- Religión y espiritualidad ------------------------------------------
+  // Iba a 'ensayo' hasta el 27-12-2026.
+  religion: 'religion',
+  'religion general': 'religion',
+  'body mind spirit': 'religion',
+  spirituality: 'religion',
+  theology: 'religion',
+  bible: 'religion',
+  espiritualidad: 'religion',
+
+  // --- Política y actualidad ----------------------------------------------
+  // Iba a 'ensayo' hasta el 27-12-2026.
+  'political science': 'politica',
+  'political science general': 'politica',
+  politics: 'politica',
+  'current events': 'politica',
+  'journalism': 'politica',
+  politica: 'politica',
+  'actualidad': 'politica',
+
+  // --- Empresa y economía -------------------------------------------------
+  // Iba a 'ensayo' hasta el 27-12-2026.
+  'business economics': 'empresa',
+  'business economics general': 'empresa',
+  business: 'empresa',
+  economics: 'empresa',
+  management: 'empresa',
+  economia: 'empresa',
+  empresa: 'empresa',
+
+  // --- Viajes -------------------------------------------------------------
+  travel: 'viajes',
+  'travel general': 'viajes',
+  'travel essays travelogues': 'viajes',
+  'voyages and travels': 'viajes',
+  'description and travel': 'viajes',
+  viajes: 'viajes',
+  'libros de viajes': 'viajes',
+
+  // --- Cocina -------------------------------------------------------------
+  cooking: 'cocina',
+  'cooking general': 'cocina',
+  'cooking regional ethnic': 'cocina',
+  cookbooks: 'cocina',
+  gastronomy: 'cocina',
+  cocina: 'cocina',
+  gastronomia: 'cocina',
+  recetas: 'cocina',
+
+  // --- Arte y fotografía --------------------------------------------------
+  art: 'arte',
+  'art general': 'arte',
+  'art history': 'arte',
+  photography: 'arte',
+  architecture: 'arte',
+  design: 'arte',
+  arte: 'arte',
+  fotografia: 'arte',
+  arquitectura: 'arte',
+
+  // --- Deporte ------------------------------------------------------------
+  'sports recreation': 'deporte',
+  'sports recreation general': 'deporte',
+  sports: 'deporte',
+  deporte: 'deporte',
+  deportes: 'deporte',
+
+  // --- Educación y pedagogía ----------------------------------------------
+  education: 'educacion',
+  'education general': 'educacion',
+  'education teaching methods materials': 'educacion',
+  teaching: 'educacion',
+  pedagogy: 'educacion',
+  educacion: 'educacion',
+  pedagogia: 'educacion',
+  'family relationships': 'educacion',
+
+  // --- Naturaleza y medio ambiente ----------------------------------------
+  // Iba a 'divulgacion' hasta el 27-12-2026.
+  nature: 'naturaleza',
+  'nature general': 'naturaleza',
+  'nature environmental conservation protection': 'naturaleza',
+  ecology: 'naturaleza',
+  naturaleza: 'naturaleza',
+  'medio ambiente': 'naturaleza',
+
+  // --- Tecnología e informática -------------------------------------------
+  // Iban a 'divulgacion' hasta el 27-12-2026.
+  computers: 'tecnologia',
+  'computers general': 'tecnologia',
+  'technology engineering': 'tecnologia',
+  'technology engineering general': 'tecnologia',
+  programming: 'tecnologia',
+  informatica: 'tecnologia',
+  tecnologia: 'tecnologia',
+
+  // --- Clásicos -----------------------------------------------------------
+  // Transversal: convive con el género real y nunca debería ser la única
+  // categoría de un libro (CLAUDE.md §12). Por eso va casi al final de
+  // ESPECIFICIDAD, para no ganarle el puesto de principal a nadie.
   classics: 'clasico',
   'fiction classics': 'clasico',
   'classic literature': 'clasico',
@@ -253,23 +431,47 @@ const TRADUCCIONES: Record<string, string> = {
 // "Fiction / Science Fiction" vale más como "Ciencia ficción" que como
 // "Novela". Esta lista es ese orden; lo que no esté, va al final.
 const ESPECIFICIDAD = [
-  'ciencia-ficcion',
-  'fantasia',
-  'novela-negra',
-  'terror',
-  'romantica',
+  // Forma o formato: lo más informativo de todo
   'comic',
   'poesia',
   'teatro',
   'cuento',
+  // Subgéneros de ficción
+  'ciencia-ficcion',
+  'fantasia',
+  'terror',
+  'novela-negra',
+  'thriller',
+  'romantica',
+  'erotica',
+  'aventuras',
+  'novela-historica',
+  'humor',
+  // No ficción, de más concreta a más amplia
   'biografia',
   'historia',
   'filosofia',
+  'psicologia',
+  'autoayuda',
+  'salud',
+  'religion',
+  'politica',
+  'empresa',
+  'viajes',
+  'cocina',
+  'arte',
+  'deporte',
+  'educacion',
+  'naturaleza',
+  'tecnologia',
   'divulgacion',
   'ensayo',
+  // Franja de edad: dicen para quién, no de qué va
   'infantil',
   'juvenil',
+  // Transversal, nunca debería ganar el puesto de principal
   'clasico',
+  // El cajón de sastre, siempre el último
   'novela',
 ]
 
