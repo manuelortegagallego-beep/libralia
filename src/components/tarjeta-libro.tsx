@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { IconoLibro } from "./iconos";
+import { portadaNormalizada } from "@/lib/portadas";
 import { BOTON_TARJETA } from "./botones";
 import { BotonEnvio, EnlaceAccion } from "./boton-accion";
 import { actualizarEstado } from "@/lib/libros-actions";
@@ -41,13 +42,17 @@ export function Carrusel({ children }: { children: ReactNode }) {
 // rectángulo blanco en mitad del carrusel. Así, si la imagen no llega, debajo
 // queda el mismo icono que cuando no hay portada — y sin JavaScript, que para
 // un `onError` habría que convertir la tarjeta en componente de cliente.
-function PortadaGrande({ url }: { url?: string | null }) {
+export function PortadaGrande({ url }: { url?: string | null }) {
   return (
     <div className="relative flex h-[146px] w-[104px] items-center justify-center overflow-hidden rounded-[8px] bg-[#EDE7FB] text-[#5B3FE0]">
       <IconoLibro className="h-8 w-8" />
       {url && (
         // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
-        <img src={url} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <img
+          src={portadaNormalizada(url) ?? url}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+        />
       )}
     </div>
   );
@@ -156,5 +161,49 @@ export function AccionesTarjeta({
         <BotonEnvio className={BOTON_TARJETA}>Me lo apunto</BotonEnvio>
       </form>
     </>
+  );
+}
+
+// La misma portada grande, pero en fila y con la acción a la derecha
+// (27-12-2026). Es lo que usa "Estás leyendo" en la portada.
+//
+// NO es un carrusel, y la diferencia es la acción: ahí solo caben dos libros y
+// cada uno lleva "Lo he terminado", que es la acción principal de esa sección
+// —la única de Inicio que cierra una lectura—. Debajo de una tarjeta de 104 px
+// quedaría igual de ancha que los demás botones de la portada, y no es igual
+// de importante: a la derecha de una fila ancha se lee como lo que es.
+//
+// El título puede ocupar DOS líneas aquí, al revés que en la tarjeta: en una
+// fila no hay nada al lado cuya altura tenga que cuadrar con la suya.
+export function FilaDestacada({
+  href,
+  portada,
+  titulo,
+  autor,
+  accion,
+}: {
+  href: string;
+  portada?: string | null;
+  titulo: string;
+  autor?: string | null;
+  accion?: ReactNode;
+}) {
+  return (
+    // El marco va en el <li> porque la acción no puede ir dentro del enlace a
+    // la ficha: un <a> dentro de otro <a> es HTML inválido y rompe el teclado.
+    <li className="flex items-center gap-3 rounded-2xl border border-[#F3F4F6] p-[11px]">
+      <Link href={href} className="flex min-w-0 flex-1 items-center gap-3 transition hover:opacity-80">
+        <PortadaGrande url={portada} />
+        <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
+          <p className="line-clamp-2 text-[13px] font-bold leading-4 text-[#2B2440]">
+            {titulo}
+          </p>
+          <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">
+            {autor || "Autor desconocido"}
+          </p>
+        </div>
+      </Link>
+      {accion && <div className="flex-none">{accion}</div>}
+    </li>
   );
 }

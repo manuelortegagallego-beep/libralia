@@ -6,21 +6,28 @@ import { type Comentario } from "@/lib/comentarios";
 import { Reacciones } from "./reacciones";
 import { Comentarios } from "./comentarios";
 import { Avatar } from "./avatar";
-import { BOTON_ACCION_LIBRO } from "./botones";
+import { BOTON_TARJETA } from "./botones";
 import { BotonEnvio, EnlaceAccion } from "./boton-accion";
-import { PortadaLibro } from "./fila-libro";
+import { PortadaGrande } from "./tarjeta-libro";
 import { Estrellas } from "./iconos";
 
 // Una sola tarjeta de evento para /actividad y para el resumen de la portada.
 // `compacta` esconde la reseña: en la portada solo caben tres o cuatro y la
 // reseña larga se come la sección entera.
 //
-// Disposición (18-12-2026): el libro se lee como en cualquier otro listado
-// —portada a la izquierda, texto a su derecha, botones a la derecha del todo y
-// en vertical— y las reacciones van dentro de esa columna de texto, debajo del
-// título y la valoración. Antes compartían una fila al pie con los botones de
-// añadir, que son otra cosa: reaccionar es un gesto hacia el otro y no toca tu
-// biblioteca.
+// Disposición (18-12-2026, revisada el 27-12-2026): portada a la izquierda y
+// texto a su derecha, con las reacciones dentro de esa columna, debajo del
+// título y la valoración. Antes las reacciones compartían una fila al pie con
+// los botones de añadir, que son otra cosa: reaccionar es un gesto hacia el
+// otro y no toca tu biblioteca.
+//
+// EL 27-12-2026 LA PORTADA PASA A 104x146, la misma del carrusel de Inicio, y
+// eso obliga a mover los botones: a la derecha del todo dejaban la columna de
+// texto en unos 128 px, donde las tres reacciones (que piden ~147) ya no
+// caben. Ahora van DENTRO de la columna, al final y uno al lado del otro con
+// `BOTON_PAREJA`, así que además miden lo mismo — antes cada uno medía lo que
+// su texto y "Me lo apunto" salía más ancho que "Lo he leído". Las reacciones
+// siguen separadas de ellos, que era lo que importaba de la nota de arriba.
 export function EventoActividad({
   evento,
   portada,
@@ -90,7 +97,7 @@ export function EventoActividad({
 
       <div className="flex items-start gap-3">
         <Link href={`/libros/${evento.work_id}`} className="flex-none" aria-hidden tabIndex={-1}>
-          <PortadaLibro url={portada} />
+          <PortadaGrande url={portada} />
         </Link>
 
         <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
@@ -107,7 +114,13 @@ export function EventoActividad({
             {autor || "Autor desconocido"}
           </p>
 
-          {evento.kind === "lectura" && evento.rating && <Estrellas valor={evento.rating} />}
+          {/* Solo las estrellas: el "4,5 / 5" al lado se comía el ancho de una
+              columna que ahora es más estrecha. `Estrellas` deja el valor en
+              un `sr-only`, así que quien usa lector de pantalla sigue
+              oyéndolo. */}
+          {evento.kind === "lectura" && evento.rating && (
+            <Estrellas valor={evento.rating} etiqueta={false} />
+          )}
 
           {!compacta && evento.kind === "lectura" && evento.review && (
             <div className="text-[11px] leading-[14px] text-[#555064]">
@@ -132,32 +145,33 @@ export function EventoActividad({
               yo={yo}
             />
           </div>
-        </div>
 
-        {/* Ninguno de los dos es una reacción: los dos añaden el libro a TU
-            biblioteca, por las mismas acciones que el resto de altas. "Me lo
-            apunto" lo deja en "lo quiero" de un toque y no te saca de aquí;
-            "Lo he leído" lleva al formulario de siempre, donde se rellenan
-            estado, valoración, reseña, nota, fecha y visibilidad, y vuelve a
-            esta misma tarjeta. Los dos avisan a quien publicó el evento. */}
-        {!yaLoTengo && (
-          <div className="flex flex-none flex-col items-end gap-[5px]">
-            <EnlaceAccion
-              href={`/libros/${evento.work_id}/leido?de=${evento.kind}&ev=${evento.event_id}${sufijoVolver}`}
-              className={BOTON_ACCION_LIBRO}
-            >
-              Lo he leído
-            </EnlaceAccion>
-            <form action={actualizarEstado.bind(null, evento.work_id)}>
-              <input type="hidden" name="estado" value="lo_quiero" />
-              {/* De qué evento viene, para avisar a quien lo publicó. */}
-              <input type="hidden" name="avisar_fuente" value={evento.kind} />
-              <input type="hidden" name="avisar_evento" value={evento.event_id} />
-              {volver && <input type="hidden" name="volver" value={volver} />}
-              <BotonEnvio className={BOTON_ACCION_LIBRO}>Me lo apunto</BotonEnvio>
-            </form>
-          </div>
-        )}
+          {/* Ninguno de los dos es una reacción: los dos añaden el libro a TU
+              biblioteca, por las mismas acciones que el resto de altas. "Me lo
+              apunto" lo deja en "lo quiero" de un toque y no te saca de aquí;
+              "Lo he leído" lleva al formulario de siempre, donde se rellenan
+              estado, valoración, reseña, nota, fecha y visibilidad, y vuelve a
+              esta misma tarjeta. Los dos avisan a quien publicó el evento. */}
+          {!yaLoTengo && (
+            // Rejilla de dos columnas iguales, no flex: ver `BOTON_TARJETA`.
+            <div className="grid grid-cols-2 gap-[5px] pt-[2px]">
+              <EnlaceAccion
+                href={`/libros/${evento.work_id}/leido?de=${evento.kind}&ev=${evento.event_id}${sufijoVolver}`}
+                className={BOTON_TARJETA}
+              >
+                Lo he leído
+              </EnlaceAccion>
+              <form action={actualizarEstado.bind(null, evento.work_id)}>
+                <input type="hidden" name="estado" value="lo_quiero" />
+                {/* De qué evento viene, para avisar a quien lo publicó. */}
+                <input type="hidden" name="avisar_fuente" value={evento.kind} />
+                <input type="hidden" name="avisar_evento" value={evento.event_id} />
+                {volver && <input type="hidden" name="volver" value={volver} />}
+                <BotonEnvio className={BOTON_TARJETA}>Me lo apunto</BotonEnvio>
+              </form>
+            </div>
+          )}
+        </div>
       </div>
 
       {!compacta && (

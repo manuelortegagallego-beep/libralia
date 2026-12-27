@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { portadaNormalizada } from "@/lib/portadas";
 import { usuarioActual } from "@/lib/sesion";
 import { buscarVolumenGoogle } from "@/lib/catalogo/google-books";
 import { buscarObraExistente } from "@/lib/catalogo-alta";
@@ -96,7 +97,7 @@ export default async function VistaPreviaCatalogoPage({ params }: Props) {
         {libro.coverUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
           <img
-            src={libro.coverUrl}
+                        src={portadaNormalizada(libro.coverUrl) ?? libro.coverUrl}
             alt=""
             className="h-[124px] w-[88px] flex-none rounded-[10px] object-cover"
           />

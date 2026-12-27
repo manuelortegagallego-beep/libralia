@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { portadaNormalizada } from "@/lib/portadas";
 import { BotonEnvio } from "@/components/boton-accion";
 import {
   actualizarEstado,
@@ -176,7 +177,7 @@ export default async function LibroPage({ params }: Props) {
         {portada ? (
           // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
           <img
-            src={portada}
+                        src={portadaNormalizada(portada) ?? portada}
             alt=""
             className="h-[124px] w-[88px] flex-none rounded-[10px] object-cover"
           />

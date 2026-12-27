@@ -9,10 +9,10 @@ import { fraunces } from "@/lib/fuentes";
 import { Pantalla } from "@/components/pantalla";
 import { BOTON_ACCION_LIBRO } from "@/components/botones";
 import { EnlaceAccion } from "@/components/boton-accion";
-import { FilaLibro } from "@/components/fila-libro";
 import {
   AccionesTarjeta,
   Carrusel,
+  FilaDestacada,
   PieTarjeta,
   TarjetaLibro,
 } from "@/components/tarjeta-libro";
@@ -234,7 +234,27 @@ async function Contenido() {
           ) : (
             <ul className="flex flex-col gap-[10px]">
               {libros.map((libro) => (
-                <Fila key={libro.id} obra={libro.works} terminar />
+                <FilaDestacada
+                  key={libro.id}
+                  href={`/libros/${libro.works?.id}`}
+                  portada={portadaDe(libro.works)}
+                  titulo={tituloDe(libro.works)}
+                  autor={autorDe(libro.works)}
+                  accion={
+                    libro.works?.id ? (
+                      <EnlaceAccion
+                        href={`/libros/${libro.works.id}/leido`}
+                        // La sección puede traer dos libros: sin el título,
+                        // quien navega por enlaces oye "Lo he terminado" dos
+                        // veces y no sabe cuál es.
+                        aria-label={`He terminado «${tituloDe(libro.works)}»`}
+                        className={BOTON_ACCION_LIBRO}
+                      >
+                        Lo he terminado
+                      </EnlaceAccion>
+                    ) : undefined
+                  }
+                />
               ))}
             </ul>
           )}
@@ -441,52 +461,6 @@ function portadaDe(obra: Obra | null): string | null | undefined {
 
 function tituloDe(obra: Obra | null): string {
   return obra?.title_es || obra?.original_title || "Sin título";
-}
-
-function Fila({
-  obra,
-  pie,
-  terminar = false,
-}: {
-  obra: Obra | null;
-  pie?: string;
-  // Solo en "Estás leyendo": cerrar la lectura sin pasar por el formulario.
-  terminar?: boolean;
-}) {
-  const autor = autorDe(obra);
-  const portada = portadaDe(obra);
-  const titulo = tituloDe(obra);
-
-  return (
-    // El marco va en el <li> porque el atajo no puede ir dentro del enlace a
-    // la ficha: un <a> dentro de otro <a> es HTML inválido y rompe el teclado.
-    <li className="rounded-2xl border border-[#F3F4F6] px-[11px] py-3">
-      <FilaLibro
-        href={`/libros/${obra?.id}`}
-        portada={portada}
-        titulo={titulo}
-        autor={autor}
-        extra={
-          pie ? (
-            <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">{pie}</p>
-          ) : undefined
-        }
-        acciones={
-          terminar && obra?.id ? (
-            <EnlaceAccion
-              href={`/libros/${obra.id}/leido`}
-              // La sección puede traer dos libros: sin el título, quien navega
-              // por enlaces oye "Lo he terminado" dos veces y no sabe cuál es.
-              aria-label={titulo ? `He terminado «${titulo}»` : "Lo he terminado"}
-              className={BOTON_ACCION_LIBRO}
-            >
-              Lo he terminado
-            </EnlaceAccion>
-          ) : undefined
-        }
-      />
-    </li>
-  );
 }
 
 // Pie de "Últimos leídos": cuándo se terminó y, si la hay, la valoración.

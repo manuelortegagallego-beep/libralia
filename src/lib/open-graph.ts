@@ -14,62 +14,17 @@
 // Y NO DESCARGAMOS NINGUNA PORTADA (§6): lo que viaja a WhatsApp es la URL de
 // Google, igual que la que ya pinta el navegador en todos los listados.
 
-// El tamaño que pedimos a Google para la vista previa de un chat.
-//
-// MEDIDO el 26-12-2026 sobre una portada real, no supuesto:
-//
-//   zoom=1 ->  128x179 (  9 KB)  <- lo que guardamos en `editions.cover_url`
-//   zoom=2 ->  300x421 ( 16 KB)
-//   zoom=3 ->  575x807 ( 45 KB)  <- el que se usa aquí
-//   zoom=0 -> 1744x2449 (278 KB)
-//
-// `zoom=1` es lo que guarda el catálogo y vale para una fila de 50 px, pero
-// WhatsApp y Telegram descartan o estiran una imagen tan pequeña. `zoom=0` es
-// nítida y pesa 278 KB, que para una vista previa que nadie va a ampliar es
-// tirar el ancho de banda de quien recibe el mensaje. `zoom=3` pasa de sobra
-// el mínimo que piden (300x200) y cuesta 45 KB.
-const ZOOM_PARA_COMPARTIR = "3";
-
-/**
- * Convierte la portada guardada en una apta para la vista previa de un chat.
- *
- * Devuelve `null` si no hay portada: entonces no se pinta `og:image` y el
- * chat enseña solo título y texto, que es mejor que un hueco roto.
- */
-export function portadaParaCompartir(url: string | null | undefined): string | null {
-  if (!url) return null;
-
-  // Google sirve la portada por `http` en muchas filas antiguas, y una imagen
-  // en claro dentro de una página `https` no la carga nadie.
-  let u = url.replace(/^http:\/\//i, "https://");
-
-  // El dominio se mira sobre el HOSTNAME, no sobre la URL entera. Un
-  // `/(^|\.)books\.google\./` sobre la cadena completa NO casa, porque antes
-  // de `books` va `//`, y entonces esto no hacía nada en silencio: la
-  // portada salía a 128 px. Cazado al mirar el HTML del `og:image`.
-  let host: string;
-  try {
-    host = new URL(u).hostname.toLowerCase();
-  } catch {
-    // Una URL que ni siquiera se puede analizar se devuelve tal cual: será
-    // problema de quien la guardó, no de aquí.
-    return u;
-  }
-
-  if (/^books\.google(usercontent)?\.[a-z.]+$/.test(host)) {
-    u = u.includes("zoom=")
-      ? u.replace(/([?&])zoom=\d+/i, `$1zoom=${ZOOM_PARA_COMPARTIR}`)
-      : `${u}${u.includes("?") ? "&" : "?"}zoom=${ZOOM_PARA_COMPARTIR}`;
-
-    // `edge=curl` dibuja la esquina de la página doblada. En una fila de 50 px
-    // ni se ve, pero a 575 px se come un trozo de la cubierta.
-    u = u.replace(/([?&])edge=curl/i, "$1edge=none");
-  }
-
-  // Las de Open Library (`covers.openlibrary.org/...-L.jpg`) ya vienen
-  // grandes y no entienden de `zoom`: se dejan como están.
-  return u;
-}
+// La portada de la vista previa es la MISMA que pinta la app, sin más
+// tratamiento (27-12-2026). Hasta hoy aquí se subía a `zoom=3` (575 px) para
+// que WhatsApp no la descartara, y eso tenía un fallo que nadie había visto:
+// en los volúmenes de Google sin vista previa, subir el zoom devuelve la
+// imagen gris de "image not available" en lugar de la cubierta — o sea que
+// justo esos libros se compartían con un cartel. Ahora el tamaño lo decide
+// `scripts/revisar-portadas.mjs`, que lo comprueba contra el servidor y lo
+// guarda: lo normal son 300x421, que pasa el mínimo que piden los chats
+// (300x200), y los que solo existen pequeños se comparten pequeños, que es la
+// verdad. Ver `src/lib/portadas.ts`.
+export { portadaNormalizada as portadaParaCompartir } from "./portadas";
 
 /** La línea bajo el título en la vista previa: autor, año y editorial. */
 export function subtituloDeLibro({

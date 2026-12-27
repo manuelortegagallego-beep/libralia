@@ -76,5 +76,15 @@ export const BOTON_FICHA_BLANCO = `${BOTON_FICHA} bg-white hover:bg-[#EDE7FB]`;
 //
 // 10 px y no 11 porque "Me lo apunto" a 11 px no cabe en 104, y antes que
 // recortar el texto de un botón se baja un punto la letra.
-export const BOTON_TARJETA =
-  "flex h-[26px] w-full items-center justify-center whitespace-nowrap rounded-full border border-[#DAD2F8] px-[6px] text-[10px] font-semibold leading-[13px] text-[#5B3FE0] hover:bg-[#EDE7FB]";
+const BOTON_CHICO =
+  "flex h-[26px] items-center justify-center whitespace-nowrap rounded-full border border-[#DAD2F8] px-[6px] text-[10px] font-semibold leading-[13px] text-[#5B3FE0] hover:bg-[#EDE7FB]";
+
+export const BOTON_TARJETA = `${BOTON_CHICO} w-full`;
+
+// PARA DOS EN PARALELO (Actividad) se usa el mismo BOTON_TARJETA dentro de un
+// `grid grid-cols-2`, no una variante del botón. `flex-1` NO vale aquí y está
+// medido: con `flex: 1 1 0%` el `min-width: auto` de un hijo de flex impide
+// encoger por debajo de su contenido, así que los dos salían a 108 y 94 px en
+// vez de a 100 y 100. Tailwind genera `repeat(2, minmax(0, 1fr))`, y ese
+// `minmax(0, ...)` es justo lo que ignora el ancho del texto y parte el hueco
+// por la mitad exacta.
