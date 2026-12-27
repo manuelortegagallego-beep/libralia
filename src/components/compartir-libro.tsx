@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { IconoCompartirIOS, IconoCopiar, IconoWhatsapp } from "./iconos";
-import { PULSABLE } from "./botones";
+import { BOTON_FICHA_LILA, PULSABLE } from "./botones";
 
 // "Compartir libro" (26-12-2026).
 //
@@ -102,7 +102,10 @@ export function CompartirLibro({
       <button
         type="button"
         onClick={() => setAbierto(true)}
-        className={`${PULSABLE} inline-flex w-full items-center justify-center gap-[6px] rounded-full border border-[#DAD2F8] bg-white px-4 py-[10px] text-xs font-semibold leading-[15px] text-[#5B3FE0] transition hover:bg-[#EDE7FB]`}
+        // El estilo lo pone ./botones.ts, compartido con el de comprar que va
+        // a su lado: los dos tienen que medir lo mismo y si cada uno llevara
+        // sus propias medidas acabarían divergiendo.
+        className={`${BOTON_FICHA_LILA} ${PULSABLE}`}
       >
         <IconoCompartirIOS />
         Compartir libro

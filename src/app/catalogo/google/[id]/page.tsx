@@ -117,16 +117,21 @@ export default async function VistaPreviaCatalogoPage({ params }: Props) {
         </div>
       </div>
 
+      {/* Los dos en paralelo, igual que en la ficha de una obra nuestra
+          (27-12-2026): es la misma cabecera y tiene que leerse igual. */}
       <div className="flex flex-col gap-[7px]">
-        <CompartirLibro
-          titulo={libro.title}
-          enlace={enlace}
-          mensaje={mensajeDeLibro({ titulo: libro.title, autores: libro.authors, enlace })}
-        />
-        <BotonComprar
-          datos={{ isbn13: libro.isbn13, titulo: libro.title, autor }}
-          texto="Cómpralo"
-        />
+        <div className="flex gap-[7px]">
+          <CompartirLibro
+            titulo={libro.title}
+            enlace={enlace}
+            mensaje={mensajeDeLibro({ titulo: libro.title, autores: libro.authors, enlace })}
+          />
+          <BotonComprar
+            datos={{ isbn13: libro.isbn13, titulo: libro.title, autor }}
+            texto="Cómpralo"
+            variante="ficha"
+          />
+        </div>
         <NotaAfiliado />
       </div>
 

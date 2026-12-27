@@ -34,3 +34,33 @@ export const BOTON_ACCION_LIBRO =
 // `EnlaceAccion` se pinta en posición absoluta sobre el texto.
 export const PULSABLE =
   "relative transition active:scale-[0.97] disabled:cursor-not-allowed";
+
+
+// Los dos botones de la cabecera de la ficha: "Compartir libro" y "Cómpralo"
+// (27-12-2026). Van EN PARALELO, no apilados, porque son la cabecera de una
+// pantalla que se lee de un vistazo —y desde el 26-12 es además la página que
+// abre alguien SIN cuenta al recibir el enlace, para quien son las dos únicas
+// acciones que existen—. En columna ocupaban dos filas enteras y empujaban el
+// contenido hacia abajo.
+//
+// Miden lo mismo porque los dos llevan `flex-1` (`flex: 1 1 0%`), así que el
+// ancho no depende de lo largo que sea su texto, y porque el `align-self` de
+// un hijo de flex es `stretch`: si uno parte en dos líneas, el otro crece con
+// él. SIN `whitespace-nowrap`, al revés que BOTON_ACCION_LIBRO: aquí la
+// columna es la mitad de la pantalla y vale más una segunda línea que un
+// desbordamiento.
+//
+// El `flex-1` también resuelve solo el caso de que no haya botón de compra
+// —`BotonComprar` devuelve null sin ISBN ni título (CLAUDE.md §7)—: el que
+// queda ocupa el ancho entero sin que nadie tenga que ramificar.
+const BOTON_FICHA =
+  "inline-flex flex-1 items-center justify-center gap-[6px] rounded-full border border-[#DAD2F8] px-3 py-[10px] text-center text-xs font-semibold leading-[15px] text-[#5B3FE0]";
+
+// El lila de fondo es el de los chips activos y el de "Volver a leer"
+// (CLAUDE.md §12). Se lo lleva COMPARTIR, no comprar, y no es indiferente:
+// §7 dice que la comisión no decide qué se enseña ni en qué orden, y darle al
+// enlace de Amazon más peso visual que a la acción de la casa sería
+// exactamente eso. Ninguno es morado sólido: ese se reserva a la acción
+// principal de la pantalla, que aquí es el estado del libro.
+export const BOTON_FICHA_LILA = `${BOTON_FICHA} bg-[#EDE7FB] hover:bg-[#DAD2F8]`;
+export const BOTON_FICHA_BLANCO = `${BOTON_FICHA} bg-white hover:bg-[#EDE7FB]`;

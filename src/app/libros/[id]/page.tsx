@@ -209,26 +209,38 @@ export default async function LibroPage({ params }: Props) {
           SIN cuenta al recibir el enlace: para él, estas dos son las únicas
           acciones que existen. Para quien sí la tiene, su estado sigue justo
           debajo. */}
+      {/* En paralelo y no apilados (27-12-2026): es la cabecera de la pantalla
+          y en columna ocupaba dos filas enteras. Miden lo mismo porque los dos
+          llevan `flex-1` (ver BOTON_FICHA en src/components/botones.ts), y si
+          no hay botón de compra el de compartir se queda la fila entera sin
+          que haya que ramificar aquí. `items-stretch` es el valor por defecto
+          y es lo que iguala la altura cuando uno parte en dos líneas. */}
       <div className="flex flex-col gap-[7px]">
-        <CompartirLibro
-          titulo={titulo}
-          enlace={enlace}
-          mensaje={mensajeDeLibro({ titulo, autores, enlace })}
-        >
-          {/* Dentro de un Suspense propio: necesita sesión y contactos, y no
-              debe retrasar el modal ni el resto de la ficha. */}
-          <Suspense fallback={null}>
-            <EnviarAContacto workId={work.id} />
-          </Suspense>
-        </CompartirLibro>
+        <div className="flex gap-[7px]">
+          <CompartirLibro
+            titulo={titulo}
+            enlace={enlace}
+            mensaje={mensajeDeLibro({ titulo, autores, enlace })}
+          >
+            {/* Dentro de un Suspense propio: necesita sesión y contactos, y no
+                debe retrasar el modal ni el resto de la ficha. */}
+            <Suspense fallback={null}>
+              <EnviarAContacto workId={work.id} />
+            </Suspense>
+          </CompartirLibro>
 
         {/* El texto es neutro, no "Regálatelo"/"Regálaselo" como en las listas
             de deseos: aquí no se sabe de quién es el libro —eso vive dentro
             del Suspense de abajo— y "Cómpralo" vale para los dos casos. */}
-        <BotonComprar
-          datos={{ isbn13, titulo, autor: autores[0] ?? null }}
-          texto="Cómpralo"
-        />
+          <BotonComprar
+            datos={{ isbn13, titulo, autor: autores[0] ?? null }}
+            texto="Cómpralo"
+            variante="ficha"
+          />
+        </div>
+
+        {/* La nota va FUERA de la fila y a lo ancho: tiene que leerse como un
+            pie, no como un tercer botón (CLAUDE.md §7). */}
         {isbn13 || titulo ? <NotaAfiliado /> : null}
       </div>
 

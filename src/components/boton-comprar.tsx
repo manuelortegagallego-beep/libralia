@@ -1,5 +1,5 @@
 import { enlaceAmazon, type DatosDeCompra } from "@/lib/compra";
-import { BOTON_ACCION_LIBRO, PULSABLE } from "./botones";
+import { BOTON_ACCION_LIBRO, BOTON_FICHA_BLANCO, PULSABLE } from "./botones";
 
 // El botón "Regálatelo" / "Regálaselo" (21-12-2026).
 //
@@ -35,22 +35,37 @@ import { BOTON_ACCION_LIBRO, PULSABLE } from "./botones";
 export function BotonComprar({
   datos,
   texto,
+  variante = "lista",
 }: {
   datos: DatosDeCompra;
-  // "Regálatelo" en tu lista, "Regálaselo" en la de un contacto.
+  // "Regálatelo" en tu lista, "Regálaselo" en la de un contacto, "Cómpralo"
+  // en la ficha.
   texto: string;
+  // Dónde va. "lista" es la píldora estrecha que se apila al pie de una fila
+  // de deseos; "ficha" es la mitad de la cabecera de /libros/[id], al lado de
+  // "Compartir libro" y midiendo lo mismo que él. Es una lista cerrada y no
+  // una clase suelta a propósito: dos sitios que pintaran el mismo botón a su
+  // manera acabarían divergiendo, que es justo lo que le pasó a "Me lo
+  // apunto" (ver la cabecera de ./botones.ts).
+  variante?: "lista" | "ficha";
 }) {
   const href = enlaceAmazon(datos);
   // Sin ISBN ni título no hay nada que buscar: antes que un enlace a una
-  // búsqueda vacía, ningún botón.
+  // búsqueda vacía, ningún botón. En la ficha eso no deja un hueco: su
+  // compañero lleva `flex-1` y se queda la fila entera.
   if (!href) return null;
+
+  const estilo =
+    variante === "ficha"
+      ? BOTON_FICHA_BLANCO
+      : `${BOTON_ACCION_LIBRO} w-full`;
 
   return (
     <a
       href={href}
       target="_blank"
       rel="sponsored noopener"
-      className={`${BOTON_ACCION_LIBRO} ${PULSABLE} w-full`}
+      className={`${estilo} ${PULSABLE}`}
       title={`${texto} — comprar en Amazon (enlace de afiliado)`}
     >
       {texto}
