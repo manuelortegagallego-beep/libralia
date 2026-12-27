@@ -137,19 +137,26 @@ c01620a5-0c3c-4fe9-8d63-188fa5a0601a;novela-historica;Últimos días en BerlíN.
 88b94978-13a7-4761-8a4e-e929fb06c43b;novela-historica;Victoria. Premio Planeta 2024 (Novela) / Victory. Planeta Pri… — Paloma Sánchez-Garnica
 588411d7-55d3-48f5-b8ec-b085ba45af59;novela;Viento armado — Rosa Regas
 
-# --- SIN CATEGORIZAR, a propósito ------------------------------------------
+# --- REVISADAS Y DESCARTADAS: el «-» no es un hueco, es una decisión --------
 #
-# Dos son libros generados que Google sirve como si fueran obras: «resúmenes
-# no oficiales» firmados por un nombre que no es el del autor del libro del
-# que hablan. No se les pone categoría porque lo que habría que hacer con
-# ellos es otra cosa.
-#   d5a576de-3474-4237-b983-82a758258d5b  Beatriz Serrano and El descontento… — Camila Serrano
-#   5a10f8d8-ccc7-4503-a43b-dea7b226cbc0  Eloy Moreno and Invisible… — Camila Serrano
+# Van con «-» en lugar de categorías, que significa «se ha mirado y no le
+# encaja ninguna». Así quedan marcadas y NO vuelven a salir como pendientes:
+# si se dejaran fuera del fichero habría que volver a examinarlas y volver a
+# descartarlas en cada tanda, y eso es justo lo que la marca evita.
 #
-# Y dos que no se reconocen con la seguridad suficiente. Inventarles una
-# categoría sería repetir el error que este fichero corrige.
-#   d00e0285-09da-46f0-b33d-0ad849b4a964  El atún equilibrista — José Luis Morera
-#   1e1b10e1-7469-493c-97cb-c472c8d2710a  El viaje de Luis — José Manuel Gil Antón
+# Las dos primeras son libros generados que Google sirve como si fueran
+# obras: «resúmenes no oficiales» firmados por alguien que no es el autor del
+# libro del que hablan. No es que no se sepa su categoría, es que lo que hay
+# que hacer con ellos es otra cosa.
+d5a576de-3474-4237-b983-82a758258d5b;-;Beatriz Serrano and El descontento… — Camila Serrano (libro generado)
+5a10f8d8-ccc7-4503-a43b-dea7b226cbc0;-;Eloy Moreno and Invisible… — Camila Serrano (libro generado)
+#
+# Y estas dos no se reconocieron con la seguridad suficiente. Inventarles una
+# categoría sería repetir el error que este fichero corrige. Si algún día se
+# identifican, se les cambia el «-» por su categoría y se vuelve a pasar el
+# script.
+d00e0285-09da-46f0-b33d-0ad849b4a964;-;El atún equilibrista — José Luis Morera (no identificado)
+1e1b10e1-7469-493c-97cb-c472c8d2710a;-;El viaje de Luis — José Manuel Gil Antón (no identificado)
 
 # --- Tanda 2 (27-12-2026): los libros de verdad que estaban solo en
 # --- bibliotecas de cuentas de prueba. De las 71 obras de ese grupo, estas

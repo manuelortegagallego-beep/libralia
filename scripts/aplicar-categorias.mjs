@@ -8,6 +8,14 @@
 // `works.categories_reviewed_at`. Es IDEMPOTENTE: volver a pasarlo deja la
 // base igual.
 //
+// UN SOLO GUION (`-`) EN LUGAR DE LAS CATEGORÍAS significa «repasado y no le
+// encaja ninguna»: borra las que tuviera y la marca igualmente. Hace falta
+// porque la marca dice «esto se ha mirado», no «esto tiene categorías`: sin
+// ella, un libro descartado volvería a salir como pendiente cada vez y habría
+// que volver a descartarlo. Es además el estado que `completarCategorias`
+// dice respetar —no repoblar desde Google una obra revisada aunque esté
+// vacía—, y hasta el 27-12-2026 ese estado no se podía ni crear.
+//
 // POR QUÉ NO ES UNA MIGRACIÓN. Estos son datos de producción que crecen por
 // tandas, no esquema. Meterlos en `supabase/migrations/` ensuciaría el
 // esquema con un fichero nuevo cada vez que se revisan cincuenta libros más.
@@ -71,11 +79,13 @@ lineas.forEach((linea, i) => {
   if (partes.length < 2) return errores.push(`línea ${n}: faltan campos`)
 
   const workId = partes[0].trim()
-  const slugs = partes[1].split(',').map((s) => s.trim()).filter(Boolean)
+  const crudo = partes[1].trim()
+  const descartada = crudo === '-'
+  const slugs = descartada ? [] : crudo.split(',').map((s) => s.trim()).filter(Boolean)
   const titulo = (partes[2] ?? '').trim()
 
   if (!UUID.test(workId)) return errores.push(`línea ${n}: uuid inválido «${workId}»`)
-  if (slugs.length === 0) return errores.push(`línea ${n}: sin categorías`)
+  if (!descartada && slugs.length === 0) return errores.push(`línea ${n}: sin categorías (usa «-» si es a propósito)`)
   if (slugs.length > 3) return errores.push(`línea ${n}: ${slugs.length} categorías, el máximo son 3`)
   if (new Set(slugs).size !== slugs.length) return errores.push(`línea ${n}: categoría repetida`)
 
@@ -83,7 +93,7 @@ lineas.forEach((linea, i) => {
   // principal de un libro (CLAUDE.md §12, decisión del 27-12-2026).
   if (slugs[0] === 'clasico') return errores.push(`línea ${n}: «clasico» no puede ser la principal`)
 
-  filas.push({ workId, slugs, titulo, linea: n })
+  filas.push({ workId, slugs, titulo, descartada, linea: n })
 })
 
 const repetidas = filas.map((f) => f.workId).filter((id, i, a) => a.indexOf(id) !== i)
@@ -156,7 +166,7 @@ for (const f of filas) {
   } else {
     const antesTxt = actuales.map((id) => generos.find((g) => g.id === id)?.slug ?? id).join(',') || '(ninguna)'
     console.log(`  ${f.titulo || f.workId}`)
-    console.log(`      ${antesTxt}  ->  ${f.slugs.join(',')}`)
+    console.log(`      ${antesTxt}  ->  ${f.descartada ? '(ninguna, descartada a proposito)' : f.slugs.join(',')}`)
     cambiadas++
   }
 
@@ -169,13 +179,15 @@ for (const f of filas) {
     continue
   }
 
-  const { error: ei } = await db
-    .from('work_genres')
-    .insert(esperados.map((genre_id, position) => ({ work_id: f.workId, genre_id, position })))
-  if (ei) {
-    console.error(`  FALLO insertando ${f.workId}: ${ei.message}`)
-    fallos++
-    continue
+  if (esperados.length > 0) {
+    const { error: ei } = await db
+      .from('work_genres')
+      .insert(esperados.map((genre_id, position) => ({ work_id: f.workId, genre_id, position })))
+    if (ei) {
+      console.error(`  FALLO insertando ${f.workId}: ${ei.message}`)
+      fallos++
+      continue
+    }
   }
 
   // La marca se pone SIEMPRE, también cuando las categorías ya eran las
