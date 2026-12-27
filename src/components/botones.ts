@@ -64,3 +64,17 @@ const BOTON_FICHA =
 // principal de la pantalla, que aquí es el estado del libro.
 export const BOTON_FICHA_LILA = `${BOTON_FICHA} bg-[#EDE7FB] hover:bg-[#DAD2F8]`;
 export const BOTON_FICHA_BLANCO = `${BOTON_FICHA} bg-white hover:bg-[#EDE7FB]`;
+
+
+// Los mismos botones, dentro de una tarjeta del carrusel de Inicio
+// (27-12-2026). No es una variante decorativa de BOTON_ACCION_LIBRO: allí los
+// botones van a la derecha de una fila y se ajustan a su texto, aquí van
+// apilados bajo una portada de 104 px y tienen que medir TODOS lo mismo, los
+// haya uno o dos y diga lo que diga cada uno. De ahí `w-full` y la altura
+// fija: sin ella, "Lo he leído" y "Me lo apunto" se pintarían con alturas
+// distintas en cuanto uno partiera de línea.
+//
+// 10 px y no 11 porque "Me lo apunto" a 11 px no cabe en 104, y antes que
+// recortar el texto de un botón se baja un punto la letra.
+export const BOTON_TARJETA =
+  "flex h-[26px] w-full items-center justify-center whitespace-nowrap rounded-full border border-[#DAD2F8] px-[6px] text-[10px] font-semibold leading-[13px] text-[#5B3FE0] hover:bg-[#EDE7FB]";

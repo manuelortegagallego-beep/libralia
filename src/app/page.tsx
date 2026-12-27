@@ -10,25 +10,27 @@ import { Pantalla } from "@/components/pantalla";
 import { BOTON_ACCION_LIBRO } from "@/components/botones";
 import { EnlaceAccion } from "@/components/boton-accion";
 import { FilaLibro } from "@/components/fila-libro";
+import {
+  AccionesTarjeta,
+  Carrusel,
+  PieTarjeta,
+  TarjetaLibro,
+} from "@/components/tarjeta-libro";
 import { InstalarApp } from "@/components/instalar-app";
 import { BotonInvitar } from "@/components/boton-invitar";
 import { IrAlAncla } from "@/components/ir-al-ancla";
 import { LogoLibro } from "@/components/logo-libro";
 import { BotonGoogle } from "@/components/boton-google";
-import { BotonEnvio } from "@/components/boton-accion";
-import { actualizarEstado } from "@/lib/libros-actions";
 import {
   buscarAutores,
   buscarPortadas,
   cargarEventos,
   describir,
   hace,
-  type Evento,
 } from "@/lib/actividad";
 import { obrasEnMiBiblioteca } from "@/lib/reacciones";
-import { cuantosLoLeyeron, librosDeLaSemana, type LibroDeLaSemana } from "@/lib/semana";
+import { cuantosLoLeyeron, librosDeLaSemana } from "@/lib/semana";
 import { sugerenciasParaMi } from "@/lib/sugerencias";
-import { FilaSugerencia } from "@/components/sugerencia";
 import {
   BOTON_ACCESO,
   IlustracionAcceso,
@@ -238,6 +240,14 @@ async function Contenido() {
           )}
         </section>
 
+        {/* Las cuatro secciones de abajo son CARRUSELES horizontales
+            (27-12-2026), no listas verticales: la portada es un escaparate de
+            cinco libros que se mira de un vistazo, no una lista que se
+            recorre. La portada va al doble (104x146) porque es lo que
+            identifica un libro, y debajo caben título, autor y una línea
+            propia de cada sección, todo a una sola línea para que las
+            tarjetas midan lo mismo. "Estás leyendo" se queda en vertical: son
+            dos libros con su acción principal al lado, no un escaparate. */}
         {leidos.length > 0 && (
           <section className="flex flex-col gap-[11px]">
             <Titulo
@@ -245,15 +255,22 @@ async function Contenido() {
               href="/biblioteca?estado=lecturas"
               enlace="Ver mis lecturas"
             />
-            <ul className="flex flex-col gap-[10px]">
-              {leidos.map((sesion) => (
-                <Fila
-                  key={sesion.id}
-                  obra={sesion.user_books?.works ?? null}
-                  pie={pieDeLectura(sesion)}
-                />
-              ))}
-            </ul>
+            <Carrusel>
+              {leidos.map((sesion) => {
+                const obra = sesion.user_books?.works ?? null;
+                const pie = pieDeLectura(sesion);
+                return (
+                  <TarjetaLibro
+                    key={sesion.id}
+                    href={`/libros/${obra?.id}`}
+                    portada={portadaDe(obra)}
+                    titulo={tituloDe(obra)}
+                    autor={autorDe(obra)}
+                    pie={pie ? <PieTarjeta>{pie}</PieTarjeta> : undefined}
+                  />
+                );
+              })}
+            </Carrusel>
           </section>
         )}
 
@@ -272,42 +289,87 @@ async function Contenido() {
               href="/actividad"
               enlace="Ver toda la actividad"
             />
-            <ul className="flex flex-col gap-[10px]">
+            <Carrusel>
               {/* Dentro de la lista: la portada entera va en un <Suspense>, así
                   que fuera de aquí el ancla todavía no existe. */}
               <IrAlAncla />
-              {circulo.map((ev) => (
-                <FilaDelCirculo
-                  key={ev.event_id}
-                  ev={ev}
-                  portada={portadasFeed.get(ev.work_id) ?? null}
-                  autor={autoresFeed.get(ev.work_id) ?? null}
-                  yaLoTengo={yaTengo.has(ev.work_id)}
-                />
-              ))}
-            </ul>
+              {circulo.map((ev) => {
+                const ancla = `ev-${ev.event_id}`;
+                return (
+                  <TarjetaLibro
+                    key={ev.event_id}
+                    id={ancla}
+                    href={`/libros/${ev.work_id}`}
+                    portada={portadasFeed.get(ev.work_id) ?? null}
+                    titulo={ev.titulo}
+                    autor={autoresFeed.get(ev.work_id) ?? null}
+                    pie={<PieTarjeta>{describir(ev)}</PieTarjeta>}
+                    // El nombre va FUERA del enlace a la ficha porque enlaza a
+                    // su perfil (§12), y un <a> dentro de otro es inválido.
+                    encima={
+                      <div className="flex flex-col gap-[2px]">
+                        <Link
+                          href={`/perfil/${ev.actor_username}`}
+                          className="truncate text-[10px] font-semibold leading-[13px] text-[#2B2440] hover:underline"
+                        >
+                          {ev.actor_display_name || `@${ev.actor_username}`}
+                        </Link>
+                        <time
+                          dateTime={ev.event_at}
+                          className="text-[10px] leading-[12px] text-[#6B7280]"
+                        >
+                          {hace(ev.event_at)}
+                        </time>
+                      </div>
+                    }
+                    acciones={
+                      yaTengo.has(ev.work_id) ? undefined : (
+                        <AccionesTarjeta
+                          workId={ev.work_id}
+                          titulo={ev.titulo}
+                          volver={`/#${ancla}`}
+                          aviso={{ fuente: ev.kind, evento: ev.event_id }}
+                        />
+                      )
+                    }
+                  />
+                );
+              })}
+            </Carrusel>
           </section>
         )}
 
-        {/* Recomendado para ti: la misma sección que Mi perfil, con el mismo
-            nombre y la misma fila. Sale de tu propia biblioteca y del
-            catálogo que ya tenemos, sin IA y sin llamadas externas. No tiene
-            enlace a ninguna pantalla porque no hay ninguna detrás. */}
+        {/* Recomendado para ti: sale de tu propia biblioteca y del catálogo
+            que ya tenemos, sin IA y sin llamadas externas. No tiene enlace a
+            ninguna pantalla porque no hay ninguna detrás. Mi perfil sigue
+            pintando esta misma lista en vertical con <FilaSugerencia>: el
+            carrusel es solo de la portada. */}
         {sugerencias.length > 0 && (
           <section className="flex flex-col gap-[11px]">
             <h2 className="text-[21px] font-bold leading-[26px] text-[#2B2440]">
               Recomendado para ti
             </h2>
-            <ul className="flex flex-col gap-[10px]">
+            <Carrusel>
               {sugerencias.map((libro) => (
-                <li
+                <TarjetaLibro
                   key={libro.workId}
-                  className="rounded-2xl border border-[#F3F4F6] px-[11px] py-3"
-                >
-                  <FilaSugerencia libro={libro} volver="/" />
-                </li>
+                  href={`/libros/${libro.workId}`}
+                  portada={libro.portada}
+                  titulo={libro.titulo}
+                  autor={libro.autor}
+                  pie={<PieTarjeta>{libro.motivo}</PieTarjeta>}
+                  // No avisan a nadie: detrás no hay el evento de nadie, solo
+                  // tu propia estantería (§4.15).
+                  acciones={
+                    <AccionesTarjeta
+                      workId={libro.workId}
+                      titulo={libro.titulo}
+                      volver="/"
+                    />
+                  }
+                />
               ))}
-            </ul>
+            </Carrusel>
           </section>
         )}
 
@@ -316,21 +378,34 @@ async function Contenido() {
             y cerrada, así que el número no se mueve mientras lo miras; la
             cuenta la hace la base, porque con el cliente del usuario RLS solo
             dejaría contar lo suyo (§4.1). La primera semana de vida no
-            devuelve nada y la sección no se pinta. */}
+            devuelve nada y la sección no se pinta. Tampoco avisa a nadie:
+            detrás hay un recuento de mucha gente, no el evento de alguien. */}
         {semana.length > 0 && (
           <section className="flex flex-col gap-[11px]">
             <h2 className="text-[21px] font-bold leading-[26px] text-[#2B2440]">
               Libros de la semana
             </h2>
-            <ul className="flex flex-col gap-[10px]">
+            <Carrusel>
               {semana.map((libro) => (
-                <FilaDeLaSemana
+                <TarjetaLibro
                   key={libro.workId}
-                  libro={libro}
-                  yaLoTengo={yaTengo.has(libro.workId)}
+                  href={`/libros/${libro.workId}`}
+                  portada={libro.portada}
+                  titulo={libro.titulo}
+                  autor={libro.autor}
+                  pie={<PieTarjeta>{cuantosLoLeyeron(libro.lecturas)}</PieTarjeta>}
+                  acciones={
+                    yaTengo.has(libro.workId) ? undefined : (
+                      <AccionesTarjeta
+                        workId={libro.workId}
+                        titulo={libro.titulo}
+                        volver="/"
+                      />
+                    )
+                  }
                 />
               ))}
-            </ul>
+            </Carrusel>
           </section>
         )}
       </div>
@@ -352,6 +427,22 @@ function Titulo({ texto, href, enlace }: { texto: string; href: string; enlace: 
   );
 }
 
+// Desmenuzar una obra del catálogo. Lo necesitan la fila de "Estás leyendo" y
+// las tarjetas de "Últimos leídos", que leen la misma forma anidada.
+function autorDe(obra: Obra | null): string | undefined {
+  return (obra?.work_contributors ?? [])
+    .filter((c) => c.role === "author")
+    .sort((a, b) => a.position - b.position)[0]?.persons?.name;
+}
+
+function portadaDe(obra: Obra | null): string | null | undefined {
+  return obra?.editions?.find((e) => e.cover_url)?.cover_url;
+}
+
+function tituloDe(obra: Obra | null): string {
+  return obra?.title_es || obra?.original_title || "Sin título";
+}
+
 function Fila({
   obra,
   pie,
@@ -362,11 +453,9 @@ function Fila({
   // Solo en "Estás leyendo": cerrar la lectura sin pasar por el formulario.
   terminar?: boolean;
 }) {
-  const autor = (obra?.work_contributors ?? [])
-    .filter((c) => c.role === "author")
-    .sort((a, b) => a.position - b.position)[0]?.persons?.name;
-  const portada = obra?.editions?.find((e) => e.cover_url)?.cover_url;
-  const titulo = obra?.title_es || obra?.original_title;
+  const autor = autorDe(obra);
+  const portada = portadaDe(obra);
+  const titulo = tituloDe(obra);
 
   return (
     // El marco va en el <li> porque el atajo no puede ir dentro del enlace a
@@ -400,61 +489,21 @@ function Fila({
   );
 }
 
-// Una fila de "Libros de la semana". No lleva "Lo he leído" ni avisa a
-// nadie por el camino del feed: detrás no hay un evento concreto, sino un
-// recuento de varias personas sin un "quién lo publicó" (§4.15), igual que
-// en "Sus lecturas" de Contactos.
-function FilaDeLaSemana({
-  libro,
-  yaLoTengo,
-}: {
-  libro: LibroDeLaSemana;
-  yaLoTengo: boolean;
-}) {
-  return (
-    <li className="rounded-2xl border border-[#F3F4F6] px-[11px] py-3">
-      <FilaLibro
-        href={`/libros/${libro.workId}`}
-        portada={libro.portada}
-        titulo={libro.titulo}
-        autor={libro.autor}
-        extra={
-          <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">
-            {cuantosLoLeyeron(libro.lecturas)}
-          </p>
-        }
-        acciones={
-          yaLoTengo ? undefined : (
-            <>
-              <EnlaceAccion
-                href={`/libros/${libro.workId}/leido?volver=${encodeURIComponent("/")}`}
-                aria-label={`He leído «${libro.titulo}»`}
-                className={BOTON_ACCION_LIBRO}
-              >
-                Lo he leído
-              </EnlaceAccion>
-              <form action={actualizarEstado.bind(null, libro.workId)}>
-                <input type="hidden" name="estado" value="lo_quiero" />
-                <input type="hidden" name="volver" value="/" />
-                <BotonEnvio className={BOTON_ACCION_LIBRO}>Me lo apunto</BotonEnvio>
-              </form>
-            </>
-          )
-        }
-      />
-    </li>
-  );
-}
-
 // Pie de "Últimos leídos": cuándo se terminó y, si la hay, la valoración.
-// No se usa el componente de estrellas porque aquí la fila ya va apretada.
+// No se usa el componente de estrellas porque la tarjeta mide 104 px.
+//
+// La fecha va en formato CORTO ("27 dic 2026") desde que esto es una tarjeta y
+// no una fila: en largo ocupaba tres veces el ancho disponible y se recortaba
+// en "27 de dicie…", que no dice ni el mes. Una lectura sin fecha ni nota
+// devuelve cadena vacía, y entonces la tarjeta no pinta el pie en vez de
+// dejar una línea en blanco que descuadraría la fila.
 function pieDeLectura(sesion: Terminada): string {
   const partes: string[] = [];
   if (sesion.finished_on) {
     partes.push(
       new Date(`${sesion.finished_on}T00:00:00`).toLocaleDateString("es-ES", {
         day: "numeric",
-        month: "long",
+        month: "short",
         year: "numeric",
       })
     );
@@ -463,79 +512,6 @@ function pieDeLectura(sesion: Terminada): string {
     partes.push(`${sesion.rating.toFixed(1).replace(".", ",")} / 5`);
   }
   return partes.join(" · ");
-}
-
-// Una fila de "Lo último de tu círculo": el mismo listado de libros que el
-// resto de la app (CLAUDE.md §12) con una línea de quién y cuándo encima. El
-// nombre va fuera de <FilaLibro> porque su tercera línea vive dentro del
-// enlace a la ficha, y un <a> dentro de otro <a> es HTML inválido.
-function FilaDelCirculo({
-  ev,
-  portada,
-  autor,
-  yaLoTengo,
-}: {
-  ev: Evento;
-  portada: string | null;
-  autor: string | null;
-  yaLoTengo: boolean;
-}) {
-  const nombre = ev.actor_display_name || `@${ev.actor_username}`;
-  const ancla = `ev-${ev.event_id}`;
-  const volver = `/#${ancla}`;
-
-  return (
-    <li
-      id={ancla}
-      className="scroll-mt-4 flex flex-col gap-[7px] rounded-2xl border border-[#F3F4F6] px-[11px] py-3"
-    >
-      <p className="flex items-center gap-1.5 text-[11px] leading-[14px] text-[#6B7280]">
-        <Link
-          href={`/perfil/${ev.actor_username}`}
-          className="truncate font-semibold text-[#2B2440] hover:underline"
-        >
-          {nombre}
-        </Link>
-        <span aria-hidden>·</span>
-        <time dateTime={ev.event_at} className="flex-none">
-          {hace(ev.event_at)}
-        </time>
-      </p>
-
-      <FilaLibro
-        href={`/libros/${ev.work_id}`}
-        portada={portada}
-        titulo={ev.titulo}
-        autor={autor}
-        extra={
-          <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">
-            {describir(ev)}
-          </p>
-        }
-        acciones={
-          yaLoTengo ? undefined : (
-            <>
-              <EnlaceAccion
-                href={`/libros/${ev.work_id}/leido?de=${ev.kind}&ev=${ev.event_id}&volver=${encodeURIComponent(volver)}`}
-                aria-label={`He leído «${ev.titulo}»`}
-                className={BOTON_ACCION_LIBRO}
-              >
-                Lo he leído
-              </EnlaceAccion>
-              {/* Avisa a quien lo publicó, por la misma vía que Actividad. */}
-              <form action={actualizarEstado.bind(null, ev.work_id)}>
-                <input type="hidden" name="estado" value="lo_quiero" />
-                <input type="hidden" name="avisar_fuente" value={ev.kind} />
-                <input type="hidden" name="avisar_evento" value={ev.event_id} />
-                <input type="hidden" name="volver" value={volver} />
-                <BotonEnvio className={BOTON_ACCION_LIBRO}>Me lo apunto</BotonEnvio>
-              </form>
-            </>
-          )
-        }
-      />
-    </li>
-  );
 }
 
 function Bienvenida() {
