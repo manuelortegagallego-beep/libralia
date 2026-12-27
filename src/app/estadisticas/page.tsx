@@ -29,6 +29,9 @@ type Sesion = {
       original_title: string;
       title_es: string | null;
       century: number | null;
+      // Las ediciones DE LA OBRA, no la de la lectura. Ver el fallback de
+      // paginasDeLaLectura.
+      editions: { pages: number | null }[];
       work_genres: { genres: { slug: string; name_es: string } | null }[];
       work_contributors: {
         role: string;
@@ -56,6 +59,7 @@ async function Contenido() {
        user_books!inner ( work_id,
          works (
            id, original_title, title_es, century,
+           editions ( pages ),
            work_genres ( genres ( slug, name_es ) ),
            work_contributors ( role, persons ( name, country ) )
          )
@@ -96,8 +100,26 @@ async function Contenido() {
     const anio = s.finished_on ? s.finished_on.slice(0, 4) : "sin fecha";
     porAnio.set(anio, (porAnio.get(anio) ?? 0) + 1);
 
-    if (s.editions?.pages) {
-      paginas += s.editions.pages;
+    // Las paginas salen de la edicion CON LA QUE SE LEYO... salvo que no haya
+    // ninguna, que hasta el 27-12-2026 era SIEMPRE: las 229 lecturas
+    // terminadas que habia en produccion tenian `edition_id` nulo, las 229,
+    // porque el formulario de "Leido" nunca ha pedido la edicion. El contador
+    // no daba 0 por falta de paginas en el catalogo, daba 0 porque no habia
+    // por donde llegar a ellas.
+    //
+    // Asi que si la lectura no dice con que edicion fue, se cae a una edicion
+    // de la obra. Es una ESTIMACION y por eso la tarjeta sigue diciendo de
+    // cuantas lecturas lo sabe: la obra podria tener varias ediciones de
+    // distinto grosor. Hoy no pasa en ninguna (medido: 0 obras con dos
+    // ediciones con paginas distintas), pero si algun dia pasa, se coge la
+    // primera que las traiga y no la mas gorda, que inflaria el total.
+    const paginasDeLaLectura =
+      s.editions?.pages ??
+      s.user_books?.works?.editions.find((e) => e.pages)?.pages ??
+      null;
+
+    if (paginasDeLaLectura) {
+      paginas += paginasDeLaLectura;
       paginasConocidas += 1;
     }
 

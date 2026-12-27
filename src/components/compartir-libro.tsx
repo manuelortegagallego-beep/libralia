@@ -115,7 +115,17 @@ export function CompartirLibro({
         ref={dialogo}
         onClose={() => setAbierto(false)}
         aria-label={`Compartir ${titulo}`}
-        className="w-[min(92vw,360px)] rounded-[20px] border border-[#F3F4F6] p-0 backdrop:bg-black/40"
+        // `m-auto` NO es decorativo y sin el el modal sale pegado arriba a la
+        // izquierda (27-12-2026). El navegador centra un <dialog> abierto con
+        // showModal() combinando `inset: 0` con `margin: auto` y `width/height:
+        // fit-content`, pero Preflight de Tailwind pone `margin: 0` a TODO, asi
+        // que mata ese `auto` y el centrado con el. Lo mismo lleva el modal de
+        // invitar a un amigo, que es por lo que ese si salia centrado.
+        //
+        // `max-h` + `overflow-y-auto` por si la lista crece (la hoja nativa y
+        // los contactos no siempre estan): un modal mas alto que la pantalla no
+        // se podria cerrar en un movil.
+        className="m-auto max-h-[90dvh] w-[min(92vw,360px)] overflow-y-auto rounded-[20px] border border-[#F3F4F6] p-0 backdrop:bg-black/40"
       >
         <div className="flex flex-col gap-[13px] p-[20px]">
           <div className="flex flex-col gap-[4px]">
