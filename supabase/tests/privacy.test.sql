@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(146);
+select plan(148);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -2032,6 +2032,29 @@ select is(
       and column_name = 'categories_reviewed_at'),
   null,
   '146. categories_reviewed_at no tiene default: no se marco hacia atras');
+
+
+-- 147-148. editions.pages se rellena desde fuera, no desde la aplicacion
+-- (27-12-2026, 20270102000000_paginas_editions.sql). El script de relleno
+-- escribe con la clave de servicio; `authenticated` sigue sin poder tocar el
+-- catalogo. Son privilegios de tabla, no autorizacion de filas: ninguna
+-- politica cambia.
+select is(
+  has_table_privilege('service_role', 'public.editions', 'UPDATE'),
+  true,
+  '147. service_role puede actualizar editions (rellenar paginas)'
+);
+
+-- Las DOS puertas a la vez, que es lo que hace innecesario un trigger de
+-- inmutabilidad: ni el grant ni ninguna politica de UPDATE.
+select is(
+  has_table_privilege('authenticated', 'public.editions', 'UPDATE')::text
+    || ' / ' ||
+  (select count(*) from pg_policies
+     where schemaname = 'public' and tablename = 'editions' and cmd = 'UPDATE')::text,
+  'false / 0',
+  '148. authenticated no puede actualizar editions, ni por grant ni por politica'
+);
 
 select * from finish();
 rollback;

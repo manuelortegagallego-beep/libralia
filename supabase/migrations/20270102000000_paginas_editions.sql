@@ -1,0 +1,23 @@
+-- Que el relleno de páginas pueda escribir (27-12-2026).
+--
+-- `scripts/rellenar-paginas.mjs` lee `volumeInfo.pageCount` de Google y
+-- completa `editions.pages` donde está a NULL, que era el 80 % del catálogo
+-- (493 obras de 620). Falló entero con "permission denied for table editions":
+-- en este proyecto los privilegios de tabla son explícitos uno a uno y NO se
+-- heredan (20261212040000_grants_authenticated.sql), y `editions` tenía el
+-- `insert` pero nunca el `update`.
+--
+-- Es el cuarto tropiezo con el mismo muro: `delete` sobre `work_genres` y
+-- `update` sobre `works` el 27-12, `select` sobre `notifications` para
+-- `service_role` el 21-12, y `delete` sobre `external_identifiers` el 26-12.
+--
+-- `authenticated` QUEDA FUERA A PROPÓSITO, igual que con `works`: así el
+-- catálogo sigue sin poder reescribirse desde la aplicación. Y por lo mismo
+-- NO lleva trigger de inmutabilidad — `editions` no tiene ninguna política de
+-- UPDATE, así que la puerta ya estaba cerrada por dos sitios antes de llegar.
+--
+-- ESTO NO ES AUTORIZACIÓN (CLAUDE.md §4.1): es un privilegio de tabla, no
+-- decide quién ve qué. Ninguna política cambia y la matriz de permisos no se
+-- mueve. `editions_select` sigue siendo `using (true)` porque es catálogo.
+
+grant update on public.editions to service_role;
