@@ -33,9 +33,51 @@
 // Y un filtro de sanidad: se rechaza lo que no parezca un libro (menos de 8
 // páginas o más de 10.000). Google devuelve pageCount 1 ó 2 para los extractos
 // promocionales que cuela como volúmenes.
+//
+// OPEN LIBRARY COMO RESERVA (27-12-2026), en dos vías y por ese orden:
+//
+//   1. Por ISBN (`api/books`), que identifica la edición exacta. SIN RIESGO, y
+//      en lotes de 40 ISBN por llamada. Medido sobre los 162 que quedaban:
+//      Open Library conoce 1. Se deja porque es casi gratis y es la única vía
+//      exacta, pero no es la que cubre.
+//
+//   2. Por su BUSCADOR (`search.json` con title + author), que agrupa por obra
+//      y da `number_of_pages_median`. Medido sobre 20: encuentra 9. Esta es la
+//      que cubre y la que tiene riesgo, porque busca en vez de identificar.
+//
+// EL FRENO DE LA VÍA 2 NO ES OPCIONAL, y sale de un fallo medido: buscando
+// "Charlie y la fábrica de chocolate" de Roald Dahl, Open Library devuelve "El
+// delicioso cuaderno de actividades", con 20 páginas. Es material derivado del
+// mismo autor, no el libro. Escribir eso habría sido exactamente lo que la
+// cabecera dice evitar. Así que el título devuelto tiene que PARECERSE al
+// nuestro —uno contiene al otro tras normalizar con `normalizarTitulo`, la
+// misma del aviso de duplicados (src/lib/sugerencias.ts)— y el autor tiene que
+// coincidir. Lo que no pasa el freno se descarta y se dice en pantalla.
+//
+// Y HAY UN SEGUNDO FRENO, POR GÉNERO, que hace falta aunque el ISBN sea
+// exacto: Open Library dice que "Aristóteles y Dante descubren los secretos
+// del universo" (ISBN 9786070726309) tiene 32 páginas, y tiene unas 360. Es
+// una ficha mal rellenada con el título correcto, así que el freno de arriba
+// no la caza. Un mínimo global no vale, porque un álbum infantil de 32 páginas
+// sí existe: el umbral depende de la categoría, que desde el 27-12-2026
+// tienen todas las obras del catálogo (CLAUDE.md §6). En infantil, cómic,
+// poesía, teatro y cuento se admite desde 8; en lo demás, desde 50 — una
+// "novela" de 40 páginas o es un relato, y entonces estaría en cuento, o es un
+// dato malo.
 
 import { readFileSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
+import { normalizarTitulo } from '../src/lib/sugerencias.ts'
+
+// Open Library pide identificarse con un User-Agent descriptivo (CLAUDE.md §6).
+const UA_OPEN_LIBRARY = 'Libbook/0.1 (+https://github.com/manuelortegagallego-beep/libralia)'
+
+// Géneros en los que un libro de muy pocas páginas es normal: un álbum
+// ilustrado tiene 32, un cómic 48, un poemario o una obra de teatro pueden ser
+// finos. En el resto, menos de 50 páginas es una ficha mal rellenada (ver la
+// cabecera). Sin categoría se aplica el umbral estricto: desde el 27-12-2026
+// todas las obras del catálogo tienen una, así que no tenerla es raro.
+const GENEROS_CORTOS = new Set(['infantil', 'comic', 'poesia', 'teatro', 'cuento'])
 
 const escribir = process.argv.includes('--escribir')
 const todas = process.argv.includes('--todas')
@@ -70,7 +112,11 @@ const ediciones = []
 for (let desde = 0; ; desde += 1000) {
   const { data, error } = await db
     .from('editions')
-    .select('id, work_id, isbn13, pages, works ( original_title, title_es, data_source, user_books ( id ) )')
+    .select(
+      'id, work_id, isbn13, pages, works ( original_title, title_es, data_source,' +
+        ' user_books ( id ), work_contributors ( position, persons ( name ) ),' +
+        ' work_genres ( genres ( slug ) ) )'
+    )
     .is('pages', null)
     .range(desde, desde + 999)
   if (error) {
@@ -102,6 +148,34 @@ for (let i = 0; i < workIds.length; i += 200) {
 
 const tanda = candidatas.slice(0, limite)
 
+// Vía 1 de Open Library: por ISBN y EN LOTE (40 por llamada), antes del bucle.
+// Identifica la edición exacta, así que no necesita freno. Se pide de una vez
+// para no gastar una llamada por obra en algo que cubre poco.
+const paginasPorIsbn = new Map()
+const isbnsTanda = [...new Set(tanda.map((e) => e.isbn13).filter(Boolean))]
+for (let i = 0; i < isbnsTanda.length; i += 40) {
+  const lote = isbnsTanda.slice(i, i + 40)
+  try {
+    const res = await fetch(
+      `https://openlibrary.org/api/books?bibkeys=${lote.map((n) => `ISBN:${n}`).join(',')}&format=json&jscmd=data`,
+      { headers: { 'User-Agent': UA_OPEN_LIBRARY } }
+    )
+    if (!res.ok) continue
+    const data = await res.json()
+    for (const n of lote) {
+      const p = data[`ISBN:${n}`]?.number_of_pages
+      if (typeof p === 'number' && p > 0) paginasPorIsbn.set(n, p)
+    }
+  } catch {
+    // Open Library caída o lenta: no es motivo para abortar, Google ya ha
+    // hecho lo suyo y esta es la reserva.
+  }
+  await new Promise((r) => setTimeout(r, 1200))
+}
+if (isbnsTanda.length > 0) {
+  console.log(`Open Library por ISBN: conoce ${paginasPorIsbn.size} de ${isbnsTanda.length}.`)
+}
+
 console.log(`${candidatas.length} ediciones sin páginas${todas ? '' : ' de obras que alguien tiene'}.`)
 if (tanda.length < candidatas.length) console.log(`Se van a mirar ${tanda.length} (--limite).`)
 console.log(escribir ? 'Modo escritura.' : 'Ensayo: no se escribe nada. Añade --escribir para hacerlo.')
@@ -112,6 +186,9 @@ let sinDato = 0
 let rechazadas = 0
 let fallos = 0
 let sinNadaQuePreguntar = 0
+let deOpenLibrary = 0
+let frenadas = 0
+let googleCaido = 0
 
 for (const [i, ed] of tanda.entries()) {
   // El respiro va AQUÍ, antes de preguntar, y no al final del camino feliz,
@@ -130,26 +207,56 @@ for (const [i, ed] of tanda.entries()) {
   }
 
   let pages = null
+  let fuente = 'Google'
   try {
     pages = await paginasDeGoogle({ isbn: ed.isbn13, volumen })
   } catch (e) {
-    fallos++
-    console.log(`  ! ${titulo}: ${e.message}`)
-    continue
+    // Que Google falle NO termina la vuelta: para eso está la reserva. Antes
+    // hacía `continue` aquí, y con la cuota diaria agotada (1000 llamadas) se
+    // perdieron 43 obras que Open Library sí tenía. Se anota y se sigue.
+    googleCaido++
+    if (googleCaido === 1) console.log(`  · Google no contesta (${e.message}); se tira de Open Library.`)
+  }
+
+  // Reserva 1: Open Library por ISBN, ya pedida en lote arriba.
+  if (pages == null && ed.isbn13 && paginasPorIsbn.has(ed.isbn13)) {
+    pages = paginasPorIsbn.get(ed.isbn13)
+    fuente = 'Open Library (ISBN)'
+  }
+
+  // Reserva 2: su buscador, con el freno de la cabecera.
+  if (pages == null) {
+    const autor = (ed.works.work_contributors ?? [])
+      .slice()
+      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+      .map((wc) => wc.persons?.name)
+      .find(Boolean)
+    const hallado = await buscarEnOpenLibrary(titulo, autor)
+    if (hallado?.frenado) {
+      frenadas++
+      console.log(`  ⊘ ${titulo}: Open Library devuelve "${hallado.titulo}" — no es el mismo libro, se descarta`)
+    } else if (hallado) {
+      pages = hallado.pages
+      fuente = 'Open Library (buscador)'
+    }
   }
 
   if (pages == null) {
     sinDato++
     continue
   }
-  if (pages < 8 || pages > 10000) {
+  const minimo = minimoSegunGenero(ed.works.work_genres)
+  if (pages < minimo || pages > 10000) {
     rechazadas++
-    console.log(`  – ${titulo}: ${pages} páginas, no parece un libro`)
+    console.log(`  – ${titulo}: ${pages} páginas, no parece un libro (mínimo ${minimo} por su categoría)`)
     continue
   }
 
-  console.log(`  ✓ ${titulo}: ${pages} páginas`)
+  console.log(`  ✓ ${titulo}: ${pages} páginas${fuente === 'Google' ? '' : ` · ${fuente}`}`)
   conPaginas++
+  // Se cuenta AQUÍ y no al obtener el dato: en medio está el filtro de
+  // sanidad, y una obra descartada por él no debe figurar como rellenada.
+  if (fuente !== 'Google') deOpenLibrary++
 
   if (escribir) {
     const { error: errUpd } = await db.from('editions').update({ pages }).eq('id', ed.id)
@@ -164,10 +271,13 @@ for (const [i, ed] of tanda.entries()) {
 }
 
 console.log('')
-console.log(`Con páginas: ${conPaginas} · Google no las da: ${sinDato} · descartadas por absurdas: ${rechazadas} · sin ISBN ni id de Google: ${sinNadaQuePreguntar} · fallos: ${fallos}`)
+console.log(`Con páginas: ${conPaginas} (${deOpenLibrary} de ellas por Open Library) · sin dato en ninguna fuente: ${sinDato} · descartadas por absurdas: ${rechazadas} · frenadas por no ser el mismo libro: ${frenadas} · sin ISBN ni id de Google: ${sinNadaQuePreguntar} · fallos: ${fallos}`)
 const preguntadas = conPaginas + sinDato + rechazadas
 if (preguntadas > 0) {
   console.log(`Cobertura: ${Math.round((100 * conPaginas) / preguntadas)} % de las que se han podido preguntar.`)
+}
+if (googleCaido > 0) {
+  console.log(`Google no contestó en ${googleCaido} de ellas (cuota diaria: 1000). Esas fueron solo a Open Library; vuelve a pasarlo mañana para completarlas.`)
 }
 if (!escribir) console.log('No se ha escrito nada (ensayo).')
 
@@ -202,4 +312,69 @@ async function pedir(url, reintento = false) {
     return null
   }
   return res.json()
+}
+
+// El buscador de Open Library, que agrupa por obra y da la mediana de páginas
+// de sus ediciones. Devuelve { pages } si pasa el freno, { frenado: true } si
+// encuentra algo que no es el mismo libro, y null si no encuentra nada.
+async function buscarEnOpenLibrary(titulo, autor) {
+  // Se recorta lo que va tras "/", "(" o ":": el catálogo guarda títulos como
+  // "Un mundo sin fin / World Without End" y el buscador no los reconoce.
+  const limpio = titulo.replace(/\s*[/(:].*$/, '').slice(0, 60).trim()
+  if (limpio.length < 3) return null
+
+  const q = new URLSearchParams({
+    title: limpio,
+    ...(autor ? { author: autor } : {}),
+    fields: 'title,author_name,number_of_pages_median',
+    limit: '1',
+  })
+
+  let d
+  try {
+    const res = await fetch(`https://openlibrary.org/search.json?${q}`, {
+      headers: { 'User-Agent': UA_OPEN_LIBRARY },
+    })
+    if (!res.ok) return null
+    d = await res.json()
+  } catch {
+    return null
+  }
+
+  const hit = d.docs?.[0]
+  if (!hit?.number_of_pages_median) return null
+
+  // EL FRENO. Uno de los dos títulos tiene que contener al otro una vez
+  // normalizados (acentos y signos fuera), que es lo que separa "El señor de
+  // los anillos — La comunidad del anillo" —el mismo libro con más detrás— de
+  // "El delicioso cuaderno de actividades", que es otra cosa del mismo autor.
+  const a = normalizarTitulo(limpio)
+  const b = normalizarTitulo(hit.title ?? '')
+  if (!a || !b || (!b.includes(a) && !a.includes(b))) {
+    return { frenado: true, titulo: hit.title ?? '(sin título)' }
+  }
+
+  // Y el autor, cuando lo tenemos por los dos lados. Basta que compartan UNA
+  // palabra larga del nombre, no la última: los dos catálogos escriben los
+  // nombres de maneras distintas ("J.R.R. Tolkien" / "John Ronald Reuel
+  // Tolkien") y en español el apellido de verdad no siempre va al final —
+  // frenó en falso "El Buscón" porque el nuestro dice "Francisco Gómez de
+  // Quevedo y Villegas" y el suyo "Francisco de Quevedo": comparando solo la
+  // última palabra salían "villegas" contra "quevedo".
+  if (autor && hit.author_name?.length) {
+    const partes = normalizarTitulo(autor).split(' ').filter((w) => w.length > 3)
+    const suyos = hit.author_name.map((n) => normalizarTitulo(n))
+    const coincide = partes.some((w) => suyos.some((n) => n.split(' ').includes(w)))
+    if (partes.length > 0 && !coincide) {
+      return { frenado: true, titulo: `${hit.title} — de ${hit.author_name[0]}` }
+    }
+  }
+
+  return { pages: hit.number_of_pages_median }
+}
+
+
+function minimoSegunGenero(workGenres) {
+  const slugs = (workGenres ?? []).map((wg) => wg.genres?.slug).filter(Boolean)
+  return slugs.some((s) => GENEROS_CORTOS.has(s)) ? 8 : 50
 }
