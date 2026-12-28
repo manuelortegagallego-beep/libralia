@@ -207,7 +207,7 @@ export function BotonPrincipal({
 // marco) y necesita las mismas pestañas.
 export function Tabs({ tabs }: { tabs: Tab[] }) {
   return (
-    <div className="-mx-[22px] flex gap-[7px] overflow-x-auto px-[22px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="-mx-[22px] flex gap-[7px] overflow-x-auto overscroll-x-contain px-[22px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {tabs.map((tab) => (
         <Link
           key={tab.href}

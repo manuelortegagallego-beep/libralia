@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BOTON_MODAL, BOTON_TARJETA } from "./botones";
+import { BOTON_MODAL, BOTON_TARJETA, PULSABLE } from "./botones";
 import { BotonEnvio, EnlaceAccion } from "./boton-accion";
 import { ModalLibro } from "./modal-libro";
 import { PortadaGrande } from "./portada-grande";
@@ -35,7 +35,10 @@ export function Carrusel({ children }: { children: ReactNode }) {
     // tarjeta sirve en un carrusel (104 px clavados, lo que no cabe se sale)
     // y en una rejilla (el ancho lo da la columna). `flex-none` es lo que
     // impide que se aprieten al no caber.
-    <ul className="-mx-[22px] flex snap-x gap-[10px] overflow-x-auto scroll-pl-[22px] px-[22px] pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>li]:w-[104px] [&>li]:flex-none [&>li]:snap-start">
+    // `overscroll-x-contain`: en WebKit, un scroller que llega al borde
+    // físico de la pantalla puede encadenar su desplazamiento al documento, y
+    // entonces la página entera se va de lado (ver globals.css).
+    <ul className="-mx-[22px] flex snap-x gap-[10px] overflow-x-auto overscroll-x-contain scroll-pl-[22px] px-[22px] pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>li]:w-[104px] [&>li]:flex-none [&>li]:snap-start">
       {children}
     </ul>
   );
@@ -74,6 +77,7 @@ export function TarjetaLibro({
   conModal = false,
   isbn13,
   textoCompra,
+  alPulsar,
 }: {
   // El ancla a la que se vuelve tras guardar, cuando la pantalla la pasa en
   // `?volver=` (CLAUDE.md §12). En un carrusel el salto también es horizontal.
@@ -112,6 +116,10 @@ export function TarjetaLibro({
   // ISBN solo afina la búsqueda: sin él se busca por título y autor.
   isbn13?: string | null;
   textoCompra?: string;
+  // La tercera forma de disparo, y la menos frecuente: en /buscar la tarjeta
+  // no navega ni abre el modal, sino que despliega ahí mismo el formulario de
+  // alta (CLAUDE.md §5.2). Gana a `conModal` y al enlace.
+  alPulsar?: () => void;
 }) {
   const cuerpo = (
     <span className="flex min-w-0 flex-col gap-[5px]">
@@ -132,7 +140,15 @@ export function TarjetaLibro({
     // título o una reseña ocupen más que otros.
     <li id={id} className="flex min-w-0 flex-col gap-[7px]">
       {encima}
-      {conModal && workId ? (
+      {alPulsar ? (
+        <button
+          type="button"
+          onClick={alPulsar}
+          className={`w-full text-left transition ${PULSABLE} hover:opacity-80`}
+        >
+          {cuerpo}
+        </button>
+      ) : conModal && workId ? (
         <ModalLibro
           workId={workId}
           titulo={titulo}

@@ -17,7 +17,7 @@ import { normalizarTitulo } from "@/lib/sugerencias";
 import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
 import { IconoBuscar } from "@/components/iconos";
 import { IrAlAncla } from "@/components/ir-al-ancla";
-import { FilaResultado } from "./resultado";
+import { FilaResultado, ListaResultados } from "./resultado";
 
 export const instant = false;
 
@@ -225,7 +225,7 @@ async function Resultados({ searchParams }: Props) {
           es lo que antes solo se descubría entrando en la ficha. */}
       {total > 0 && (
         <section className="flex flex-col gap-3">
-          <ul className="flex flex-col divide-y divide-[#F3F4F6] rounded-2xl border border-[#F3F4F6] px-[11px]">
+          <ListaResultados>
             {/* Dentro de la lista: fuera de aquí el <li> del ancla todavía
                 no existe y el navegador no tiene a dónde saltar. */}
             <IrAlAncla />
@@ -237,13 +237,7 @@ async function Resultados({ searchParams }: Props) {
                 portada={portadas.get(obra.id) ?? null}
                 titulo={obra.title_es || obra.original_title}
                 autor={autores.get(obra.id) ?? null}
-                tercera={
-                  obra.first_year ? (
-                    <span className="truncate text-[11px] leading-[13px] text-[#9CA3AF]">
-                      {obra.first_year}
-                    </span>
-                  ) : undefined
-                }
+                tercera={obra.first_year || undefined}
                 yaLoTengo={yaTengo.has(obra.id)}
                 yaTienes={yaTienesParecido(obra.title_es || obra.original_title, obra.id)}
                 campos={<input type="hidden" name="work_id" value={obra.id} />}
@@ -268,11 +262,7 @@ async function Resultados({ searchParams }: Props) {
                 portada={libro.coverUrl ?? null}
                 titulo={libro.title}
                 autor={libro.authors.join(", ") || null}
-                tercera={
-                  <span className="truncate text-[11px] leading-[13px] text-[#9CA3AF]">
-                    {[libro.publisher, libro.year].filter(Boolean).join(" · ")}
-                  </span>
-                }
+                tercera={[libro.publisher, libro.year].filter(Boolean).join(" · ") || undefined}
                 yaLoTengo={false}
                 yaTienes={yaTienesParecido(libro.title)}
                 campos={<CamposCatalogo libro={libro} />}
@@ -282,7 +272,7 @@ async function Resultados({ searchParams }: Props) {
                 estadoInicial={estadoInicial}
               />
             ))}
-          </ul>
+          </ListaResultados>
 
           {/* Solo cuando Google ha llenado el cupo: si ha devuelto menos de
               los que se le pidieron, es que no hay más que enseñar. El enlace

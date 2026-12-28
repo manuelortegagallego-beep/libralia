@@ -16,6 +16,37 @@ html {
   color-scheme: light;
 }
 
+/* NADA PUEDE ENSANCHAR LA PÁGINA A LO ANCHO (28-12-2026).
+ *
+ * Visto en un iPhone, y solo en Inicio: la app aparecía más ancha que la
+ * pantalla, con scroll lateral, y la barra inferior se cortaba — "Contactos"
+ * quedaba fuera, a la derecha. Los dos síntomas son UNO: en iOS, cuando el
+ * documento desborda en horizontal, el viewport de maquetación se ensancha
+ * con él, y un elemento `position: fixed` —que es la barra— se dimensiona
+ * contra ese viewport ensanchado y no contra la pantalla. De ahí que la barra
+ * también "desaparezca" al desplazarse.
+ *
+ * Inicio es la única pantalla con scrollers horizontales de verdad (los
+ * cuatro carruseles, que además van a sangre con `-mx-[22px]`), y en WebKit
+ * un scroller que llega al borde físico puede encadenar su desplazamiento al
+ * documento. `overscroll-behavior-x: contain` lo corta en cada carrusel, y
+ * esto es el cinturón: el documento no puede desplazarse a lo ancho, venga de
+ * donde venga.
+ *
+ * `clip` y NO `hidden`: `overflow: hidden` convierte el elemento en un
+ * contenedor de desplazamiento, lo que rompe `position: sticky` dentro y, en
+ * el <html>, arrastra el comportamiento al <body>. `clip` solo recorta.
+ *
+ * NO SE REPRODUJO EN CHROMIUM —ni en local ni en producción, con el iPhone
+ * emulado—, así que esto es una defensa razonada, no un arreglo medido. Si
+ * reaparece, el siguiente sospechoso es `viewport-fit=cover` (layout.tsx),
+ * que se añadió el 22-12-2026 sabiendo que era la parte menos segura de aquel
+ * arreglo y que es lo único que toca el ancho del viewport en iOS. */
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
