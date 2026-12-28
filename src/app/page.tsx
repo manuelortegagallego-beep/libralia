@@ -19,6 +19,7 @@ import {
 import { InstalarApp } from "@/components/instalar-app";
 import { BotonInvitar } from "@/components/boton-invitar";
 import { IrAlAncla } from "@/components/ir-al-ancla";
+import { Estrellas } from "@/components/iconos";
 import { LogoLibro } from "@/components/logo-libro";
 import { BotonGoogle } from "@/components/boton-google";
 import {
@@ -278,7 +279,7 @@ async function Contenido() {
             <Carrusel>
               {leidos.map((sesion) => {
                 const obra = sesion.user_books?.works ?? null;
-                const pie = pieDeLectura(sesion);
+                const fecha = fechaDeLectura(sesion);
                 return (
                   <TarjetaLibro
                     key={sesion.id}
@@ -286,7 +287,16 @@ async function Contenido() {
                     portada={portadaDe(obra)}
                     titulo={tituloDe(obra)}
                     autor={autorDe(obra)}
-                    pie={pie ? <PieTarjeta>{pie}</PieTarjeta> : undefined}
+                    pie={
+                      sesion.rating || fecha ? (
+                        <>
+                          {sesion.rating ? (
+                            <Estrellas valor={sesion.rating} tam={11} etiqueta={false} />
+                          ) : null}
+                          {fecha ? <PieTarjeta>{fecha}</PieTarjeta> : null}
+                        </>
+                      ) : undefined
+                    }
                   />
                 );
               })}
@@ -471,21 +481,18 @@ function tituloDe(obra: Obra | null): string {
 // en "27 de dicie…", que no dice ni el mes. Una lectura sin fecha ni nota
 // devuelve cadena vacía, y entonces la tarjeta no pinta el pie en vez de
 // dejar una línea en blanco que descuadraría la fila.
-function pieDeLectura(sesion: Terminada): string {
-  const partes: string[] = [];
-  if (sesion.finished_on) {
-    partes.push(
-      new Date(`${sesion.finished_on}T00:00:00`).toLocaleDateString("es-ES", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    );
-  }
-  if (sesion.rating) {
-    partes.push(`${sesion.rating.toFixed(1).replace(".", ",")} / 5`);
-  }
-  return partes.join(" · ");
+// Solo la FECHA. La valoración salía aquí como texto ("4,5 / 5") y desde el
+// 28-12-2026 se pinta con estrellas, como en el resto de la app: el número
+// suelto obligaba a traducirlo mentalmente y además competía con la fecha por
+// los 104 px de la tarjeta. El valor exacto no se pierde: <Estrellas> lo
+// sigue diciendo en un `sr-only` para quien use lector de pantalla.
+function fechaDeLectura(sesion: Terminada): string | null {
+  if (!sesion.finished_on) return null;
+  return new Date(`${sesion.finished_on}T00:00:00`).toLocaleDateString("es-ES", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function Bienvenida() {

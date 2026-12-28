@@ -2,29 +2,28 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { BotonPrincipal, EstadoVacio } from "@/components/pantalla";
-import { FilaLibro } from "@/components/fila-libro";
-import { BOTON_ACCION_LIBRO } from "@/components/botones";
-import { BotonEnvio, EnlaceAccion } from "@/components/boton-accion";
-import { actualizarEstado } from "@/lib/libros-actions";
+import {
+  AccionesTarjeta,
+  PieTarjeta,
+  RejillaLibros,
+  TarjetaLibro,
+} from "@/components/tarjeta-libro";
 import { buscarPortadas } from "@/lib/actividad";
 import { obrasEnMiBiblioteca } from "@/lib/reacciones";
 import { idsDeMisContactos, librosMasLeidosPorContactos } from "@/lib/lecturas-contactos";
 
-// Mismo botón que en las tarjetas de Actividad: los dos llevan el libro a TU
-// biblioteca por las acciones de siempre, así que pasan por la pantalla de
-// compartir y ninguno sale si ya lo tienes.
+// Mismos botones que en las tarjetas de la portada: los dos llevan el libro a
+// TU biblioteca por las acciones de siempre, y ninguno sale si ya lo tienes.
 
-// A dónde vuelven "Lo he leído" y "Me lo apunto". Va codificado porque viaja
-// dentro de un parámetro de la URL.
+// A dónde vuelven "Lo he leído" y "Me lo apunto".
 //
 // SIN ANCLA, al revés que en Actividad y en la estantería de un contacto:
-// aquí son cinco filas en una pantalla corta y no hay sitio donde perderse,
-// y sobre todo un destino que solo se diferencia de la URL actual en el
-// `#hash` no provoca petición nueva —el navegador se limita a mover el
+// aquí son nueve tarjetas en una pantalla corta y no hay sitio donde
+// perderse, y sobre todo un destino que solo se diferencia de la URL actual
+// en el `#hash` no provoca petición nueva —el navegador se limita a mover el
 // scroll—, así que la lista seguía ofreciendo "Me lo apunto" sobre un libro
 // que ya era tuyo. Volviendo a la misma URL exacta, sí se vuelve a pintar.
 const RUTA_VOLVER = "/contactos?tab=lecturas";
-const VOLVER = encodeURIComponent(RUTA_VOLVER);
 
 // Lo que más leen tus contactos.
 //
@@ -83,52 +82,45 @@ export async function LecturasDeContactos() {
         Lo que más leen tus contactos
       </h2>
 
-      <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
-        {libros.map((libro, i) => {
+      <RejillaLibros>
+        {libros.map((libro) => {
           const portada = portadas.get(libro.workId) ?? null;
           return (
-            <li
+            <TarjetaLibro
               key={libro.workId}
               id={libro.workId}
-              className={`py-[11px] ${i > 0 ? "border-t border-[#F3F4F6]" : ""}`}
-            >
-              <FilaLibro
-                href={`/libros/${libro.workId}`}
-                portada={portada}
-                titulo={libro.titulo}
-                autor={libro.autor}
-                extra={
-                  <p className="text-[11px] font-semibold leading-[14px] text-[#5B3FE0]">
-                    {libro.cuantos === 1
-                      ? "1 contacto lo ha leído"
-                      : `${libro.cuantos} contactos lo han leído`}
-                  </p>
-                }
-                acciones={
-                  yaTengo.has(libro.workId) ? undefined : (
-                    <>
-                      {/* Los dos vuelven aquí, no a la ficha del libro: se
-                          está recorriendo una lista y sacar de ella a quien
-                          añade un libro obliga a buscar otra vez dónde iba. */}
-                      <EnlaceAccion
-                        href={`/libros/${libro.workId}/leido?volver=${VOLVER}`}
-                        className={BOTON_ACCION_LIBRO}
-                      >
-                        Lo he leído
-                      </EnlaceAccion>
-                      <form action={actualizarEstado.bind(null, libro.workId)}>
-                        <input type="hidden" name="estado" value="lo_quiero" />
-                        <input type="hidden" name="volver" value={RUTA_VOLVER} />
-                        <BotonEnvio className={BOTON_ACCION_LIBRO}>Me lo apunto</BotonEnvio>
-                      </form>
-                    </>
-                  )
-                }
-              />
-            </li>
+              href={`/libros/${libro.workId}`}
+              portada={portada}
+              titulo={libro.titulo}
+              autor={libro.autor}
+              // El recuento, a secas. "3 contactos lo han leído" no cabe en
+              // 104 px y se recortaría justo donde está el dato; el titular
+              // de la sección ya dice de qué va.
+              pie={
+                <PieTarjeta>
+                  {libro.cuantos === 1 ? "1 contacto" : `${libro.cuantos} contactos`}
+                </PieTarjeta>
+              }
+              // Los dos vuelven aquí, no a la ficha del libro: se está
+              // recorriendo una lista y sacar de ella a quien añade un libro
+              // obliga a buscar otra vez dónde iba.
+              //
+              // SIN `aviso`, a propósito: detrás de esta tarjeta no hay el
+              // evento de nadie sino un recuento de varias personas, así que
+              // no hay a quién notificar (CLAUDE.md §4.15).
+              acciones={
+                yaTengo.has(libro.workId) ? undefined : (
+                  <AccionesTarjeta
+                    workId={libro.workId}
+                    titulo={libro.titulo}
+                    volver={RUTA_VOLVER}
+                  />
+                )
+              }
+            />
           );
         })}
-      </ul>
+      </RejillaLibros>
     </>
   );
 }

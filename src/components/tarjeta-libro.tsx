@@ -29,9 +29,31 @@ import { actualizarEstado } from "@/lib/libros-actions";
 // pestañas de <Pantalla>, barra de scroll escondida incluida.
 export function Carrusel({ children }: { children: ReactNode }) {
   return (
-    <ul className="-mx-[22px] flex snap-x gap-[10px] overflow-x-auto scroll-pl-[22px] px-[22px] pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    // El ancho de la tarjeta lo pone AQUI, no <TarjetaLibro>, porque la misma
+    // tarjeta sirve en un carrusel (104 px clavados, lo que no cabe se sale)
+    // y en una rejilla (el ancho lo da la columna). `flex-none` es lo que
+    // impide que se aprieten al no caber.
+    <ul className="-mx-[22px] flex snap-x gap-[10px] overflow-x-auto scroll-pl-[22px] px-[22px] pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>li]:w-[104px] [&>li]:flex-none [&>li]:snap-start">
       {children}
     </ul>
+  );
+}
+
+// Las mismas tarjetas, pero en rejilla de tres por fila (28-12-2026). Es lo
+// que usan Biblioteca, "Sus lecturas" de Contactos y la estantería de un
+// contacto: listas que se recorren enteras, donde un carrusel obligaría a
+// arrastrar de lado para ver lo que ya está en pantalla.
+//
+// Tres columnas FIJAS, no `auto-fill`: a 390 px son 104 px por tarjeta, que
+// es la medida de la portada en el resto de la app, y mantenerla igual es lo
+// que hace que un libro se vea del mismo tamaño en todas partes.
+//
+// `items-stretch` (el de serie en grid) estira los <li> a la altura del más
+// alto de su fila, y el `mt-auto` de las acciones los pega abajo: así los
+// botones quedan alineados aunque un título ocupe más que otro.
+export function RejillaLibros({ children }: { children: ReactNode }) {
+  return (
+    <ul className="grid grid-cols-3 gap-x-[10px] gap-y-[18px]">{children}</ul>
   );
 }
 
@@ -42,9 +64,21 @@ export function Carrusel({ children }: { children: ReactNode }) {
 // rectángulo blanco en mitad del carrusel. Así, si la imagen no llega, debajo
 // queda el mismo icono que cuando no hay portada — y sin JavaScript, que para
 // un `onError` habría que convertir la tarjeta en componente de cliente.
-export function PortadaGrande({ url }: { url?: string | null }) {
+export function PortadaGrande({
+  url,
+  // Por defecto mide 104x146 fijo, que es lo que necesitan el carrusel, la
+  // tarjeta de Actividad y <FilaDestacada>. En una REJILLA el ancho lo manda
+  // la columna, así que ahí se pasa `aspect-[104/146] w-full` y la portada
+  // crece con ella sin deformarse.
+  className = "h-[146px] w-[104px]",
+}: {
+  url?: string | null;
+  className?: string;
+}) {
   return (
-    <div className="relative flex h-[146px] w-[104px] items-center justify-center overflow-hidden rounded-[8px] bg-[#EDE7FB] text-[#5B3FE0]">
+    <div
+      className={`relative flex items-center justify-center overflow-hidden rounded-[8px] bg-[#EDE7FB] text-[#5B3FE0] ${className}`}
+    >
       <IconoLibro className="h-8 w-8" />
       {url && (
         <ImagenPortada
@@ -90,10 +124,10 @@ export function TarjetaLibro({
     // no cabe se sale, no se aprieta. `items-stretch` del contenedor estira
     // todos los <li> a la altura del más alto, y `mt-auto` pega los botones
     // abajo, así que quedan alineados aunque un título ocupe más o menos.
-    <li id={id} className="flex w-[104px] flex-none snap-start flex-col gap-[7px]">
+    <li id={id} className="flex min-w-0 flex-col gap-[7px]">
       {encima}
-      <Link href={href} className="flex flex-col gap-[5px] transition hover:opacity-80">
-        <PortadaGrande url={portada} />
+      <Link href={href} className="flex min-w-0 flex-col gap-[5px] transition hover:opacity-80">
+        <PortadaGrande url={portada} className="aspect-[104/146] w-full" />
         <p className="truncate text-[12px] font-bold leading-[15px] text-[#2B2440]">
           {titulo}
         </p>

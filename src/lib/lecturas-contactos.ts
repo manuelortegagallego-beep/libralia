@@ -52,7 +52,9 @@ export async function idsDeMisContactos(
 export async function librosMasLeidosPorContactos(
   supabase: SupabaseClient,
   contactos: string[],
-  cuantos = 5
+  // Nueve, no cinco (28-12-2026): desde que se pintan en rejilla de tres son
+  // tres filas justas, y cinco dejaban la última a medias.
+  cuantos = 9
 ): Promise<LibroDeContactos[]> {
   if (contactos.length === 0) return [];
 

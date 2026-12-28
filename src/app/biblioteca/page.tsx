@@ -5,9 +5,9 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { describeEstado, clasesEstado } from "@/lib/estado-lectura";
 import { BotonPrincipal, EstadoVacio, Pantalla, type Tab } from "@/components/pantalla";
-import { FilaLibro } from "@/components/fila-libro";
+import { PieTarjeta, RejillaLibros, TarjetaLibro } from "@/components/tarjeta-libro";
 import { BotonComprar, NotaAfiliado } from "@/components/boton-comprar";
-import { IconoMas } from "@/components/iconos";
+import { Estrellas, IconoMas } from "@/components/iconos";
 
 // La biblioteca es siempre la del usuario que la ve: nunca es estática.
 export const instant = false;
@@ -117,6 +117,12 @@ type Fila = {
     work_genres: { position: number; genres: { name_es: string } | null }[];
     work_contributors: Contribuidor[];
   } | null;
+  // Para pintar las estrellas (28-12-2026). La valoración es de la LECTURA,
+  // no del libro (CLAUDE.md §3), así que de una relectura vale la nota más
+  // alta: quedarse con la última castigaría una relectura floja de algo que
+  // encantó. Mismo criterio que "Mis libros favoritos" y que la estantería
+  // de un contacto.
+  reading_sessions: { rating: number | null }[];
 };
 
 async function Lista({ searchParams }: Props) {
@@ -136,7 +142,7 @@ async function Lista({ searchParams }: Props) {
   let query = supabase
     .from("user_books")
     .select(
-      "id, reading_status, ownership, created_at, works ( id, original_title, title_es, first_year, editions ( cover_url, isbn13 ), work_genres ( position, genres ( name_es ) ), work_contributors ( role, position, persons ( name ) ) )"
+      "id, reading_status, ownership, created_at, reading_sessions ( rating ), works ( id, original_title, title_es, first_year, editions ( cover_url, isbn13 ), work_genres ( position, genres ( name_es ) ), work_contributors ( role, position, persons ( name ) ) )"
     )
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
@@ -195,74 +201,67 @@ async function Lista({ searchParams }: Props) {
         {libros.length === 1 ? "1 libro" : `${libros.length} libros`}
       </p>
 
-      {/* Una sola tarjeta con separadores, no una tarjeta por libro: con
-          listas largas el borde repetido partía la página en cajitas. */}
-      <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
-        {libros.map((libro, indice) => {
+      {/* REJILLA DE TRES, no una lista (28-12-2026). Es el mismo diseño que
+          "Últimos leídos" de Inicio: la portada manda, porque es lo que
+          identifica un libro de un vistazo, y a 50x70 no se veía. En una
+          pantalla se recorre entera, así que es rejilla y no carrusel. */}
+      <RejillaLibros>
+        {libros.map((libro) => {
           const autor = (libro.works?.work_contributors ?? [])
             .filter((c) => c.role === "author")
             .sort((a, b) => a.position - b.position)[0]?.persons?.name;
           const portada = libro.works?.editions?.find((e) => e.cover_url)?.cover_url;
           const estadoLabel = describeEstado(libro);
-          // Se enseña la PRINCIPAL, que es la de `position` más baja
-          // (27-12-2026). Antes era `.find(...)`, o sea la primera que
-          // llegara: con varias categorías salía una al azar, y podía ser la
-          // menos representativa del libro.
-          const categoria = [...(libro.works?.work_genres ?? [])]
-            .filter((wg) => wg.genres)
-            .sort((a, b) => a.position - b.position)[0]?.genres?.name_es;
+          // De una relectura vale la nota más alta: ver el tipo `Fila`.
+          const notas = (libro.reading_sessions ?? [])
+            .map((s) => s.rating)
+            .filter((r): r is number => typeof r === "number");
+          const mejorNota = notas.length ? Math.max(...notas) : null;
 
           return (
-            <li
+            <TarjetaLibro
               key={libro.id}
-              className={`py-[9px] ${indice > 0 ? "border-t border-[#F3F4F6]" : ""}`}
-            >
-              <FilaLibro
-                href={`/libros/${libro.works?.id}`}
-                portada={portada}
-                titulo={libro.works?.title_es || libro.works?.original_title}
-                autor={[autor || "Autor desconocido", libro.works?.first_year]
-                  .filter(Boolean)
-                  .join(" · ")}
-                // La categoría y el estado bajan a la tercera línea: la
-                // derecha de la fila es ahora el sitio de los botones en todos
-                // los listados, y aquí no hay ninguno. De paso la fila entera
-                // vuelve a ser clicable, incluido el chip.
-                extra={
-                  <div className="flex flex-wrap items-center gap-[5px]">
-                    {categoria && (
-                      <span className="rounded-full bg-[#F3F4F6] px-2 py-[3px] text-[10px] font-semibold leading-[13px] text-[#6B7280]">
-                        {categoria}
-                      </span>
-                    )}
-                    <span className={clasesEstado(estadoLabel)}>{estadoLabel}</span>
-                  </div>
-                }
-                // Solo en "Los quiero": es la lista de lo que te apetece y no
-                // tienes, o sea la unica donde comprar es el paso siguiente.
-                // En "Pendientes" ya lo tienes, y en "Mis lecturas" lo has
-                // leido: ahi el boton seria una invitacion a comprar algo que
-                // ya es tuyo.
-                //
-                // Va en `debajo` y no en `acciones`: a lo ancho, por lo que
-                // explica src/components/boton-comprar.tsx.
-                debajo={
-                  actual === "quiero" ? (
-                    <BotonComprar
-                      datos={{
-                        isbn13: libro.works?.editions?.find((e) => e.isbn13)?.isbn13,
-                        titulo: libro.works?.title_es || libro.works?.original_title,
-                        autor,
-                      }}
-                      texto="Regálatelo"
-                    />
-                  ) : undefined
-                }
-              />
-            </li>
+              href={`/libros/${libro.works?.id}`}
+              portada={portada}
+              titulo={libro.works?.title_es || libro.works?.original_title || "Sin título"}
+              autor={autor}
+              // EL CHIP DE ESTADO SE CAYÓ, salvo dos casos. "Leído",
+              // "Pendiente" y "Lo quiero" repetían el nombre de la pestaña en
+              // la que ya estás, así que no decían nada. "Leyendo" y
+              // "Abandonado" SÍ se quedan: la pestaña "Mis lecturas" mezcla
+              // los tres y sin el chip no habría forma de distinguirlos. Es
+              // la misma regla que ya regía en la estantería de un contacto.
+              //
+              // En su sitio van las estrellas, que es lo que de verdad
+              // distingue un libro leído de otro.
+              pie={
+                mejorNota !== null ? (
+                  <Estrellas valor={mejorNota} tam={11} etiqueta={false} />
+                ) : estadoLabel === "Leyendo" || estadoLabel === "Abandonado" ? (
+                  <span className={`w-fit ${clasesEstado(estadoLabel)}`}>{estadoLabel}</span>
+                ) : libro.works?.first_year ? (
+                  <PieTarjeta>{libro.works.first_year}</PieTarjeta>
+                ) : undefined
+              }
+              // Solo en "Los quiero": es la lista de lo que te apetece y no
+              // tienes, o sea la única donde comprar es el paso siguiente.
+              acciones={
+                actual === "quiero" ? (
+                  <BotonComprar
+                    datos={{
+                      isbn13: libro.works?.editions?.find((e) => e.isbn13)?.isbn13,
+                      titulo: libro.works?.title_es || libro.works?.original_title,
+                      autor,
+                    }}
+                    texto="Regálatelo"
+                    variante="tarjeta"
+                  />
+                ) : undefined
+              }
+            />
           );
         })}
-      </ul>
+      </RejillaLibros>
 
       {/* La nota va una vez al pie, no en cada fila: tiene que leerse antes de
           pulsar, pero repetida veinte veces seria ruido. */}

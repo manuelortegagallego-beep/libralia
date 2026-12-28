@@ -13,11 +13,13 @@ import {
 } from "@/lib/contactos-actions";
 import { IconoMensaje } from "@/components/iconos";
 import { AccionesContacto } from "./acciones-contacto";
-import { actualizarEstado } from "@/lib/libros-actions";
 import { Estrellas } from "@/components/iconos";
-import { BOTON_ACCION_LIBRO } from "@/components/botones";
-import { BotonEnvio, EnlaceAccion } from "@/components/boton-accion";
-import { FilaLibro } from "@/components/fila-libro";
+import { BotonEnvio } from "@/components/boton-accion";
+import {
+  AccionesTarjeta,
+  RejillaLibros,
+  TarjetaLibro,
+} from "@/components/tarjeta-libro";
 import { BotonComprar, NotaAfiliado } from "@/components/boton-comprar";
 import { IrAlAncla } from "@/components/ir-al-ancla";
 import { Avatar } from "@/components/avatar";
@@ -372,11 +374,11 @@ async function Contenido({
         ) : visibles.length === 0 ? (
           <p className="text-gray-500">{seccion.vacio}</p>
         ) : (
-          <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
+          <RejillaLibros>
             {/* Sin esto se vuelve de guardar al principio de la lista: el
                 ancla llega antes de que el <Suspense> haya pintado la fila. */}
             <IrAlAncla />
-            {visibles.map((libro, indice) => {
+            {visibles.map((libro) => {
               const estadoLabel = describeEstado(libro);
               const portada = libro.works?.editions?.find((e) => e.cover_url)?.cover_url;
               // Solo el primer autor: aquí se mira de pasada, no es la ficha.
@@ -401,76 +403,54 @@ async function Contenido({
               const mejorNota = notas.length ? Math.max(...notas) : null;
               const volver = `${rutaBase}#libro-${workId}`;
               return (
-                <li
+                <TarjetaLibro
                   key={libro.id}
                   id={`libro-${workId}`}
-                  className={`scroll-mt-4 py-[11px] ${
-                    indice > 0 ? "border-t border-[#F3F4F6]" : ""
-                  }`}
-                >
-                  <FilaLibro
-                    href={`/libros/${workId}`}
-                    portada={portada}
-                    titulo={libro.works?.title_es || libro.works?.original_title}
-                    autor={autor}
-                    // En lugar del chip de estado va la valoración, en morado:
-                    // la pestaña ya dice si es leído, pendiente o lo quiere,
-                    // así que repetirlo en cada fila era ruido. El chip se
-                    // queda SOLO para "Leyendo" y "Abandonado", que la pestaña
-                    // "Sus lecturas" no distingue.
-                    extra={
-                      mejorNota !== null ? (
-                        <Estrellas valor={mejorNota} tam={12} />
-                      ) : (
-                        // "Lo quiero", no "Lo quiere": es lo que devuelve
-                        // describeEstado (src/lib/estado-lectura.ts), que
-                        // habla desde el duenno del libro. Decia "Lo quiere"
-                        // y por eso no coincidia nunca, asi que el chip se
-                        // pintaba en la pestana "Los quiere" —justo donde el
-                        // comentario de arriba dice que no debe salir— y de
-                        // paso robaba ancho al titulo.
-                        estadoLabel !== "Leído" &&
-                        estadoLabel !== "Lo quiero" && (
-                          <span className={`w-fit ${clasesEstado(estadoLabel)}`}>
-                            {estadoLabel}
-                          </span>
-                        )
+                  href={`/libros/${workId}`}
+                  portada={portada}
+                  titulo={libro.works?.title_es || libro.works?.original_title || ""}
+                  autor={autor}
+                  // En lugar del chip de estado va la valoración, SIN el
+                  // "4,5 / 5": la pestaña ya dice si es leído, pendiente o lo
+                  // quiere, y a 104 px ese chip se comía el ancho. El valor
+                  // sigue leyéndose en voz alta (`Estrellas` lo deja en un
+                  // sr-only). El chip se queda SOLO para "Leyendo" y
+                  // "Abandonado", que la pestaña "Sus lecturas" no distingue.
+                  pie={
+                    mejorNota !== null ? (
+                      <Estrellas valor={mejorNota} tam={11} etiqueta={false} />
+                    ) : (
+                      // "Lo quiero", no "Lo quiere": es lo que devuelve
+                      // describeEstado (src/lib/estado-lectura.ts), que habla
+                      // desde el duenno del libro.
+                      estadoLabel !== "Leído" &&
+                      estadoLabel !== "Lo quiero" && (
+                        <span className={`w-fit ${clasesEstado(estadoLabel)}`}>
+                          {estadoLabel}
+                        </span>
                       )
-                    }
-                    acciones={
-                      puedoAnadir ? (
-                        <>
-                          {/* Los dos vuelven a esta misma fila: estás mirando
-                              su estantería, y acabar en la ficha del libro te
-                              obliga a buscar otra vez por dónde ibas. */}
-                          <EnlaceAccion
-                            href={`/libros/${workId}/leido?volver=${encodeURIComponent(volver)}`}
-                            className={BOTON_ACCION_LIBRO}
-                          >
-                            Lo he leído
-                          </EnlaceAccion>
-                          <form action={actualizarEstado.bind(null, workId!)}>
-                            <input type="hidden" name="estado" value="lo_quiero" />
-                            <input type="hidden" name="volver" value={volver} />
-                            <BotonEnvio className={BOTON_ACCION_LIBRO}>
-                              Me lo apunto
-                            </BotonEnvio>
-                          </form>
-                        </>
-                      ) : undefined
-                    }
-                    // Solo las reseñas. Las estrellas grises que había aquí
-                    // repetían la valoración que ya pinta la fila dos líneas
-                    // más arriba, y en otro color.
-                    debajo={
+                    )
+                  }
+                  acciones={
+                    puedoAnadir || regalable ? (
                       <>
+                        {/* Los dos vuelven a esta misma tarjeta: estás mirando
+                            su estantería, y acabar en la ficha del libro te
+                            obliga a buscar otra vez por dónde ibas.
+                            SIN `aviso`: detrás no hay un evento del feed, así
+                            que no hay a quién notificar (CLAUDE.md §4.15). */}
+                        {puedoAnadir && (
+                          <AccionesTarjeta
+                            workId={workId!}
+                            titulo={libro.works?.title_es || libro.works?.original_title || ""}
+                            volver={volver}
+                          />
+                        )}
                         {/* "Regálaselo" NO depende de `puedoAnadir`: que tú ya
                             tengas el libro no quita que él lo quiera, y de
                             hecho es entonces cuando más sentido tiene
                             regalárselo. Solo depende de que la lista sea la de
-                            deseos y de que no sea tu propio perfil. Va aquí, a
-                            lo ancho y debajo, por lo que explica
-                            src/components/boton-comprar.tsx. */}
+                            deseos y de que no sea tu propio perfil. */}
                         {regalable && (
                           <BotonComprar
                             datos={{
@@ -480,34 +460,16 @@ async function Contenido({
                               autor,
                             }}
                             texto="Regálaselo"
+                            variante="tarjeta"
                           />
                         )}
-                        {libro.reading_sessions
-                          .filter((se) => se.review)
-                          .map((se) => (
-                            <div
-                              key={se.id}
-                              className="text-[11px] leading-[14px] text-[#555064]"
-                            >
-                              {se.contains_spoilers ? (
-                                <details>
-                                  <summary className="cursor-pointer text-[#6B7280]">
-                                    Contiene spoilers · mostrar reseña
-                                  </summary>
-                                  <p className="mt-1 whitespace-pre-wrap">«{se.review}»</p>
-                                </details>
-                              ) : (
-                                <p className="whitespace-pre-wrap">«{se.review}»</p>
-                              )}
-                            </div>
-                          ))}
                       </>
-                    }
-                  />
-                </li>
+                    ) : undefined
+                  }
+                />
               );
             })}
-          </ul>
+          </RejillaLibros>
         )}
 
         {/* Una vez al pie, no en cada fila: tiene que leerse antes de pulsar,
