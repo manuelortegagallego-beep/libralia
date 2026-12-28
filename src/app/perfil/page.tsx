@@ -8,9 +8,13 @@ import { FotoPerfil } from '@/components/foto-perfil'
 import { Avatar } from '@/components/avatar'
 import { firmarAvatar } from '@/lib/avatares'
 import { Pantalla, tabsPerfil } from '@/components/pantalla'
-import { FilaLibro } from '@/components/fila-libro'
 import { Estrellas, IconoAtras, IconoLapiz } from '@/components/iconos'
-import { FilaSugerencia } from '@/components/sugerencia'
+import {
+  AccionesTarjeta,
+  PieTarjeta,
+  RejillaLibros,
+  TarjetaLibro,
+} from '@/components/tarjeta-libro'
 import { sugerenciasParaMi } from '@/lib/sugerencias'
 
 export const instant = false
@@ -314,22 +318,20 @@ async function Contenido({ editando }: { editando: boolean }) {
           <h2 className="text-[17px] font-bold leading-[21px] text-[#2B2440]">
             Mis libros favoritos
           </h2>
-          <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
-            {librosFavoritos.map((libro, i) => (
-              <li
+          <RejillaLibros>
+            {librosFavoritos.map((libro) => (
+              <TarjetaLibro
                 key={libro.workId}
-                className={`py-[9px] ${i > 0 ? 'border-t border-[#F3F4F6]' : ''}`}
-              >
-                <FilaLibro
-                  href={`/libros/${libro.workId}`}
-                  portada={libro.portada}
-                  titulo={libro.titulo}
-                  autor={libro.autor}
-                  extra={<Estrellas valor={libro.nota} />}
-                />
-              </li>
+                href={`/libros/${libro.workId}`}
+                portada={libro.portada}
+                titulo={libro.titulo}
+                autor={libro.autor}
+                // Sin el "4,5 / 5": a 104 px ese chip se come el ancho. El
+                // valor sigue en el sr-only de <Estrellas>.
+                pie={<Estrellas valor={libro.nota} tam={11} etiqueta={false} />}
+              />
             ))}
-          </ul>
+          </RejillaLibros>
         </section>
       )}
 
@@ -377,16 +379,27 @@ async function Contenido({ editando }: { editando: boolean }) {
           <h2 className="text-[17px] font-bold leading-[21px] text-[#2B2440]">
             Recomendado para ti
           </h2>
-          <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
-            {sugerencias.map((libro, i) => (
-              <li
+          <RejillaLibros>
+            {sugerencias.map((libro) => (
+              <TarjetaLibro
                 key={libro.workId}
-                className={`py-[9px] ${i > 0 ? 'border-t border-[#F3F4F6]' : ''}`}
-              >
-                <FilaSugerencia libro={libro} volver="/perfil" />
-              </li>
+                href={`/libros/${libro.workId}`}
+                portada={libro.portada}
+                titulo={libro.titulo}
+                autor={libro.autor}
+                pie={<PieTarjeta>{libro.motivo}</PieTarjeta>}
+                // No avisan a nadie: detrás no hay el evento de nadie, solo
+                // tu propia estantería (CLAUDE.md §4.15).
+                acciones={
+                  <AccionesTarjeta
+                    workId={libro.workId}
+                    titulo={libro.titulo}
+                    volver="/perfil"
+                  />
+                }
+              />
             ))}
-          </ul>
+          </RejillaLibros>
         </section>
       )}
 
@@ -395,30 +408,31 @@ async function Contenido({ editando }: { editando: boolean }) {
           En mi estantería
         </h2>
         {ultimos && ultimos.length > 0 ? (
-          <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
-            {ultimos.map((libro, indice) => {
+          <RejillaLibros>
+            {ultimos.map((libro) => {
               const autor = (libro.works?.work_contributors ?? [])
                 .filter((c) => c.role === 'author')
                 .sort((a, b) => a.position - b.position)[0]?.persons?.name
               const portada = libro.works?.editions?.find((e) => e.cover_url)?.cover_url
 
               return (
-                <li
+                <TarjetaLibro
                   key={libro.id}
-                  className={`py-[9px] ${indice > 0 ? 'border-t border-[#F3F4F6]' : ''}`}
-                >
-                  <FilaLibro
-                    href={`/libros/${libro.works?.id}`}
-                    portada={portada}
-                    titulo={libro.works?.title_es || libro.works?.original_title}
-                    autor={[autor || 'Autor desconocido', libro.works?.first_year]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  />
-                </li>
+                  href={`/libros/${libro.works?.id}`}
+                  portada={portada}
+                  titulo={libro.works?.title_es || libro.works?.original_title || ''}
+                  autor={autor}
+                  // El año en su propia línea: en la fila iba pegado al autor
+                  // con un "·", y a 104 px eso recortaba el nombre.
+                  pie={
+                    libro.works?.first_year ? (
+                      <PieTarjeta>{libro.works.first_year}</PieTarjeta>
+                    ) : undefined
+                  }
+                />
               )
             })}
-          </ul>
+          </RejillaLibros>
         ) : (
           <p className="text-xs leading-4 text-[#6B7280]">
             Todavía no has añadido ningún libro.{' '}

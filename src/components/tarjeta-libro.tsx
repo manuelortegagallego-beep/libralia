@@ -100,6 +100,7 @@ export function TarjetaLibro({
   autor,
   pie,
   encima,
+  debajo,
   acciones,
 }: {
   // El ancla a la que se vuelve tras guardar, cuando la pantalla la pasa en
@@ -117,6 +118,14 @@ export function TarjetaLibro({
   // tu círculo". Va fuera porque el nombre enlaza a su perfil (CLAUDE.md §12)
   // y un <a> dentro de otro <a> es HTML inválido.
   encima?: ReactNode;
+  // Entre el texto y los botones, y FUERA del enlace: la reseña de un
+  // contacto en su estantería. Va fuera porque puede llevar un <details> para
+  // plegar los spoilers, y un <details> dentro de un <a> no se puede abrir.
+  //
+  // Y va ANTES de las acciones, no después, para que el `mt-auto` de éstas
+  // las siga pegando al fondo: así los botones de todas las tarjetas de una
+  // misma fila quedan a la misma altura por larga que sea la reseña.
+  debajo?: ReactNode;
   acciones?: ReactNode;
 }) {
   return (
@@ -136,6 +145,7 @@ export function TarjetaLibro({
         </p>
         {pie}
       </Link>
+      {debajo}
       {acciones && <div className="mt-auto flex flex-col gap-[5px] pt-[2px]">{acciones}</div>}
     </li>
   );

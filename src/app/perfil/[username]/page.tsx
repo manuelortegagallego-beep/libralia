@@ -20,6 +20,7 @@ import {
   RejillaLibros,
   TarjetaLibro,
 } from "@/components/tarjeta-libro";
+import { ResenaTexto } from "@/components/resenas-contactos";
 import { BotonComprar, NotaAfiliado } from "@/components/boton-comprar";
 import { IrAlAncla } from "@/components/ir-al-ancla";
 import { Avatar } from "@/components/avatar";
@@ -401,6 +402,7 @@ async function Contenido({
                 .map((s) => s.rating)
                 .filter((r): r is number => typeof r === "number");
               const mejorNota = notas.length ? Math.max(...notas) : null;
+              const resenas = libro.reading_sessions.filter((se) => se.review?.trim());
               const volver = `${rutaBase}#libro-${workId}`;
               return (
                 <TarjetaLibro
@@ -430,6 +432,24 @@ async function Contenido({
                         </span>
                       )
                     )
+                  }
+                  // La reseña, recortada a tres líneas. Entera se lee en la
+                  // ficha del libro ("Lo que dicen tus contactos"), que es a
+                  // donde lleva la tarjeta: a 104 px no cabe más, pero sin
+                  // nada no se sabría que la hay.
+                  debajo={
+                    resenas.length > 0 ? (
+                      <div className="flex flex-col gap-[3px]">
+                        {resenas.map((se) => (
+                          <ResenaTexto
+                            key={se.id}
+                            texto={se.review!}
+                            spoilers={Boolean(se.contains_spoilers)}
+                            recorte={3}
+                          />
+                        ))}
+                      </div>
+                    ) : undefined
                   }
                   acciones={
                     puedoAnadir || regalable ? (

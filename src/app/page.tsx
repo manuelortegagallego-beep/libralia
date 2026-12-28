@@ -371,9 +371,9 @@ async function Contenido() {
 
         {/* Recomendado para ti: sale de tu propia biblioteca y del catálogo
             que ya tenemos, sin IA y sin llamadas externas. No tiene enlace a
-            ninguna pantalla porque no hay ninguna detrás. Mi perfil sigue
-            pintando esta misma lista en vertical con <FilaSugerencia>: el
-            carrusel es solo de la portada. */}
+            ninguna pantalla porque no hay ninguna detrás. Mi perfil pinta
+            la misma lista con la misma tarjeta, pero en rejilla de tres: el
+            carrusel es solo de la portada (CLAUDE.md §12). */}
         {sugerencias.length > 0 && (
           <section className="flex flex-col gap-[11px]">
             <h2 className="text-[21px] font-bold leading-[26px] text-[#2B2440]">

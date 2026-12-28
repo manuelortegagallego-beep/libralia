@@ -17,6 +17,8 @@ import { cargarReacciones } from "@/lib/reacciones";
 import { ReaccionesRecibidas } from "@/components/reacciones-recibidas";
 import { cargarComentarios } from "@/lib/comentarios";
 import { Comentarios } from "@/components/comentarios";
+import { resenasDeContactos } from "@/lib/resenas-contactos";
+import { ResenasDeContactos } from "@/components/resenas-contactos";
 import { describeEstado } from "@/lib/estado-lectura";
 import { VistaPreviaGoogleBooks } from "./vista-previa-google-books";
 import { LecturaForm } from "./lectura-form";
@@ -377,13 +379,19 @@ async function MiEstado({
       ]
     : [];
 
-  const [reacciones, comentarios, perfilPropio] = userBook
-    ? await Promise.all([
-        cargarReacciones(supabase, misEventos, user.id),
-        cargarComentarios(supabase, misEventos),
-        supabase.from("profiles").select("username, display_name").eq("id", user.id).single(),
-      ])
-    : [new Map(), new Map<string, never[]>(), { data: null }];
+  // Las reseñas ajenas se piden SIEMPRE, tengas el libro o no: es lo que más
+  // ayuda a quien llega a esta ficha sin tenerlo todavía. Las tres consultas
+  // de arriba, en cambio, solo tienen sentido sobre un libro tuyo.
+  const [[reacciones, comentarios, perfilPropio], resenasAjenas] = await Promise.all([
+    userBook
+      ? Promise.all([
+          cargarReacciones(supabase, misEventos, user.id),
+          cargarComentarios(supabase, misEventos),
+          supabase.from("profiles").select("username, display_name").eq("id", user.id).single(),
+        ])
+      : Promise.resolve([new Map(), new Map<string, never[]>(), { data: null }] as const),
+    resenasDeContactos(supabase, workId, user.id),
+  ]);
 
   const miPerfil = perfilPropio.data;
   const yo = {
@@ -479,6 +487,11 @@ async function MiEstado({
           />
         </>
       )}
+
+      {/* Lo que han escrito otros sobre este libro. Va ANTES de las
+          reacciones recibidas porque habla del libro, no de ti, y porque es
+          lo único de esta pantalla que sirve a quien todavía no lo tiene. */}
+      <ResenasDeContactos resenas={resenasAjenas} />
 
       {userBook && (
         <ReaccionesRecibidas
