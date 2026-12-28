@@ -242,12 +242,15 @@ export default function PrivacidadPage() {
         <p className="pt-1 font-medium text-[#2B2440]">Terceros a los que tu navegador se conecta</p>
         <Lista>
           <li>
-            <strong>Google</strong> (Google Books): cuando buscas un libro, el
-            servidor consulta su catálogo. Además, las portadas se muestran
-            desde los servidores de Google, de modo que{" "}
-            <strong>tu navegador se conecta directamente a Google</strong> y
-            este recibe tu dirección IP y puede leer las cookies que ya tuviera
-            en tu equipo. No le enviamos tu identidad en Libbook.
+            <strong>Google</strong> (Google Books) y{" "}
+            <strong>Open Library</strong> (Internet Archive): cuando buscas un
+            libro o escaneas un ISBN, <strong>nuestro servidor</strong> consulta
+            sus catálogos. Las portadas también salen de ellos, pero desde el
+            28 de diciembre de 2026{" "}
+            <strong>las sirve Libbook desde su propio servidor</strong>: tu
+            navegador ya no se conecta a Google ni a Internet Archive para
+            verlas, así que no reciben tu dirección IP ni pueden leer cookies
+            que tuvieras en tu equipo. Nunca les decimos quién eres.
           </li>
           <li>
             <strong>Google</strong> (inicio de sesión): solo si eliges

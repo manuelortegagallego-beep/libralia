@@ -20,7 +20,19 @@ export async function buscarEnOpenLibrary(isbn13: string): Promise<LibroCatalogo
 
   let data: RespuestaOpenLibrary
   try {
-    const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT } })
+    // 24 h de caché, como las cinco consultas a Google (28-12-2026). Hasta
+    // hoy esta era la única llamada al catálogo SIN caché, y desde Next 15 lo
+    // que no se marca no se cachea: cada escaneo de un código de barras le
+    // pegaba una petición nueva a Open Library, que es justo el proveedor que
+    // CLAUDE.md §6 señala por tener "límites bajos por defecto" y pedir que se
+    // cachee siempre. La caché es del servidor y compartida, así que dos
+    // personas que escanean el mismo ISBN el mismo día son una sola petición.
+    // Coste: una ficha corregida en Open Library tarda hasta un día en
+    // vernos, lo mismo que ya aceptamos con Google.
+    const res = await fetch(url, {
+      headers: { 'User-Agent': USER_AGENT },
+      next: { revalidate: 86400 },
+    })
     if (!res.ok) return null
     data = await res.json()
   } catch {

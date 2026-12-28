@@ -112,19 +112,14 @@ export default function CookiesPage() {
 
       <Seccion titulo="3. Cookies de terceros">
         <p>
-          Libbook no instala cookies de terceros. Hay cuatro situaciones en las
+          Libbook no instala cookies de terceros. Hay tres situaciones en las
           que tu navegador se conecta a un dominio ajeno y conviene que las
-          sepas:
+          sepas. Las <strong>portadas de los libros</strong> ya no son una de
+          ellas: hasta el 28 de diciembre de 2026 se pedían a Google, y desde
+          entonces las sirve Libbook desde su propio servidor, así que tu
+          navegador no se conecta a nadie para verlas.
         </p>
         <Lista>
-          <li>
-            <strong>Portadas de libros.</strong> Se muestran desde los
-            servidores de Google en lugar de descargarlas, así que al ver una
-            lista de resultados tu navegador pide esas imágenes a Google. Google
-            recibe tu dirección IP y puede leer las cookies que ya tuviera
-            guardadas en tu equipo, sobre las que Libbook no tiene control. No
-            le enviamos quién eres dentro de Libbook.
-          </li>
           <li>
             <strong>Inicio de sesión con Google.</strong> Solo si pulsas
             &laquo;Continuar con Google&raquo;. En ese momento te atiende Google

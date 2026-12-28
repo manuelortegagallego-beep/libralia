@@ -73,8 +73,11 @@ export default function AvisoLegalPage() {
           Los <strong>datos bibliográficos</strong> (títulos, autores,
           editoriales, años) y las <strong>imágenes de portada</strong> proceden
           de catálogos de terceros, principalmente Google Books y Open Library,
-          y pertenecen a sus respectivos titulares. Libbook no descarga ni aloja
-          las portadas: las muestra desde el servidor de origen. Si eres titular
+          y pertenecen a sus respectivos titulares. Libbook no mantiene una
+          colección propia de portadas: guarda la dirección de cada una en su
+          catálogo de origen y, cuando hace falta enseñarla, la sirve a través
+          de su servidor con una copia temporal en memoria caché, para que tu
+          navegador no tenga que conectarse a terceros. Si eres titular
           de derechos sobre algún contenido y quieres que se retire, escribe a{" "}
           <a href="mailto:info@libbook.es" className="text-[#5B3FE0] hover:underline">info@libbook.es</a>.
         </p>

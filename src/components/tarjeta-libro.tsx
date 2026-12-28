@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { IconoLibro } from "./iconos";
-import { portadaNormalizada } from "@/lib/portadas";
+import { ImagenPortada } from "./imagen-portada";
 import { BOTON_TARJETA } from "./botones";
 import { BotonEnvio, EnlaceAccion } from "./boton-accion";
 import { actualizarEstado } from "@/lib/libros-actions";
@@ -47,10 +47,10 @@ export function PortadaGrande({ url }: { url?: string | null }) {
     <div className="relative flex h-[146px] w-[104px] items-center justify-center overflow-hidden rounded-[8px] bg-[#EDE7FB] text-[#5B3FE0]">
       <IconoLibro className="h-8 w-8" />
       {url && (
-        // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
-        <img
-          src={portadaNormalizada(url) ?? url}
-          alt=""
+        <ImagenPortada
+          url={url}
+          ancho={104}
+          alto={146}
           className="absolute inset-0 h-full w-full object-cover"
         />
       )}
@@ -164,17 +164,24 @@ export function AccionesTarjeta({
   );
 }
 
-// La misma portada grande, pero en fila y con la acción a la derecha
-// (27-12-2026). Es lo que usa "Estás leyendo" en la portada.
+// La misma portada grande, pero en fila (27-12-2026, rehecha el 28-12-2026).
+// Es lo que usa "Estás leyendo" en la portada.
 //
 // NO es un carrusel, y la diferencia es la acción: ahí solo caben dos libros y
 // cada uno lleva "Lo he terminado", que es la acción principal de esa sección
-// —la única de Inicio que cierra una lectura—. Debajo de una tarjeta de 104 px
-// quedaría igual de ancha que los demás botones de la portada, y no es igual
-// de importante: a la derecha de una fila ancha se lee como lo que es.
+// —la única de Inicio que cierra una lectura—.
 //
-// El título puede ocupar DOS líneas aquí, al revés que en la tarjeta: en una
-// fila no hay nada al lado cuya altura tenga que cuadrar con la suya.
+// VA SIN MARCO, como las tarjetas de los carruseles de debajo. Lo llevó unas
+// horas (`rounded-2xl border`) y era la única sección de la portada con una
+// caja alrededor de cada fila, lo que la hacía parecer de otra app.
+//
+// Y EL TÍTULO VA ENTERO, que es lo que de verdad pedía el cambio: a 104 px de
+// portada más un botón a la derecha, la columna del medio se quedaba en unos
+// 130 px y "Maldita Roma (Serie Julio César 2): La conquista del poder de
+// Julio César" se leía como "Maldita Roma (Serie Julio…". Bajando el botón
+// debajo del autor, el texto se queda con el ancho entero de la fila y cabe
+// sin recortar. El autor sigue a una línea: ahí el recorte no esconde nada que
+// no se adivine.
 export function FilaDestacada({
   href,
   portada,
@@ -189,21 +196,30 @@ export function FilaDestacada({
   accion?: ReactNode;
 }) {
   return (
-    // El marco va en el <li> porque la acción no puede ir dentro del enlace a
-    // la ficha: un <a> dentro de otro <a> es HTML inválido y rompe el teclado.
-    <li className="flex items-center gap-3 rounded-2xl border border-[#F3F4F6] p-[11px]">
-      <Link href={href} className="flex min-w-0 flex-1 items-center gap-3 transition hover:opacity-80">
+    // `items-start` y no `items-center`: con el título a varias líneas, el
+    // texto tiene que empezar arriba, a la altura del borde de la portada.
+    // La acción no puede ir dentro del enlace a la ficha —un <a> dentro de
+    // otro <a> es HTML inválido y rompe el teclado—, así que la columna de la
+    // derecha no es el enlace entero: lo es solo su parte de texto.
+    <li className="flex items-start gap-3">
+      <Link href={href} className="flex-none transition hover:opacity-80">
         <PortadaGrande url={portada} />
-        <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
-          <p className="line-clamp-2 text-[13px] font-bold leading-4 text-[#2B2440]">
-            {titulo}
-          </p>
+      </Link>
+      <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
+        <Link href={href} className="flex min-w-0 flex-col gap-[5px] transition hover:opacity-80">
+          {/* `break-words` y no `truncate`: el titulo va entero, y uno sin
+              espacios (un ISBN, una URL pegada) no debe empujar la fila. */}
+          <p className="break-words text-[13px] font-bold leading-4 text-[#2B2440]">{titulo}</p>
           <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">
             {autor || "Autor desconocido"}
           </p>
-        </div>
-      </Link>
-      {accion && <div className="flex-none">{accion}</div>}
+        </Link>
+        {/* `self-start` en el BOTON, no `items-start` en la columna: con
+            `items-start` el enlace de arriba dejaba de estirarse al ancho de
+            la fila y un titulo largo se salia por la derecha en vez de pasar
+            a la linea siguiente. */}
+        {accion && <div className="self-start pt-[3px]">{accion}</div>}
+      </div>
     </li>
   );
 }

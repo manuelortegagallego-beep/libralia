@@ -4,6 +4,7 @@ import { useActionState, useRef } from 'react'
 import Link from 'next/link'
 import { buscarPorIsbn, crearLibroDesdeCatalogo } from '@/lib/isbn-actions'
 import type { LibroCatalogo } from '@/lib/catalogo'
+import { ImagenPortada } from '@/components/imagen-portada'
 import { EscanerIsbn } from './escaner-isbn'
 
 export function PorIsbnForm() {
@@ -100,10 +101,10 @@ function ConfirmarForm({ libro }: { libro: LibroCatalogo }) {
       </p>
 
       {libro.coverUrl && (
-        // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
-        <img
-          src={libro.coverUrl}
-          alt=""
+        <ImagenPortada
+          url={libro.coverUrl}
+          ancho={128}
+          alto={192}
           className="h-48 w-32 self-start rounded-md object-cover"
         />
       )}

@@ -47,3 +47,60 @@ export function portadaNormalizada(url: string | null | undefined): string | nul
 
   return u;
 }
+
+// ───────────────────────────────────────────────────────────────────────────
+// LAS PORTADAS SE SIRVEN POR NUESTRO DOMINIO (28-12-2026)
+//
+// Esto NO deroga el "no descargar portadas" de CLAUDE.md §6, que prohíbe
+// bajarse el catálogo entero por lotes y guardarlo. Lo que hace `next/image`
+// es otra cosa: la primera vez que ALGUIEN mira un libro, Vercel pide esa
+// portada una vez, la guarda y la sirve ya convertida. No hay descarga masiva,
+// no hay copia en nuestra base y `editions.cover_url` sigue guardando la URL
+// del proveedor, que sigue siendo la única fuente.
+//
+// EL MOTIVO ESTÁ MEDIDO, y es que las cabeceras de caché de los proveedores
+// son malas y no podemos cambiarlas:
+//
+//   - Google:       `private, max-age=86400`  (24 h)
+//   - Open Library: `public,  max-age=10800`  ( 3 h)
+//
+// Y **ninguno de los dos manda `ETag` ni `Last-Modified`**, que es lo peor de
+// todo: cuando caduca, el navegador no puede preguntar "¿ha cambiado?" y
+// recibir un 304 vacío. Tiene que bajarse la imagen entera otra vez. Una
+// portada no cambia NUNCA, así que es tiempo y datos tirados.
+//
+// Pesa además que **397 de las 518 portadas del catálogo (el 77 %) son de Open
+// Library**, que es justo la peor de las dos: 3 h, sin ETag, 27-38 KB por
+// imagen y dos redirecciones hasta `archive.org` por delante. Medido sobre
+// Inicio: ~575 KB la primera vez y ~1,5 MB al día para quien abra la app por
+// la mañana, por la tarde y por la noche.
+//
+// Con esto: una sola petición al proveedor por portada, guardada un año
+// (`minimumCacheTTL`), servida en AVIF/WebP al tamaño que de verdad se pinta
+// (~9 KB en vez de 30) y sin las dos redirecciones.
+//
+// EFECTO COLATERAL BUENO, Y HAY QUE DECIRLO EN `/privacidad`: el navegador de
+// quien usa la app deja de conectarse a Google y a archive.org. Esa página
+// dice hoy lo contrario, así que se corrige con este mismo cambio.
+//
+// LA LISTA DE ABAJO TIENE QUE IR A LA PAR CON `next.config.ts`, que la importa
+// de aquí justamente para que no haya dos. Si una portada llega de un host que
+// no está, `next/image` **lanza en tiempo de ejecución** y tumbaría la
+// pantalla entera por una imagen: por eso `<ImagenPortada>` comprueba antes y
+// cae a un <img> normal, que es lo que hacía toda la app hasta hoy.
+
+export const HOSTS_PORTADA = [
+  "books.google.com",
+  "books.googleusercontent.com",
+  "covers.openlibrary.org",
+] as const;
+
+/** ¿Podemos servir esta portada por `next/image` sin que reviente? */
+export function portadaOptimizable(url: string | null | undefined): boolean {
+  if (!url) return false;
+  try {
+    return (HOSTS_PORTADA as readonly string[]).includes(new URL(url).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}

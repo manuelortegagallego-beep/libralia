@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { IconoLibro } from "./iconos";
-import { portadaNormalizada } from "@/lib/portadas";
+import { ImagenPortada } from "./imagen-portada";
 
 // La fila de un libro dentro de una lista (18-12-2026).
 //
@@ -20,10 +20,10 @@ import { portadaNormalizada } from "@/lib/portadas";
 export function PortadaLibro({ url }: { url?: string | null }) {
   if (url) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element -- portada externa, no descargada: ver CLAUDE.md §6.
-      <img
-        src={portadaNormalizada(url) ?? url}
-        alt=""
+      <ImagenPortada
+        url={url}
+        ancho={50}
+        alto={70}
         className="h-[70px] w-[50px] flex-none rounded-[6px] object-cover"
       />
     );
