@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PortadaGrande } from "./portada-grande";
 import { BOTON_MODAL } from "./botones";
+import { BotonComprar, NotaAfiliado } from "./boton-comprar";
 import { obtenerSinopsis } from "@/lib/sinopsis-actions";
 
 // El modal de un libro (28-12-2026).
@@ -20,18 +21,18 @@ import { obtenerSinopsis } from "@/lib/sinopsis-actions";
 // El modal es para decidir; la ficha, para trabajar.
 //
 // UN <dialog> EN MODO MODAL, como el de invitar a un amigo: trae gratis el
-// foco atrapado, el cierre con Esc y el fondo inerte. Y lleva `m-auto`, que
-// no es decorativo: el navegador centra un modal combinando `inset: 0` con
-// `margin: auto`, y Preflight de Tailwind pone `margin: 0` a todo y mata ese
-// `auto` (CLAUDE.md §12, pasó con el modal de compartir). `max-h-[90dvh]` y
-// `overflow-y-auto` porque la pila de acciones crece y un modal más alto que
-// la pantalla no se puede cerrar en un móvil.
+// foco atrapado, el cierre con Esc y el fondo inerte. Pero AQUÍ EL CENTRADO
+// ES NUESTRO, no el del navegador: ver la clase del <dialog> más abajo.
+// `max-h-[88dvh]` y `overflow-y-auto` porque la pila de acciones crece y un
+// modal más alto que la pantalla no se puede cerrar en un móvil.
 export function ModalLibro({
   workId,
   titulo,
   autor,
   anio,
   portada,
+  isbn13,
+  textoCompra = "Cómpralo en Amazon",
   href,
   disparador,
   acciones,
@@ -41,6 +42,13 @@ export function ModalLibro({
   autor?: string | null;
   anio?: number | string | null;
   portada?: string | null;
+  // Para afinar el enlace de compra. Sin él se busca por título y autor, que
+  // no es un caso raro: Google no devuelve ISBN-13 para todos los volúmenes
+  // (CLAUDE.md §6).
+  isbn13?: string | null;
+  // "Regálatelo" en tu lista de deseos, "Regálaselo" en la de un contacto,
+  // "Cómpralo en Amazon" en el resto.
+  textoCompra?: string;
   // La ficha completa, a donde lleva el pie del modal.
   href: string;
   // Lo que se pinta en la lista y abre el modal al pulsarlo: la tarjeta
@@ -103,7 +111,14 @@ export function ModalLibro({
         ref={dialogo}
         onClose={() => setAbierto(false)}
         aria-labelledby={`modal-libro-${workId}`}
-        className="m-auto max-h-[90dvh] w-[calc(100%-44px)] max-w-[340px] overflow-y-auto rounded-[22px] p-0 backdrop:bg-black/40"
+        // CENTRADO EXPLÍCITO, no el del navegador (28-12-2026). El `m-auto`
+        // de los otros dos modales se apoya en que el UA deja `inset: 0` y
+        // `height: fit-content`, y eso deja de centrar en vertical en cuanto
+        // el contenido se acerca al tope de altura: entonces el modal se
+        // apoya arriba y parece descolocado. Con `top-1/2` + `-translate-y-1/2`
+        // el centro del modal está siempre en el centro de la pantalla, mida
+        // lo que mida.
+        className="fixed left-1/2 top-1/2 m-0 max-h-[88dvh] w-[calc(100%-44px)] max-w-[340px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[22px] p-0 backdrop:bg-black/40"
       >
         <div className="flex flex-col gap-[13px] px-[20px] pb-[18px] pt-[20px]">
           <div className="flex items-start gap-[13px]">
@@ -134,11 +149,32 @@ export function ModalLibro({
             </p>
           ) : null}
 
-          {acciones && <div className="flex flex-col gap-[7px]">{acciones}</div>}
+          <div className="flex flex-col gap-[7px]">
+            {acciones}
+            {/* SIEMPRE, no solo en una lista de deseos (28-12-2026, decisión
+                expresa). Antes salía en "Los quiero" y en "Los quiere" de un
+                contacto, con el argumento de que en el resto ya tienes el
+                libro; pero el modal se abre también sobre libros que no son
+                tuyos —Actividad, Recomendado, Libros de la semana— y ahí
+                comprarlo es justo el paso siguiente.
+
+                `BotonComprar` devuelve null si no hay ni ISBN ni título, así
+                que esto no deja un hueco (§7). */}
+            <BotonComprar
+              datos={{ isbn13, titulo, autor }}
+              texto={textoCompra}
+              variante="modal"
+            />
+          </div>
 
           <Link href={href} className={BOTON_MODAL}>
             Ver ficha completa
           </Link>
+
+          {/* La nota de afiliado va DENTRO del modal porque el botón va
+              dentro: tiene que leerse antes de pulsar (§7). En las listas
+              sigue al pie, una vez, porque allí el botón se repite. */}
+          <NotaAfiliado />
 
           {/* "Cerrar" en texto y no una «×» en la esquina: en un modal que se
               lee de arriba abajo, el final es donde está el pulgar. Esc y el

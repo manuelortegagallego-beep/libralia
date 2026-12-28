@@ -21,7 +21,6 @@ import {
   TarjetaLibro,
 } from "@/components/tarjeta-libro";
 import { ResenaTexto } from "@/components/resenas-contactos";
-import { BotonComprar, NotaAfiliado } from "@/components/boton-comprar";
 import { IrAlAncla } from "@/components/ir-al-ancla";
 import { Avatar } from "@/components/avatar";
 import { CaraPerfil } from "@/components/cara-perfil";
@@ -458,51 +457,35 @@ async function Contenido({
                     ) : undefined
                   }
                   acciones={
-                    puedoAnadir || regalable ? (
-                      <>
-                        {/* Los dos vuelven a esta misma tarjeta: estás mirando
-                            su estantería, y acabar en la ficha del libro te
-                            obliga a buscar otra vez por dónde ibas.
-                            SIN `aviso`: detrás no hay un evento del feed, así
-                            que no hay a quién notificar (CLAUDE.md §4.15). */}
-                        {puedoAnadir && (
-                          <AccionesTarjeta
-                            workId={workId!}
-                            titulo={libro.works?.title_es || libro.works?.original_title || ""}
-                            volver={volver}
-                          />
-                        )}
-                        {/* "Regálaselo" NO depende de `puedoAnadir`: que tú ya
-                            tengas el libro no quita que él lo quiera, y de
-                            hecho es entonces cuando más sentido tiene
-                            regalárselo. Solo depende de que la lista sea la de
-                            deseos y de que no sea tu propio perfil. */}
-                        {regalable && (
-                          <BotonComprar
-                            datos={{
-                              isbn13: libro.works?.editions?.find((e) => e.isbn13)?.isbn13,
-                              titulo:
-                                libro.works?.title_es || libro.works?.original_title,
-                              autor,
-                            }}
-                            texto="Regálaselo"
-                            variante="modal"
-                          />
-                        )}
-                      </>
+                    puedoAnadir ? (
+                      /* Vuelven a esta misma tarjeta: estás mirando su
+                         estantería, y acabar en la ficha del libro te obliga
+                         a buscar otra vez por dónde ibas.
+                         SIN `aviso`: detrás no hay un evento del feed, así
+                         que no hay a quién notificar (CLAUDE.md §4.15). */
+                      <AccionesTarjeta
+                        workId={workId!}
+                        titulo={libro.works?.title_es || libro.works?.original_title || ""}
+                        volver={volver}
+                      />
                     ) : undefined
                   }
+                  // El botón de compra lo pinta el modal, siempre. Aquí solo
+                  // se le dice el ISBN y cómo llamarlo: "Regálaselo" en su
+                  // lista de deseos —que NO depende de `puedoAnadir`, porque
+                  // que tú ya tengas el libro no quita que él lo quiera, y de
+                  // hecho es entonces cuando más sentido tiene—, y el texto
+                  // normal en el resto de pestañas.
+                  isbn13={libro.works?.editions?.find((e) => e.isbn13)?.isbn13}
+                  textoCompra={regalable ? "Regálaselo" : undefined}
                 />
               );
             })}
           </RejillaLibros>
         )}
 
-        {/* Una vez al pie, no en cada fila: tiene que leerse antes de pulsar,
-            pero repetida en cada libro seria ruido. */}
-        {seccion.valor === "quiere" && !esMiPropioPerfil && visibles.length > 0 && (
-          <NotaAfiliado />
-        )}
+        {/* La nota se fue CON el botón, al modal: es donde hay que leerla
+            antes de pulsar. */}
       </div>
     </div>
   );

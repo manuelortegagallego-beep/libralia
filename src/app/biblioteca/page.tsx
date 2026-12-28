@@ -6,7 +6,6 @@ import { createClient } from "@/lib/supabase/server";
 import { describeEstado, clasesEstado } from "@/lib/estado-lectura";
 import { BotonPrincipal, EstadoVacio, Pantalla, type Tab } from "@/components/pantalla";
 import { PieTarjeta, RejillaLibros, TarjetaLibro } from "@/components/tarjeta-libro";
-import { BotonComprar, NotaAfiliado } from "@/components/boton-comprar";
 import { Estrellas, IconoMas } from "@/components/iconos";
 
 // La biblioteca es siempre la del usuario que la ve: nunca es estática.
@@ -246,30 +245,20 @@ async function Lista({ searchParams }: Props) {
                   <PieTarjeta>{libro.works.first_year}</PieTarjeta>
                 ) : undefined
               }
-              // Dentro del modal, no bajo la portada. Solo en "Los quiero":
-              // es la lista de lo que te apetece y no tienes, o sea la única
-              // donde comprar es el paso siguiente.
-              acciones={
-                actual === "quiero" ? (
-                  <BotonComprar
-                    datos={{
-                      isbn13: libro.works?.editions?.find((e) => e.isbn13)?.isbn13,
-                      titulo: libro.works?.title_es || libro.works?.original_title,
-                      autor,
-                    }}
-                    texto="Regálatelo"
-                    variante="modal"
-                  />
-                ) : undefined
-              }
+              // El botón de compra lo pinta el MODAL, siempre y en todas las
+              // pestañas (28-12-2026). Aquí solo se le dice el ISBN, que
+              // afina la búsqueda, y cómo llamarlo: en "Los quiero" es un
+              // libro que te apetece y no tienes, así que "Regálatelo".
+              isbn13={libro.works?.editions?.find((e) => e.isbn13)?.isbn13}
+              textoCompra={actual === "quiero" ? "Regálatelo" : undefined}
             />
           );
         })}
       </RejillaLibros>
 
-      {/* La nota va una vez al pie, no en cada fila: tiene que leerse antes de
-          pulsar, pero repetida veinte veces seria ruido. */}
-      {actual === "quiero" && <NotaAfiliado />}
+      {/* La nota se fue CON el botón: ahora los dos viven dentro del modal,
+          que es donde hay que leerla antes de pulsar. Aquí ya no se pinta
+          ninguno de los dos. */}
     </>
   );
 }

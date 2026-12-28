@@ -103,12 +103,16 @@ const BOTON_MODAL_BASE =
 
 export const BOTON_MODAL = `${BOTON_MODAL_BASE} bg-white hover:bg-[#EDE7FB]`;
 
-// Con fondo lila, por decisión expresa del 28-12-2026: lo lleva el enlace de
-// compra, que en blanco se leía como el menos importante de la pila siendo el
-// único que saca de la aplicación.
+// EL BOTÓN DE COMPRA, EN MORADO SÓLIDO, por decisión expresa y repetida del
+// 28-12-2026: el lila pálido (`#EDE7FB`) se pidió primero y, visto en
+// pantalla, no se distinguía del blanco. Es el morado de la marca, el mismo
+// de "Invitar a mis amigos" y del botón de WhatsApp de ese modal.
 //
-// OJO CON §7: la comisión no decide qué se enseña ni en qué orden. Esto le da
-// algo más de peso visual que a las acciones de la casa, y se acepta a
-// sabiendas; lo que no hace es convertirlo en la acción principal, que sigue
-// siendo el morado sólido y aquí no lo usa nadie.
-export const BOTON_MODAL_LILA = `${BOTON_MODAL_BASE} bg-[#EDE7FB] hover:bg-[#DAD2F8]`;
+// OJO CON §7, y queda dicho: "la comisión no decide qué se enseña ni en qué
+// orden". El morado sólido está reservado a la acción principal de una
+// pantalla, y esto lo convierte en la más llamativa del modal, por encima de
+// "Lo he leído" y "Me lo apunto", que son las de la casa. Se avisó dos veces
+// y se mantuvo la decisión. Lo que NO cambia: el enlace se sigue generando
+// sobre el libro que el usuario ya eligió, no hay libros promocionados, y la
+// afiliación se declara en las cuatro páginas legales y bajo el botón.
+export const BOTON_MODAL_COMPRA = `${BOTON_MODAL_BASE} border-[#5B3FE0] bg-[#5B3FE0] text-white hover:bg-[#4B32C4]`;

@@ -72,6 +72,8 @@ export function TarjetaLibro({
   debajo,
   acciones,
   conModal = false,
+  isbn13,
+  textoCompra,
 }: {
   // El ancla a la que se vuelve tras guardar, cuando la pantalla la pasa en
   // `?volver=` (CLAUDE.md §12). En un carrusel el salto también es horizontal.
@@ -106,6 +108,10 @@ export function TarjetaLibro({
   conModal?: boolean;
   workId?: string;
   anio?: number | string | null;
+  // Para el botón de compra del modal, que sale SIEMPRE (CLAUDE.md §7). El
+  // ISBN solo afina la búsqueda: sin él se busca por título y autor.
+  isbn13?: string | null;
+  textoCompra?: string;
 }) {
   const cuerpo = (
     <span className="flex min-w-0 flex-col gap-[5px]">
@@ -133,6 +139,8 @@ export function TarjetaLibro({
           autor={autor}
           anio={anio}
           portada={portada}
+          isbn13={isbn13}
+          textoCompra={textoCompra}
           href={href}
           disparador={cuerpo}
           acciones={acciones}
