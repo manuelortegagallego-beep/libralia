@@ -83,6 +83,9 @@ type Fila = {
     id: string;
     original_title: string;
     title_es: string | null;
+    // El año NO se pinta en la tarjeta —se mira de pasada, no es la ficha
+    // (14-12-2026)—, pero sí en el modal, que es la ficha en pequeño.
+    first_year: number | null;
     editions: { cover_url: string | null; isbn13: string | null }[];
     work_contributors: { role: string; position: number; persons: { name: string } | null }[];
   } | null;
@@ -222,7 +225,7 @@ async function Contenido({
   const { data: libros } = await supabase
     .from("user_books")
     .select(
-      "id, reading_status, ownership, created_at, works ( id, original_title, title_es, editions ( cover_url, isbn13 ), work_contributors ( role, position, persons ( name ) ) ), reading_sessions ( id, finished_on, rating, review, contains_spoilers )"
+      "id, reading_status, ownership, created_at, works ( id, original_title, title_es, first_year, editions ( cover_url, isbn13 ), work_contributors ( role, position, persons ( name ) ) ), reading_sessions ( id, finished_on, rating, review, contains_spoilers )"
     )
     .eq("user_id", target.id)
     .order("created_at", { ascending: false })
@@ -408,6 +411,9 @@ async function Contenido({
                 <TarjetaLibro
                   key={libro.id}
                   id={`libro-${workId}`}
+                  conModal
+                  workId={workId}
+                  anio={libro.works?.first_year}
                   href={`/libros/${workId}`}
                   portada={portada}
                   titulo={libro.works?.title_es || libro.works?.original_title || ""}
@@ -480,7 +486,7 @@ async function Contenido({
                               autor,
                             }}
                             texto="Regálaselo"
-                            variante="tarjeta"
+                            variante="modal"
                           />
                         )}
                       </>

@@ -1,9 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { IconoLibro } from "./iconos";
-import { ImagenPortada } from "./imagen-portada";
-import { BOTON_TARJETA } from "./botones";
+import { BOTON_MODAL, BOTON_TARJETA } from "./botones";
 import { BotonEnvio, EnlaceAccion } from "./boton-accion";
+import { ModalLibro } from "./modal-libro";
+import { PortadaGrande } from "./portada-grande";
+
+export { PortadaGrande };
 import { actualizarEstado } from "@/lib/libros-actions";
 
 // La tarjeta de un libro dentro de un carrusel horizontal (27-12-2026).
@@ -57,44 +59,11 @@ export function RejillaLibros({ children }: { children: ReactNode }) {
   );
 }
 
-// El hueco lila va SIEMPRE, y la portada encima si la hay. No es lo mismo que
-// en <PortadaLibro>, que elige uno u otro, y la diferencia importa: el
-// catálogo guarda URLs de Google que a veces ya no sirven, y entonces el <img>
-// no pinta nada. A 50x70 eso era un hueco que no se notaba; a 104x146 es un
-// rectángulo blanco en mitad del carrusel. Así, si la imagen no llega, debajo
-// queda el mismo icono que cuando no hay portada — y sin JavaScript, que para
-// un `onError` habría que convertir la tarjeta en componente de cliente.
-export function PortadaGrande({
-  url,
-  // Por defecto mide 104x146 fijo, que es lo que necesitan el carrusel, la
-  // tarjeta de Actividad y <FilaDestacada>. En una REJILLA el ancho lo manda
-  // la columna, así que ahí se pasa `aspect-[104/146] w-full` y la portada
-  // crece con ella sin deformarse.
-  className = "h-[146px] w-[104px]",
-}: {
-  url?: string | null;
-  className?: string;
-}) {
-  return (
-    <div
-      className={`relative flex items-center justify-center overflow-hidden rounded-[8px] bg-[#EDE7FB] text-[#5B3FE0] ${className}`}
-    >
-      <IconoLibro className="h-8 w-8" />
-      {url && (
-        <ImagenPortada
-          url={url}
-          ancho={104}
-          alto={146}
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-      )}
-    </div>
-  );
-}
-
 export function TarjetaLibro({
   id,
   href,
+  workId,
+  anio,
   portada,
   titulo,
   autor,
@@ -102,6 +71,7 @@ export function TarjetaLibro({
   encima,
   debajo,
   acciones,
+  conModal = false,
 }: {
   // El ancla a la que se vuelve tras guardar, cuando la pantalla la pasa en
   // `?volver=` (CLAUDE.md §12). En un carrusel el salto también es horizontal.
@@ -127,26 +97,52 @@ export function TarjetaLibro({
   // misma fila quedan a la misma altura por larga que sea la reseña.
   debajo?: ReactNode;
   acciones?: ReactNode;
+  // Con modal (28-12-2026), las `acciones` NO van debajo de la portada sino
+  // dentro de él, y la tarjeta entera pasa a ser el disparador. Es el modo
+  // normal de todas las listas; sin él la tarjeta es un enlace a secas.
+  //
+  // Hacen falta `workId` y `anio` porque el modal enseña la ficha en pequeño:
+  // portada, título, autor, año y la sinopsis, que pide por id al abrirse.
+  conModal?: boolean;
+  workId?: string;
+  anio?: number | string | null;
 }) {
+  const cuerpo = (
+    <span className="flex min-w-0 flex-col gap-[5px]">
+      <PortadaGrande url={portada} className="aspect-[104/146] w-full" />
+      <span className="block truncate text-[12px] font-bold leading-[15px] text-[#2B2440]">
+        {titulo}
+      </span>
+      <span className="block truncate text-[10px] leading-[12px] text-[#6B7280]">
+        {autor || "Autor desconocido"}
+      </span>
+      {pie}
+    </span>
+  );
+
   return (
-    // `flex-none` para que no se encojan al no caber: en un carrusel lo que
-    // no cabe se sale, no se aprieta. `items-stretch` del contenedor estira
-    // todos los <li> a la altura del más alto, y `mt-auto` pega los botones
-    // abajo, así que quedan alineados aunque un título ocupe más o menos.
+    // `items-stretch` del contenedor estira todos los <li> a la altura del
+    // más alto de su fila, de modo que las tarjetas se alinean aunque un
+    // título o una reseña ocupen más que otros.
     <li id={id} className="flex min-w-0 flex-col gap-[7px]">
       {encima}
-      <Link href={href} className="flex min-w-0 flex-col gap-[5px] transition hover:opacity-80">
-        <PortadaGrande url={portada} className="aspect-[104/146] w-full" />
-        <p className="truncate text-[12px] font-bold leading-[15px] text-[#2B2440]">
-          {titulo}
-        </p>
-        <p className="truncate text-[10px] leading-[12px] text-[#6B7280]">
-          {autor || "Autor desconocido"}
-        </p>
-        {pie}
-      </Link>
+      {conModal && workId ? (
+        <ModalLibro
+          workId={workId}
+          titulo={titulo}
+          autor={autor}
+          anio={anio}
+          portada={portada}
+          href={href}
+          disparador={cuerpo}
+          acciones={acciones}
+        />
+      ) : (
+        <Link href={href} className="transition hover:opacity-80">
+          {cuerpo}
+        </Link>
+      )}
       {debajo}
-      {acciones && <div className="mt-auto flex flex-col gap-[5px] pt-[2px]">{acciones}</div>}
     </li>
   );
 }
@@ -171,12 +167,19 @@ export function AccionesTarjeta({
   titulo,
   volver,
   aviso,
+  variante = "modal",
 }: {
   workId: string;
   titulo: string;
   volver: string;
   aviso?: { fuente: string; evento: string };
+  // "modal" es la pila ancha del modal de un libro, que es donde viven las
+  // acciones desde el 28-12-2026. "tarjeta" son los botones de 104 px bajo
+  // la portada, que ya no usa ninguna lista y se conserva por si vuelve a
+  // hacer falta en un sitio sin modal.
+  variante?: "modal" | "tarjeta";
 }) {
+  const estilo = variante === "modal" ? BOTON_MODAL : BOTON_TARJETA;
   const query = new URLSearchParams();
   if (aviso) {
     query.set("de", aviso.fuente);
@@ -189,7 +192,7 @@ export function AccionesTarjeta({
       <EnlaceAccion
         href={`/libros/${workId}/leido?${query}`}
         aria-label={`He leído «${titulo}»`}
-        className={BOTON_TARJETA}
+        className={estilo}
       >
         Lo he leído
       </EnlaceAccion>
@@ -202,7 +205,7 @@ export function AccionesTarjeta({
           </>
         )}
         <input type="hidden" name="volver" value={volver} />
-        <BotonEnvio className={BOTON_TARJETA}>Me lo apunto</BotonEnvio>
+        <BotonEnvio className={estilo}>Me lo apunto</BotonEnvio>
       </form>
     </>
   );
@@ -222,48 +225,64 @@ export function AccionesTarjeta({
 // Y EL TÍTULO VA ENTERO, que es lo que de verdad pedía el cambio: a 104 px de
 // portada más un botón a la derecha, la columna del medio se quedaba en unos
 // 130 px y "Maldita Roma (Serie Julio César 2): La conquista del poder de
-// Julio César" se leía como "Maldita Roma (Serie Julio…". Bajando el botón
-// debajo del autor, el texto se queda con el ancho entero de la fila y cabe
-// sin recortar. El autor sigue a una línea: ahí el recorte no esconde nada que
-// no se adivine.
+// Julio César" se leía como "Maldita Roma (Serie Julio…". Sin botón al lado,
+// el texto se queda con el ancho entero de la fila. El autor sigue a una
+// línea: ahí el recorte no esconde nada que no se adivine.
+//
+// Desde el 28-12-2026 la fila entera ABRE EL MODAL, y "Lo he terminado" vive
+// dentro de él. Cuesta un toque más que el atajo que tenía, y se acepta: era
+// el único botón suelto que quedaba en la portada, y dejarlo habría sido
+// mantener dos lenguajes en la misma pantalla.
 export function FilaDestacada({
   href,
+  workId,
+  anio,
   portada,
   titulo,
   autor,
   accion,
 }: {
   href: string;
+  workId: string;
+  anio?: number | string | null;
   portada?: string | null;
   titulo: string;
   autor?: string | null;
+  // "Lo he terminado". Va DENTRO del modal desde el 28-12-2026, con el resto
+  // de botones de la portada.
   accion?: ReactNode;
 }) {
   return (
     // `items-start` y no `items-center`: con el título a varias líneas, el
     // texto tiene que empezar arriba, a la altura del borde de la portada.
-    // La acción no puede ir dentro del enlace a la ficha —un <a> dentro de
-    // otro <a> es HTML inválido y rompe el teclado—, así que la columna de la
-    // derecha no es el enlace entero: lo es solo su parte de texto.
     <li className="flex items-start gap-3">
-      <Link href={href} className="flex-none transition hover:opacity-80">
-        <PortadaGrande url={portada} />
-      </Link>
-      <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
-        <Link href={href} className="flex min-w-0 flex-col gap-[5px] transition hover:opacity-80">
-          {/* `break-words` y no `truncate`: el titulo va entero, y uno sin
-              espacios (un ISBN, una URL pegada) no debe empujar la fila. */}
-          <p className="break-words text-[13px] font-bold leading-4 text-[#2B2440]">{titulo}</p>
-          <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">
-            {autor || "Autor desconocido"}
-          </p>
-        </Link>
-        {/* `self-start` en el BOTON, no `items-start` en la columna: con
-            `items-start` el enlace de arriba dejaba de estirarse al ancho de
-            la fila y un titulo largo se salia por la derecha en vez de pasar
-            a la linea siguiente. */}
-        {accion && <div className="self-start pt-[3px]">{accion}</div>}
-      </div>
+      <ModalLibro
+        workId={workId}
+        titulo={titulo}
+        autor={autor}
+        anio={anio}
+        portada={portada}
+        href={href}
+        acciones={accion}
+        disparador={
+          <span className="flex items-start gap-3">
+            <span className="flex-none">
+              <PortadaGrande url={portada} />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-[5px]">
+              {/* `break-words` y no `truncate`: el título va entero, y uno
+                  sin espacios (un ISBN, una URL pegada) no debe empujar la
+                  fila. */}
+              <span className="block break-words text-[13px] font-bold leading-4 text-[#2B2440]">
+                {titulo}
+              </span>
+              <span className="block truncate text-[11px] leading-[13px] text-[#6B7280]">
+                {autor || "Autor desconocido"}
+              </span>
+            </span>
+          </span>
+        }
+      />
     </li>
   );
 }

@@ -89,6 +89,8 @@ export async function LecturasDeContactos() {
             <TarjetaLibro
               key={libro.workId}
               id={libro.workId}
+              conModal
+              workId={libro.workId}
               href={`/libros/${libro.workId}`}
               portada={portada}
               titulo={libro.titulo}

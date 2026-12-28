@@ -1,5 +1,11 @@
 import { enlaceAmazon, type DatosDeCompra } from "@/lib/compra";
-import { BOTON_ACCION_LIBRO, BOTON_FICHA_BLANCO, BOTON_TARJETA, PULSABLE } from "./botones";
+import {
+  BOTON_ACCION_LIBRO,
+  BOTON_FICHA_BLANCO,
+  BOTON_MODAL_LILA,
+  BOTON_TARJETA,
+  PULSABLE,
+} from "./botones";
 
 // El botón "Regálatelo" / "Regálaselo" (21-12-2026).
 //
@@ -50,7 +56,9 @@ export function BotonComprar({
   // clase suelta a propósito: dos sitios que pintaran el mismo botón a su
   // manera acabarían divergiendo, que es justo lo que le pasó a "Me lo
   // apunto" (ver la cabecera de ./botones.ts).
-  variante?: "lista" | "ficha" | "tarjeta";
+  // "modal" es la pila ancha del modal de un libro (28-12-2026), con fondo
+  // lila por decisión expresa: ver BOTON_MODAL_LILA.
+  variante?: "lista" | "ficha" | "tarjeta" | "modal";
 }) {
   const href = enlaceAmazon(datos);
   // Sin ISBN ni título no hay nada que buscar: antes que un enlace a una
@@ -63,7 +71,9 @@ export function BotonComprar({
       ? BOTON_FICHA_BLANCO
       : variante === "tarjeta"
         ? BOTON_TARJETA
-        : `${BOTON_ACCION_LIBRO} w-full`;
+        : variante === "modal"
+          ? BOTON_MODAL_LILA
+          : `${BOTON_ACCION_LIBRO} w-full`;
 
   return (
     <a

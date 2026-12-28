@@ -221,6 +221,9 @@ async function Lista({ searchParams }: Props) {
           return (
             <TarjetaLibro
               key={libro.id}
+              conModal
+              workId={libro.works?.id}
+              anio={libro.works?.first_year}
               href={`/libros/${libro.works?.id}`}
               portada={portada}
               titulo={libro.works?.title_es || libro.works?.original_title || "Sin título"}
@@ -243,8 +246,9 @@ async function Lista({ searchParams }: Props) {
                   <PieTarjeta>{libro.works.first_year}</PieTarjeta>
                 ) : undefined
               }
-              // Solo en "Los quiero": es la lista de lo que te apetece y no
-              // tienes, o sea la única donde comprar es el paso siguiente.
+              // Dentro del modal, no bajo la portada. Solo en "Los quiero":
+              // es la lista de lo que te apetece y no tienes, o sea la única
+              // donde comprar es el paso siguiente.
               acciones={
                 actual === "quiero" ? (
                   <BotonComprar
@@ -254,7 +258,7 @@ async function Lista({ searchParams }: Props) {
                       autor,
                     }}
                     texto="Regálatelo"
-                    variante="tarjeta"
+                    variante="modal"
                   />
                 ) : undefined
               }

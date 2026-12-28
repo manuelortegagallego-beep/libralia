@@ -322,6 +322,8 @@ async function Contenido({ editando }: { editando: boolean }) {
             {librosFavoritos.map((libro) => (
               <TarjetaLibro
                 key={libro.workId}
+                conModal
+                workId={libro.workId}
                 href={`/libros/${libro.workId}`}
                 portada={libro.portada}
                 titulo={libro.titulo}
@@ -383,6 +385,8 @@ async function Contenido({ editando }: { editando: boolean }) {
             {sugerencias.map((libro) => (
               <TarjetaLibro
                 key={libro.workId}
+                conModal
+                workId={libro.workId}
                 href={`/libros/${libro.workId}`}
                 portada={libro.portada}
                 titulo={libro.titulo}
@@ -418,6 +422,9 @@ async function Contenido({ editando }: { editando: boolean }) {
               return (
                 <TarjetaLibro
                   key={libro.id}
+                  conModal
+                  workId={libro.works?.id}
+                  anio={libro.works?.first_year}
                   href={`/libros/${libro.works?.id}`}
                   portada={portada}
                   titulo={libro.works?.title_es || libro.works?.original_title || ''}

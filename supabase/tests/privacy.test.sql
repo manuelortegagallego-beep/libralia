@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(148);
+select plan(150);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -2054,6 +2054,28 @@ select is(
      where schemaname = 'public' and tablename = 'editions' and cmd = 'UPDATE')::text,
   'false / 0',
   '148. authenticated no puede actualizar editions, ni por grant ni por politica'
+);
+
+-- 149-150. works.description (28-12-2026, 20270103000000_sinopsis.sql). La
+-- sinopsis es catalogo: se lee sin sesion, como el titulo. Y se escribe solo
+-- con la clave de servicio, por las mismas DOS puertas cerradas que
+-- `categories_reviewed_at` (caso 145): ni grant a `authenticated` ni politica
+-- de UPDATE sobre `works`. Ninguna politica cambia.
+-- Sin `set local role`, a proposito: cambiar de rol en mitad de la suite
+-- rompe `resumir.sed` (§3), porque anon no puede escribir en su tabla
+-- temporal. Se pregunta por el privilegio, como los casos 145, 147 y 148.
+select is(
+  has_table_privilege('anon', 'public.works', 'SELECT'),
+  true,
+  '149. anon puede leer works, sinopsis incluida: es catalogo'
+);
+
+select is(
+  (select column_default from information_schema.columns
+    where table_schema = 'public' and table_name = 'works'
+      and column_name = 'description'),
+  null,
+  '150. works.description nace vacia: no se invento ninguna hacia atras'
 );
 
 select * from finish();

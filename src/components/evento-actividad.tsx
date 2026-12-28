@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { describir, hace, type Evento } from "@/lib/actividad";
 import { type Reactor, type ReaccionesEvento } from "@/lib/reacciones";
-import { actualizarEstado } from "@/lib/libros-actions";
 import { type Comentario } from "@/lib/comentarios";
 import { Reacciones } from "./reacciones";
 import { Comentarios } from "./comentarios";
 import { Avatar } from "./avatar";
-import { BOTON_TARJETA } from "./botones";
-import { BotonEnvio, EnlaceAccion } from "./boton-accion";
-import { PortadaGrande } from "./tarjeta-libro";
+import { PortadaGrande } from "./portada-grande";
+import { AccionesTarjeta } from "./tarjeta-libro";
+import { ModalLibro } from "./modal-libro";
 import { Estrellas } from "./iconos";
 
 // Una sola tarjeta de evento para /actividad y para el resumen de la portada.
@@ -65,7 +64,6 @@ export function EventoActividad({
   const nombre = evento.actor_display_name || `@${evento.actor_username}`;
   const ancla = `ev-${evento.event_id}`;
   const volver = volverA ? `${volverA}#${ancla}` : undefined;
-  const sufijoVolver = volver ? `&volver=${encodeURIComponent(volver)}` : "";
 
   return (
     <li
@@ -95,84 +93,80 @@ export function EventoActividad({
         </time>
       </div>
 
-      <div className="flex items-start gap-3">
-        <Link href={`/libros/${evento.work_id}`} className="flex-none" aria-hidden tabIndex={-1}>
-          <PortadaGrande url={portada} />
-        </Link>
-
-        <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <p className="text-[11px] font-medium leading-[14px] text-[#6B7280]">
-            {describir(evento)}
-          </p>
-          <Link
-            href={`/libros/${evento.work_id}`}
-            className="truncate text-[13px] font-bold leading-4 text-[#2B2440] hover:underline"
-          >
-            {evento.titulo}
-          </Link>
-          <p className="truncate text-[11px] leading-[13px] text-[#6B7280]">
-            {autor || "Autor desconocido"}
-          </p>
-
-          {/* Solo las estrellas: el "4,5 / 5" al lado se comía el ancho de una
-              columna que ahora es más estrecha. `Estrellas` deja el valor en
-              un `sr-only`, así que quien usa lector de pantalla sigue
-              oyéndolo. */}
-          {evento.kind === "lectura" && evento.rating && (
-            <Estrellas valor={evento.rating} etiqueta={false} />
-          )}
-
-          {!compacta && evento.kind === "lectura" && evento.review && (
-            <div className="text-[11px] leading-[14px] text-[#555064]">
-              {evento.contains_spoilers ? (
-                <details>
-                  <summary className="cursor-pointer text-[#6B7280]">
-                    Contiene spoilers · mostrar reseña
-                  </summary>
-                  <p className="mt-1 whitespace-pre-wrap">«{evento.review}»</p>
-                </details>
-              ) : (
-                <p className="whitespace-pre-wrap">«{evento.review}»</p>
-              )}
-            </div>
-          )}
-
-          <div className="pt-[2px]">
-            <Reacciones
-              fuente={evento.kind}
-              eventId={evento.event_id}
-              inicial={reacciones}
-              yo={yo}
+      {/* EL LIBRO ENTERO ABRE EL MODAL (28-12-2026), y con él se fueron los
+          dos botones que había al pie: "Lo he leído" y "Me lo apunto" viven
+          ahora ahí dentro, junto al de comprar. Lo que NO entra en el
+          disparador son las reacciones y los comentarios, que no hablan del
+          libro sino del evento. */}
+      <ModalLibro
+        workId={evento.work_id}
+        titulo={evento.titulo}
+        autor={autor}
+        portada={portada}
+        href={`/libros/${evento.work_id}`}
+        disparador={
+          <span className="flex items-start gap-3">
+            <span className="flex-none">
+              <PortadaGrande url={portada} />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+              <span className="block text-[11px] font-medium leading-[14px] text-[#6B7280]">
+                {describir(evento)}
+              </span>
+              <span className="block truncate text-[13px] font-bold leading-4 text-[#2B2440]">
+                {evento.titulo}
+              </span>
+              <span className="block truncate text-[11px] leading-[13px] text-[#6B7280]">
+                {autor || "Autor desconocido"}
+              </span>
+              {/* Solo las estrellas: el "4,5 / 5" al lado se comía el ancho.
+                  `Estrellas` deja el valor en un `sr-only`, así que quien usa
+                  lector de pantalla sigue oyéndolo. */}
+              {evento.kind === "lectura" && evento.rating ? (
+                <Estrellas valor={evento.rating} etiqueta={false} />
+              ) : null}
+            </span>
+          </span>
+        }
+        // Ninguno de los dos es una reacción: los dos añaden el libro a TU
+        // biblioteca, y los dos avisan a quien publicó el evento (§4.15).
+        acciones={
+          yaLoTengo ? undefined : (
+            <AccionesTarjeta
+              workId={evento.work_id}
+              titulo={evento.titulo}
+              volver={volver ?? ""}
+              aviso={{ fuente: evento.kind, evento: evento.event_id }}
             />
-          </div>
+          )
+        }
+      />
 
-          {/* Ninguno de los dos es una reacción: los dos añaden el libro a TU
-              biblioteca, por las mismas acciones que el resto de altas. "Me lo
-              apunto" lo deja en "lo quiero" de un toque y no te saca de aquí;
-              "Lo he leído" lleva al formulario de siempre, donde se rellenan
-              estado, valoración, reseña, nota, fecha y visibilidad, y vuelve a
-              esta misma tarjeta. Los dos avisan a quien publicó el evento. */}
-          {!yaLoTengo && (
-            // Rejilla de dos columnas iguales, no flex: ver `BOTON_TARJETA`.
-            <div className="grid grid-cols-2 gap-[5px] pt-[2px]">
-              <EnlaceAccion
-                href={`/libros/${evento.work_id}/leido?de=${evento.kind}&ev=${evento.event_id}${sufijoVolver}`}
-                className={BOTON_TARJETA}
-              >
-                Lo he leído
-              </EnlaceAccion>
-              <form action={actualizarEstado.bind(null, evento.work_id)}>
-                <input type="hidden" name="estado" value="lo_quiero" />
-                {/* De qué evento viene, para avisar a quien lo publicó. */}
-                <input type="hidden" name="avisar_fuente" value={evento.kind} />
-                <input type="hidden" name="avisar_evento" value={evento.event_id} />
-                {volver && <input type="hidden" name="volver" value={volver} />}
-                <BotonEnvio className={BOTON_TARJETA}>Me lo apunto</BotonEnvio>
-              </form>
-            </div>
+      {/* Fuera del disparador, y A LO ANCHO de la tarjeta. Estaban en la
+          columna de texto desde el 18-12-2026, para separarlas de los botones
+          de biblioteca; sin esos botones ya no hay de qué separarlas, y a lo
+          ancho los tres iconos dejan de ir justos de sitio. */}
+      {!compacta && evento.kind === "lectura" && evento.review && (
+        <div className="text-[11px] leading-[14px] text-[#555064]">
+          {evento.contains_spoilers ? (
+            <details>
+              <summary className="cursor-pointer text-[#6B7280]">
+                Contiene spoilers · mostrar reseña
+              </summary>
+              <p className="mt-1 whitespace-pre-wrap">«{evento.review}»</p>
+            </details>
+          ) : (
+            <p className="whitespace-pre-wrap">«{evento.review}»</p>
           )}
         </div>
-      </div>
+      )}
+
+      <Reacciones
+        fuente={evento.kind}
+        eventId={evento.event_id}
+        inicial={reacciones}
+        yo={yo}
+      />
 
       {!compacta && (
         <Comentarios

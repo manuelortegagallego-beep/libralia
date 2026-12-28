@@ -88,3 +88,27 @@ export const BOTON_TARJETA = `${BOTON_CHICO} w-full`;
 // vez de a 100 y 100. Tailwind genera `repeat(2, minmax(0, 1fr))`, y ese
 // `minmax(0, ...)` es justo lo que ignora el ancho del texto y parte el hueco
 // por la mitad exacta.
+
+
+// Los botones del modal de un libro (28-12-2026). Van apilados y a lo ancho
+// del modal, que mide bastante más que una tarjeta, así que aquí no hay que
+// apretar la letra: 12 px y la altura cómoda de un botón que se pulsa con el
+// pulgar.
+//
+// Son el mismo rango que BOTON_ACCION_LIBRO —píldora de contorno lila, no
+// morado sólido— porque siguen sin ser la acción principal de la pantalla:
+// el modal se abre para decidir, y decidir incluye cerrarlo.
+const BOTON_MODAL_BASE =
+  "flex w-full items-center justify-center gap-[6px] rounded-full border border-[#DAD2F8] px-4 py-[11px] text-center text-[12px] font-semibold leading-[15px] text-[#5B3FE0]";
+
+export const BOTON_MODAL = `${BOTON_MODAL_BASE} bg-white hover:bg-[#EDE7FB]`;
+
+// Con fondo lila, por decisión expresa del 28-12-2026: lo lleva el enlace de
+// compra, que en blanco se leía como el menos importante de la pila siendo el
+// único que saca de la aplicación.
+//
+// OJO CON §7: la comisión no decide qué se enseña ni en qué orden. Esto le da
+// algo más de peso visual que a las acciones de la casa, y se acepta a
+// sabiendas; lo que no hace es convertirlo en la acción principal, que sigue
+// siendo el morado sólido y aquí no lo usa nadie.
+export const BOTON_MODAL_LILA = `${BOTON_MODAL_BASE} bg-[#EDE7FB] hover:bg-[#DAD2F8]`;

@@ -5,9 +5,10 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { usuarioAutomatico } from "@/lib/usuario";
 import { createClient } from "@/lib/supabase/server";
+import { usuarioActual } from "@/lib/sesion";
 import { fraunces } from "@/lib/fuentes";
 import { Pantalla } from "@/components/pantalla";
-import { BOTON_ACCION_LIBRO } from "@/components/botones";
+import { BOTON_MODAL } from "@/components/botones";
 import { EnlaceAccion } from "@/components/boton-accion";
 import {
   AccionesTarjeta,
@@ -43,12 +44,38 @@ import {
 // navegación "instantánea" ni estática. Ver guía de Cache Components de Next.js.
 export const instant = false;
 
-export default function Home() {
+export default async function Home() {
+  // Supabase comprueba la caducidad del token con el reloj: hay que forzar
+  // que esto se ejecute en cada petición, nunca durante el prerenderizado.
+  await connection();
+  // Memoizada por petición (src/lib/sesion.ts), y el layout raíz ya la usa
+  // para la cara: esto NO añade un viaje.
+  const hayUsuario = Boolean(await usuarioActual());
+
+  if (!hayUsuario) return <Bienvenida />;
+
+  // EL MARCO VA FUERA DEL <Suspense>, y no es un detalle de estilo
+  // (28-12-2026). Inicio era la ÚNICA pantalla que envolvía <Pantalla> entera
+  // —cara y barra inferior incluidas— en un Suspense, así que mientras
+  // cargaban las seis consultas de la portada NO HABÍA MENÚ: aparecía de
+  // golpe al llegar el contenido, y por eso parecía que "no se ve hasta que
+  // haces scroll". Biblioteca, Actividad y Contactos siempre lo han hecho al
+  // revés, con el marco fuera y solo la lista dentro.
   return (
-    // La sesión depende de cada usuario: nunca se precalcula ni se cachea.
-    <Suspense fallback={<p className="p-6 text-gray-500">Cargando…</p>}>
-      <Contenido />
-    </Suspense>
+    <Pantalla
+      marca={
+        <div className="flex items-center gap-[7px]">
+          <LogoLibro tam={44} />
+          <p className={`${fraunces.className} text-[25px] font-semibold leading-[31px] text-[#2B2440]`}>
+            Libbook
+          </p>
+        </div>
+      }
+    >
+      <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
+        <Contenido />
+      </Suspense>
+    </Pantalla>
   );
 }
 
@@ -87,9 +114,10 @@ async function Contenido() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
-    return <Bienvenida />;
-  }
+  // La portada sin sesión la decide Home(), antes del marco. Aquí no puede
+  // llegarse sin usuario; si la sesión caducara entre una cosa y otra, se
+  // sale sin pintar nada en vez de reventar.
+  if (!user) return null;
 
   const OBRA =
     "id, original_title, title_es, editions ( cover_url ), work_contributors ( role, position, persons ( name ) )";
@@ -179,21 +207,12 @@ async function Contenido() {
   ]);
 
   return (
-    // La cara la pinta el marco, igual que en el resto de pantallas; aquí va
-    // grande y acompañada de la marca, que ocupa el hueco que dejó el chip
-    // "TU ESPACIO LECTOR" (retirado el 15-12-2026).
-    <Pantalla
-      marca={
-        <div className="flex items-center gap-[7px]">
-          <LogoLibro tam={44} />
-          <p className={`${fraunces.className} text-[25px] font-semibold leading-[31px] text-[#2B2440]`}>
-            Libbook
-          </p>
-        </div>
-      }
-    >
-      {/* Inicio usa su propio ritmo vertical (22 px), más amplio que el del
-          resto de pantallas, así que va todo en un único hijo del marco. */}
+    // La cara y la marca las pinta el marco, que monta Home() FUERA del
+    // <Suspense> para que el menú esté desde el primer pintado.
+    //
+    // Inicio usa su propio ritmo vertical (22 px), más amplio que el del
+    // resto de pantallas, así que va todo en un único hijo del marco.
+    <>
       <div className="flex flex-col gap-[22px]">
         <section className="flex items-center gap-[7px] overflow-hidden rounded-[20px] bg-[linear-gradient(117.5deg,#F6F0FF_0%,#E3D6FA_93.458%)] py-5 pl-[17px]">
           <div className="flex min-w-0 flex-1 flex-col gap-[7px]">
@@ -237,6 +256,7 @@ async function Contenido() {
               {libros.map((libro) => (
                 <FilaDestacada
                   key={libro.id}
+                  workId={libro.works?.id ?? ""}
                   href={`/libros/${libro.works?.id}`}
                   portada={portadaDe(libro.works)}
                   titulo={tituloDe(libro.works)}
@@ -249,7 +269,7 @@ async function Contenido() {
                         // quien navega por enlaces oye "Lo he terminado" dos
                         // veces y no sabe cuál es.
                         aria-label={`He terminado «${tituloDe(libro.works)}»`}
-                        className={BOTON_ACCION_LIBRO}
+                        className={BOTON_MODAL}
                       >
                         Lo he terminado
                       </EnlaceAccion>
@@ -283,6 +303,8 @@ async function Contenido() {
                 return (
                   <TarjetaLibro
                     key={sesion.id}
+                    conModal
+                    workId={obra?.id}
                     href={`/libros/${obra?.id}`}
                     portada={portadaDe(obra)}
                     titulo={tituloDe(obra)}
@@ -329,6 +351,8 @@ async function Contenido() {
                   <TarjetaLibro
                     key={ev.event_id}
                     id={ancla}
+                    conModal
+                    workId={ev.work_id}
                     href={`/libros/${ev.work_id}`}
                     portada={portadasFeed.get(ev.work_id) ?? null}
                     titulo={ev.titulo}
@@ -383,6 +407,8 @@ async function Contenido() {
               {sugerencias.map((libro) => (
                 <TarjetaLibro
                   key={libro.workId}
+                  conModal
+                  workId={libro.workId}
                   href={`/libros/${libro.workId}`}
                   portada={libro.portada}
                   titulo={libro.titulo}
@@ -419,6 +445,8 @@ async function Contenido() {
               {semana.map((libro) => (
                 <TarjetaLibro
                   key={libro.workId}
+                  conModal
+                  workId={libro.workId}
                   href={`/libros/${libro.workId}`}
                   portada={libro.portada}
                   titulo={libro.titulo}
@@ -439,7 +467,7 @@ async function Contenido() {
           </section>
         )}
       </div>
-    </Pantalla>
+    </>
   );
 }
 
