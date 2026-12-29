@@ -72,6 +72,19 @@ export function CompartirLibro({
     if (!abierto && el.open) el.close();
   }, [abierto]);
 
+  // Cierra el diálogo al desmontar, por lo mismo que en `modal-libro.tsx`
+  // (29-12-2026): un <dialog> que se va abierto sobrevive a una navegación de
+  // cliente y **se queda en el top layer**, así que su `::backdrop` deja
+  // inerte la pantalla de destino y allí no responde ningún botón. Aquí
+  // importa porque dentro va "Enviar a un contacto", que es un enlace interno
+  // a /mensajes/<usuario>, y porque los children los pone quien lo usa.
+  useEffect(() => {
+    const el = dialogo.current;
+    return () => {
+      if (el?.open) el.close();
+    };
+  }, []);
+
   useEffect(() => {
     if (!copiado) return;
     const t = setTimeout(() => setCopiado(false), 2500);

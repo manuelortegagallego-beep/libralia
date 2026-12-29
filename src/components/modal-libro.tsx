@@ -77,41 +77,41 @@ export function ModalLibro({
     if (!abierto && el.open) el.close();
   }, [abierto]);
 
-  // VOLVER ATRÁS DESDE LA FICHA DEVOLVÍA UN MODAL ROTO (29-12-2026).
+  // UN <dialog> ABIERTO SOBREVIVE A LA NAVEGACIÓN Y DEJA LA PÁGINA INERTE
+  // (29-12-2026, reescrito el mismo día: ver abajo).
   //
-  // Se abre el modal de un libro, se entra en "Ver ficha completa" y se pulsa
-  // atrás: la página vuelve de la caché del navegador con el DOM tal y como
-  // estaba —el <dialog> sigue con su atributo `open`—, pero **sin el top
-  // layer**, que no siempre se restaura. Y el top layer es justo lo que hacía
-  // las tres cosas que se perdían: pintar el `::backdrop` gris, poner el
-  // modal por encima de todo sin depender del z-index, y dejar inerte lo de
-  // detrás. Sin él, las portadas de las tarjetas siguientes se montan encima.
+  // "Ver ficha completa" es un <Link>, o sea navegación de cliente. Al salir
+  // así desde dentro del modal, el <dialog> NO se cerraba: seguía con su
+  // atributo `open` y, lo que importa, **seguía en el top layer**. Su
+  // `::backdrop` cubre la pantalla entera, de modo que en la pantalla
+  // siguiente NINGÚN botón responde al toque.
   //
-  // El arreglo es **reponerlo**: cerrar y volver a abrir en modo modal, que
-  // es lo único que mete un <dialog> en el top layer. Y la condición no es
-  // "venía de la caché" sino el síntoma en sí —`open` pero no `:modal`—,
-  // porque es exactamente lo que hay que arreglar y no depende de por qué
-  // haya pasado.
+  // MEDIDO en producción, buscador -> tarjeta -> "Ver ficha completa":
+  //   en /buscar   dialogs=1 abiertos=1 modales=1  botón LIBRE
+  //   en la ficha  dialogs=2 abiertos=1 modales=1  botón TAPADO por <html>
+  // y "Compartir libro" de la ficha no respondía. Al volver atrás quedaban
+  // dos diálogos y uno abierto encima: el "modal que se ve mal" al volver.
+  // Son el mismo fallo visto por sus dos puntas, no dos.
   //
-  // OJO: NO SE REPRODUJO EN CHROMIUM. Se midió con el arreglo desactivado y
-  // el modal volvía bien (`:modal` seguía siendo true), así que esto está
-  // escrito sobre los síntomas descritos desde un navegador real —sin fondo
-  // gris y con las portadas por encima—, que son los de un <dialog> fuera del
-  // top layer y no admiten otra lectura. No hace daño donde no hace falta:
-  // si el diálogo ya está en el top layer, no toca nada.
+  // LO QUE HABÍA AQUÍ NO PODÍA FUNCIONAR, y se sustituye en vez de
+  // silenciarse: un oyente de `pageshow`/`popstate` que reponía el top layer
+  // **solo si** `el.open && !el.matches(":modal")`. Su propio comentario ya
+  // admitía que al medirlo `:modal` seguía siendo `true`, así que la
+  // condición no se cumplía nunca. La medición de arriba lo confirma
+  // (`modales=1` en las tres pantallas). Además apuntaba a la causa
+  // equivocada: no era la caché del navegador perdiendo el top layer, era
+  // que nadie cerraba el diálogo.
+  //
+  // El cierre va en DOS sitios a propósito. El `onClick` del enlace cierra
+  // antes de navegar, que es el camino conocido; y este efecto cierra al
+  // desmontar, que cubre cualquier otra salida -- incluidos los enlaces que
+  // vengan dentro de `acciones`, que los pone cada pantalla y este componente
+  // no conoce. El elemento se captura al montar porque en la limpieza el ref
+  // ya puede estar a null.
   useEffect(() => {
-    function reponer() {
-      const el = dialogo.current;
-      if (el?.open && !el.matches(":modal")) {
-        el.close();
-        el.showModal();
-      }
-    }
-    addEventListener("pageshow", reponer);
-    addEventListener("popstate", reponer);
+    const el = dialogo.current;
     return () => {
-      removeEventListener("pageshow", reponer);
-      removeEventListener("popstate", reponer);
+      if (el?.open) el.close();
     };
   }, []);
 
@@ -211,7 +211,19 @@ export function ModalLibro({
             />
           </div>
 
-          <Link href={href} className={BOTON_MODAL}>
+          {/* Cierra ANTES de navegar: si no, el <dialog> se va abierto y en el
+              top layer, y su `::backdrop` deja muerta la ficha de destino
+              (ver el efecto de arriba). Se cierra de forma imperativa y no
+              solo con `setAbierto(false)` porque ese estado se aplica en el
+              render siguiente, que puede no llegar antes de la navegación. */}
+          <Link
+            href={href}
+            className={BOTON_MODAL}
+            onClick={() => {
+              dialogo.current?.close();
+              setAbierto(false);
+            }}
+          >
             Ver ficha completa
           </Link>
 

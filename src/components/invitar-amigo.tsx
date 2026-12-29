@@ -35,6 +35,18 @@ export function InvitarAmigo({
     if (!abierto && el.open) el.close();
   }, [abierto]);
 
+  // Cierra el diálogo al desmontar, por lo mismo que en `modal-libro.tsx`
+  // (29-12-2026): un <dialog> que se va abierto se queda en el top layer y su
+  // `::backdrop` deja inerte la pantalla de destino. Aquí dentro no hay
+  // enlaces internos -- solo WhatsApp, que abre otra pestaña --, pero el
+  // botón "atrás" del sistema con la PWA instalada sí desmonta esto.
+  useEffect(() => {
+    const el = dialogo.current;
+    return () => {
+      if (el?.open) el.close();
+    };
+  }, []);
+
   useEffect(() => {
     if (!copiado) return;
     const t = setTimeout(() => setCopiado(false), 2500);
