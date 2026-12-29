@@ -32,14 +32,17 @@ hay que escribir `--enviar` a mano.
 
 ## Requisitos
 
-1. **Playwright**, que hoy **no está en `package.json`**:
+1. **Playwright**, que desde el 29-12-2026 **sí está en `package.json`**
+   como dependencia de desarrollo. Con un `npm install` del proyecto basta:
 
    ```sh
-   npm i -D playwright
-   npx playwright install chromium
+   npm install
+   npx playwright install chromium   # solo si falta el navegador
    ```
 
-   Sin esto, `require('playwright')` no resuelve desde aquí.
+   Hasta ese día no estaba, y los scripts solo arrancaban desde la carpeta
+   temporal con enlaces hechos a mano a la copia que usa `npx`. El navegador
+   se guarda en la caché del usuario, no en el repositorio.
 
 2. **`.env.local` en la raíz del repo**, de donde los scripts leen la URL de
    Supabase y la clave de servicio. **Nunca hay una clave escrita en estos
