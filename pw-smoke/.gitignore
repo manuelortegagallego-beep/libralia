@@ -1,0 +1,9 @@
+# Las capturas que dejan los scripts: son resultado de una ejecucion, no
+# fuente. Se regeneran al lanzarlos y en el repo solo serian ruido y peso
+# (habia 232, unos 15 MB).
+*.png
+*.log
+
+# Enlaces a los modulos de Playwright, creados a mano cuando se lanza desde
+# el scratchpad. No son del proyecto.
+node_modules/
