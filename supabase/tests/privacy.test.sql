@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(150);
+select plan(153);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -2076,6 +2076,37 @@ select is(
       and column_name = 'description'),
   null,
   '150. works.description nace vacia: no se invento ninguna hacia atras'
+);
+
+-- 151-153. works.slug (29-12-2026, 20270104000000_slug_obras.sql). El enlace
+-- legible de un libro. Es catalogo, como el titulo del que sale: se lee sin
+-- sesion y NINGUNA POLITICA CAMBIA. Se escribe por trigger, y el trigger es
+-- `security definer` por ser de sistema; desde la aplicacion la columna sigue
+-- cerrada por las dos puertas del caso 145 (ni grant de UPDATE a
+-- `authenticated` ni politica de UPDATE sobre `works`), asi que tampoco aqui
+-- hace falta trigger de inmutabilidad.
+select is(
+  has_column_privilege('anon', 'public.works', 'slug', 'SELECT'),
+  true,
+  '151. anon puede leer works.slug: el enlace de un libro es publico'
+);
+
+-- El indice unico es lo que impide que dos obras compartan enlace. Sin el, la
+-- desambiguacion de `private.slug_libre` seria una buena intencion.
+select is(
+  (select count(*)::int from pg_indexes
+    where schemaname = 'public' and tablename = 'works' and indexdef ilike '%unique%(slug)%'),
+  1,
+  '152. works.slug tiene indice unico: dos obras no pueden compartir enlace'
+);
+
+-- Las altas manuales SIN VERIFICAR se quedan sin slug a proposito: hoy hace
+-- falta conocer su uuid para llegar a su ficha (`search_works` las esconde
+-- desde el 20261215000000) y un slug las volveria adivinables por el titulo.
+select is(
+  (select private.slug_de_titulo('Patria: (basado en la novela homonima de Fernando Aramburu)')),
+  'patria',
+  '153. el slug corta por el subtitulo: el titulo de Google no se arrastra entero'
 );
 
 select * from finish();

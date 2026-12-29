@@ -26,6 +26,7 @@ import { BotonGoogle } from "@/components/boton-google";
 import {
   buscarAutores,
   buscarPortadas,
+  buscarSlugs,
   cargarEventos,
   describir,
   hace,
@@ -33,6 +34,7 @@ import {
 import { obrasEnMiBiblioteca } from "@/lib/reacciones";
 import { cuantosLoLeyeron, librosDeLaSemana } from "@/lib/semana";
 import { sugerenciasParaMi } from "@/lib/sugerencias";
+import { rutaDeObra } from "@/lib/obra-url";
 import {
   BOTON_ACCESO,
   IlustracionAcceso,
@@ -120,7 +122,7 @@ async function Contenido() {
   if (!user) return null;
 
   const OBRA =
-    "id, original_title, title_es, editions ( cover_url ), work_contributors ( role, position, persons ( name ) )";
+    "id, slug, original_title, title_es, editions ( cover_url ), work_contributors ( role, position, persons ( name ) )";
 
   const [{ data: profile }, { count: misLibros }, { data: enCurso }, { data: terminadas }, todos, semana, sugerencias] =
     await Promise.all([
@@ -194,9 +196,10 @@ async function Contenido() {
 
   const tieneAlgo = (misLibros ?? 0) > 0 || circulo.length > 0;
   const workIdsFeed = circulo.map((ev) => ev.work_id);
-  const [portadasFeed, autoresFeed, yaTengo] = await Promise.all([
+  const [portadasFeed, autoresFeed, slugsFeed, yaTengo] = await Promise.all([
     buscarPortadas(supabase, workIdsFeed),
     buscarAutores(supabase, workIdsFeed),
+    buscarSlugs(supabase, workIdsFeed),
     // Las dos secciones de abajo preguntan lo mismo, así que se pregunta una
     // vez con los dos juegos de obras.
     obrasEnMiBiblioteca(
@@ -257,7 +260,7 @@ async function Contenido() {
                 <FilaDestacada
                   key={libro.id}
                   workId={libro.works?.id ?? ""}
-                  href={`/libros/${libro.works?.id}`}
+                  href={rutaDeObra(libro.works)}
                   portada={portadaDe(libro.works)}
                   titulo={tituloDe(libro.works)}
                   autor={autorDe(libro.works)}
@@ -305,7 +308,7 @@ async function Contenido() {
                     key={sesion.id}
                     conModal
                     workId={obra?.id}
-                    href={`/libros/${obra?.id}`}
+                    href={rutaDeObra(obra)}
                     portada={portadaDe(obra)}
                     titulo={tituloDe(obra)}
                     autor={autorDe(obra)}
@@ -353,7 +356,7 @@ async function Contenido() {
                     id={ancla}
                     conModal
                     workId={ev.work_id}
-                    href={`/libros/${ev.work_id}`}
+                    href={rutaDeObra({ id: ev.work_id, slug: slugsFeed.get(ev.work_id) ?? null })}
                     portada={portadasFeed.get(ev.work_id) ?? null}
                     titulo={ev.titulo}
                     autor={autoresFeed.get(ev.work_id) ?? null}
@@ -409,7 +412,7 @@ async function Contenido() {
                   key={libro.workId}
                   conModal
                   workId={libro.workId}
-                  href={`/libros/${libro.workId}`}
+                  href={rutaDeObra({ id: libro.workId, slug: libro.slug })}
                   portada={libro.portada}
                   titulo={libro.titulo}
                   autor={libro.autor}
@@ -447,7 +450,7 @@ async function Contenido() {
                   key={libro.workId}
                   conModal
                   workId={libro.workId}
-                  href={`/libros/${libro.workId}`}
+                  href={rutaDeObra({ id: libro.workId, slug: libro.slug })}
                   portada={libro.portada}
                   titulo={libro.titulo}
                   autor={libro.autor}

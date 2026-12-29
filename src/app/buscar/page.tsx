@@ -9,7 +9,8 @@ import {
   normalizarIsbn,
   type LibroCatalogo,
 } from "@/lib/catalogo";
-import { buscarAutores, buscarPortadas } from "@/lib/actividad";
+import { buscarAutores, buscarPortadas, buscarSlugs } from "@/lib/actividad";
+import { rutaDeObra } from "@/lib/obra-url";
 import { obrasEnMiBiblioteca } from "@/lib/reacciones";
 import { CamposCatalogo } from "@/components/campos-catalogo";
 import { misLibrosPorTitulo, type LibroMio } from "@/lib/duplicados";
@@ -115,9 +116,12 @@ async function Resultados({ searchParams }: Props) {
   // Y de paso se mira cuáles ya tiene, que es lo que hay que decir antes de
   // ofrecer "Añadir".
   const idsPropios = propios.map((o) => o.id);
-  const [portadas, autores, yaTengo, misPorTitulo] = await Promise.all([
+  const [portadas, autores, slugs, yaTengo, misPorTitulo] = await Promise.all([
     buscarPortadas(supabase, idsPropios),
     buscarAutores(supabase, idsPropios),
+    // `search_works` no devuelve el slug, así que se pide aparte, en el mismo
+    // Promise.all y por tanto sin añadir espera.
+    buscarSlugs(supabase, idsPropios),
     obrasEnMiBiblioteca(supabase, idsPropios, user.id),
     // Para avisar de que ya tienes un libro que se llama igual, aunque sea
     // otra obra del catálogo: ver src/lib/duplicados.ts.
@@ -235,7 +239,7 @@ async function Resultados({ searchParams }: Props) {
                 key={obra.id}
                 clave={obra.id}
                 workId={obra.id}
-                href={`/libros/${obra.id}`}
+                href={rutaDeObra({ id: obra.id, slug: slugs.get(obra.id) ?? null })}
                 portada={portadas.get(obra.id) ?? null}
                 titulo={obra.title_es || obra.original_title}
                 autor={autores.get(obra.id) ?? null}

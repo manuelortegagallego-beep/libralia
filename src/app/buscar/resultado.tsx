@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { rutaDeObra } from "@/lib/obra-url";
 import type { ReactNode } from "react";
 import { accionDesdeCatalogo } from "@/lib/busqueda-actions";
 import type { LibroMio } from "@/lib/duplicados";
@@ -123,7 +124,7 @@ export function TarjetaResultado({
           <p className="text-[10px] leading-[13px] text-[#B45309]">
             Ya tienes{" "}
             <Link
-              href={`/libros/${yaTienes.workId}`}
+              href={rutaDeObra({ id: yaTienes.workId, slug: yaTienes.slug })}
               className="font-semibold underline decoration-[#B45309]/40"
             >
               uno con este título

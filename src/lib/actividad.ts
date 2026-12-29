@@ -150,6 +150,38 @@ export async function buscarAutores(
   return autores;
 }
 
+// Y el slug, que es el enlace legible de la ficha (29-12-2026, §12).
+//
+// Las vistas del feed dan `work_id` y nada más, igual que con la portada y el
+// autor: se pide aparte, con el cliente del usuario y solo de las obras que
+// RLS ya ha dejado pasar, para no tocar las vistas ni su matriz de permisos.
+// `works` es catálogo y lo lee cualquiera (`works_select using (true)`).
+//
+// Existe para que Actividad enlace ya al enlace bonito en vez de al uuid: sin
+// esto, cada clic en una tarjeta pagaría la redirección de la ficha, y la app
+// está en `lhr1` precisamente para no regalar viajes (§2).
+export async function buscarSlugs(
+  supabase: SupabaseClient,
+  workIds: string[]
+): Promise<Map<string, string>> {
+  const unicos = [...new Set(workIds)];
+  if (unicos.length === 0) return new Map();
+
+  const { data } = await supabase
+    .from("works")
+    .select("id, slug")
+    .in("id", unicos)
+    .returns<{ id: string; slug: string | null }[]>();
+
+  const slugs = new Map<string, string>();
+  for (const fila of data ?? []) {
+    // Las altas manuales sin verificar no tienen slug: esas se quedan fuera
+    // del mapa y su enlace sigue siendo el uuid.
+    if (fila.slug) slugs.set(fila.id, fila.slug);
+  }
+  return slugs;
+}
+
 // Las vistas del feed tampoco llevan la foto del contacto, por lo mismo que
 // no llevan portada: se pide aparte a profiles, con el cliente del usuario y
 // solo de los actores que RLS ya ha dejado pasar. Devuelve rutas del bucket;

@@ -614,7 +614,13 @@ export async function guardarLectura(
     return { error: 'No se han podido guardar los cambios. Inténtalo de nuevo.' }
   }
 
+  // LAS DOS RUTAS, y no es por gusto: desde el 29-12-2026 la ficha vive en
+  // `/libros/<slug>` (§12) y responde además por uuid. `revalidatePath` va por
+  // ruta literal, así que revalidar solo el uuid dejaría intacta la página que
+  // el usuario tiene delante y "Cambios guardados" no enseñaría los cambios.
   revalidatePath(`/libros/${workId}`)
+  const { data: obra } = await supabase.from('works').select('slug').eq('id', workId).maybeSingle()
+  if (obra?.slug) revalidatePath(`/libros/${obra.slug}`)
   return { ok: true }
 }
 

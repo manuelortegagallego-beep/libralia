@@ -24,7 +24,7 @@ import { normalizarTitulo } from "@/lib/sugerencias";
 // con el cliente del usuario, que RLS ya acota a lo suyo. Ninguna política
 // cambia.
 
-export type LibroMio = { workId: string; titulo: string; autor: string | null };
+export type LibroMio = { workId: string; slug: string | null; titulo: string; autor: string | null };
 
 // Tope por si alguien tiene una biblioteca enorme: son dos columnas por fila,
 // pero traerlas todas en cada búsqueda dejaría de ser gratis. Con 500 el
@@ -34,6 +34,7 @@ const TOPE = 500;
 type Fila = {
   work_id: string;
   works: {
+    slug: string | null;
     original_title: string;
     title_es: string | null;
     work_contributors: { role: string; position: number; persons: { name: string } | null }[];
@@ -55,7 +56,7 @@ export async function misLibrosPorTitulo(
   const { data } = await supabase
     .from("user_books")
     .select(
-      "work_id, works ( original_title, title_es, work_contributors ( role, position, persons ( name ) ) )"
+      "work_id, works ( slug, original_title, title_es, work_contributors ( role, position, persons ( name ) ) )"
     )
     .eq("user_id", userId)
     .limit(TOPE)
@@ -73,6 +74,7 @@ export async function misLibrosPorTitulo(
 
     const libro: LibroMio = {
       workId: fila.work_id,
+      slug: obra.slug,
       titulo: obra.title_es || obra.original_title,
       autor,
     };

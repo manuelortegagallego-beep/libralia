@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { rutaDeObra } from "@/lib/obra-url";
 import { describir, hace, type Evento } from "@/lib/actividad";
 import { type Reactor, type ReaccionesEvento } from "@/lib/reacciones";
 import { type Comentario } from "@/lib/comentarios";
@@ -30,6 +31,7 @@ import { Estrellas } from "./iconos";
 export function EventoActividad({
   evento,
   portada,
+  slug,
   autor,
   fotoActor,
   reacciones,
@@ -40,6 +42,9 @@ export function EventoActividad({
   volverA,
 }: {
   evento: Evento;
+  // El enlace legible de la ficha (§12). Las vistas del feed no lo traen:
+  // lo pide `buscarSlugs` aparte, como la portada y el autor.
+  slug?: string | null;
   portada: string | null;
   // Las vistas del feed no llevan autor: se pide aparte, como la portada.
   autor?: string | null;
@@ -103,7 +108,7 @@ export function EventoActividad({
         titulo={evento.titulo}
         autor={autor}
         portada={portada}
-        href={`/libros/${evento.work_id}`}
+        href={rutaDeObra({ id: evento.work_id, slug })}
         disparador={
           <span className="flex items-start gap-3">
             <span className="flex-none">

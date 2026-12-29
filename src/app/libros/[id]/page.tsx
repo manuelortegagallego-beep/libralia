@@ -1,7 +1,7 @@
 import { cache, Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { ImagenPortada } from "@/components/imagen-portada";
@@ -29,6 +29,7 @@ import { ETIQUETA_VISIBILIDAD } from "@/lib/visibilidad";
 import { Estrellas, IconoAtras, IconoLibro } from "@/components/iconos";
 import { origenPublico } from "@/lib/origen";
 import { usuarioActual } from "@/lib/sesion";
+import { esUuid } from "@/lib/obra-url";
 import { portadaParaCompartir, subtituloDeLibro } from "@/lib/open-graph";
 import { mensajeDeLibro } from "@/lib/compartir";
 import { CompartirLibro } from "@/components/compartir-libro";
@@ -76,9 +77,11 @@ const cargarObra = cache(async (id: string) => {
   const { data: work } = await supabase
     .from("works")
     .select(
-      "id, original_title, title_es, first_year, original_language, created_by, verified, data_source, editions ( cover_url, publisher, isbn13 ), work_contributors ( role, position, persons ( name ) )"
+      "id, slug, original_title, title_es, first_year, original_language, created_by, verified, data_source, editions ( cover_url, publisher, isbn13 ), work_contributors ( role, position, persons ( name ) )"
     )
-    .eq("id", id)
+    // La ficha se abre por slug (`/libros/patria`) o por uuid: lo segundo es
+    // lo que llevan los enlaces ya repartidos, y tiene que seguir valiendo.
+    .eq(esUuid(id) ? "id" : "slug", id)
     .is("merged_into", null)
     .single();
 
@@ -121,10 +124,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${datos.titulo} · Libbook`,
     description: descripcion,
+    // El canónico es el slug, porque la misma ficha responde además por uuid
+    // y no conviene que cuenten como dos páginas distintas.
+    alternates: { canonical: `/libros/${datos.work.slug || datos.work.id}` },
     openGraph: {
       title: datos.titulo,
       description: descripcion,
-      url: `${await origenPublico()}/libros/${datos.work.id}`,
+      url: `${await origenPublico()}/libros/${datos.work.slug || datos.work.id}`,
       siteName: "Libbook",
       type: "book",
       locale: "es_ES",
@@ -155,8 +161,16 @@ export default async function LibroPage({ params }: Props) {
     notFound();
   }
 
+  // Quien llega con el uuid —un enlace repartido antes de que hubiera slugs—
+  // acaba en el bonito. Es permanente (308) a propósito: lo pegado en un chat
+  // no se va a corregir solo. Los listados enlazan ya al slug (rutaDeObra),
+  // así que esta redirección es la red de seguridad, no el camino normal.
+  if (esUuid(id) && datos.work.slug) {
+    permanentRedirect(`/libros/${datos.work.slug}`);
+  }
+
   const { work, autores, titulo, portada, editorial, isbn13 } = datos;
-  const enlace = `${await origenPublico()}/libros/${work.id}`;
+  const enlace = `${await origenPublico()}/libros/${work.slug || work.id}`;
   // Memoizada por petición (src/lib/sesion.ts), así que no cuesta un viaje:
   // `Pantalla` ya la ha preguntado.
   const haySesion = Boolean(await usuarioActual());

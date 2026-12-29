@@ -16,6 +16,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type Sugerencia = {
   workId: string;
+  // Para el enlace legible de la ficha (§12). Null en las altas manuales
+  // sin verificar, que no lo tienen.
+  slug: string | null;
   titulo: string;
   autor: string;
   portada: string | null;
@@ -91,6 +94,7 @@ type Candidata = {
   persons: { name: string } | null;
   works: {
     id: string;
+    slug: string | null;
     original_title: string;
     title_es: string | null;
     data_source: string;
@@ -165,7 +169,7 @@ export async function sugerenciasParaMi(
   const { data: candidatas } = await supabase
     .from("work_contributors")
     .select(
-      "person_id, persons ( name ), works ( id, original_title, title_es, data_source, verified, editions ( cover_url ) )"
+      "person_id, persons ( name ), works ( id, slug, original_title, title_es, data_source, verified, editions ( cover_url ) )"
     )
     .eq("role", "author")
     .in("person_id", ranking)
@@ -194,6 +198,7 @@ export async function sugerenciasParaMi(
     if (lista.length >= POR_AUTOR) continue;
     lista.push({
       workId: obra.id,
+      slug: obra.slug,
       titulo,
       autor,
       portada: obra.editions?.find((e) => e.cover_url)?.cover_url ?? null,

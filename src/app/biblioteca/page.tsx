@@ -8,6 +8,7 @@ import { BotonPrincipal, EstadoVacio, Pantalla, type Tab } from "@/components/pa
 import { PieTarjeta, RejillaLibros, TarjetaLibro } from "@/components/tarjeta-libro";
 import { Estrellas, IconoMas } from "@/components/iconos";
 
+import { rutaDeObra } from "@/lib/obra-url";
 // La biblioteca es siempre la del usuario que la ve: nunca es estática.
 export const instant = false;
 
@@ -141,7 +142,7 @@ async function Lista({ searchParams }: Props) {
   let query = supabase
     .from("user_books")
     .select(
-      "id, reading_status, ownership, created_at, reading_sessions ( rating ), works ( id, original_title, title_es, first_year, editions ( cover_url, isbn13 ), work_genres ( position, genres ( name_es ) ), work_contributors ( role, position, persons ( name ) ) )"
+      "id, reading_status, ownership, created_at, reading_sessions ( rating ), works ( id, slug, original_title, title_es, first_year, editions ( cover_url, isbn13 ), work_genres ( position, genres ( name_es ) ), work_contributors ( role, position, persons ( name ) ) )"
     )
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
@@ -223,7 +224,7 @@ async function Lista({ searchParams }: Props) {
               conModal
               workId={libro.works?.id}
               anio={libro.works?.first_year}
-              href={`/libros/${libro.works?.id}`}
+              href={rutaDeObra(libro.works)}
               portada={portada}
               titulo={libro.works?.title_es || libro.works?.original_title || "Sin título"}
               autor={autor}

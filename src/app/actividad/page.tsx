@@ -9,6 +9,7 @@ import { BotonInvitar } from "@/components/boton-invitar";
 import { ListaNotificaciones } from "./lista-notificaciones";
 import {
   buscarAutores,
+  buscarSlugs,
   buscarFotosDeActores,
   buscarPortadas,
   cargarEventos,
@@ -107,10 +108,11 @@ async function Lista() {
   );
   const firmadas = await firmarAvatares(supabase, [...fotos.values()]);
 
-  const [portadas, autores, reacciones, comentarios, yaTengo, { data: miPerfil }] =
+  const [portadas, autores, slugs, reacciones, comentarios, yaTengo, { data: miPerfil }] =
     await Promise.all([
     buscarPortadas(supabase, workIds),
     buscarAutores(supabase, workIds),
+    buscarSlugs(supabase, workIds),
     cargarReacciones(supabase, eventos, user.id),
     cargarComentarios(supabase, eventos),
     obrasEnMiBiblioteca(supabase, workIds, user.id),
@@ -141,6 +143,7 @@ async function Lista() {
             key={`${ev.kind}-${ev.event_id}`}
             evento={ev}
             portada={portadas.get(ev.work_id) ?? null}
+            slug={slugs.get(ev.work_id) ?? null}
             autor={autores.get(ev.work_id) ?? null}
             fotoActor={firmadas.get(fotos.get(ev.actor_username) ?? "") ?? null}
             reacciones={reacciones.get(claveEvento(ev)) ?? sinReacciones()}

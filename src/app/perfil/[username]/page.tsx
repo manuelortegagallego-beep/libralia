@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { rutaDeObra } from "@/lib/obra-url";
 import Link from "next/link";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -224,7 +225,7 @@ async function Contenido({
   const { data: libros } = await supabase
     .from("user_books")
     .select(
-      "id, reading_status, ownership, created_at, works ( id, original_title, title_es, first_year, editions ( cover_url, isbn13 ), work_contributors ( role, position, persons ( name ) ) ), reading_sessions ( id, finished_on, rating, review, contains_spoilers )"
+      "id, reading_status, ownership, created_at, works ( id, slug, original_title, title_es, first_year, editions ( cover_url, isbn13 ), work_contributors ( role, position, persons ( name ) ) ), reading_sessions ( id, finished_on, rating, review, contains_spoilers )"
     )
     .eq("user_id", target.id)
     .order("created_at", { ascending: false })
@@ -413,7 +414,7 @@ async function Contenido({
                   conModal
                   workId={workId}
                   anio={libro.works?.first_year}
-                  href={`/libros/${workId}`}
+                  href={rutaDeObra(libro.works)}
                   portada={portada}
                   titulo={libro.works?.title_es || libro.works?.original_title || ""}
                   autor={autor}

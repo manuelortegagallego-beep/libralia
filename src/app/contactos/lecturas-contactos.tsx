@@ -8,7 +8,8 @@ import {
   RejillaLibros,
   TarjetaLibro,
 } from "@/components/tarjeta-libro";
-import { buscarPortadas } from "@/lib/actividad";
+import { buscarPortadas, buscarSlugs } from "@/lib/actividad";
+import { rutaDeObra } from "@/lib/obra-url";
 import { obrasEnMiBiblioteca } from "@/lib/reacciones";
 import { idsDeMisContactos, librosMasLeidosPorContactos } from "@/lib/lecturas-contactos";
 
@@ -71,8 +72,9 @@ export async function LecturasDeContactos() {
   }
 
   const workIds = libros.map((l) => l.workId);
-  const [portadas, yaTengo] = await Promise.all([
+  const [portadas, slugs, yaTengo] = await Promise.all([
     buscarPortadas(supabase, workIds),
+    buscarSlugs(supabase, workIds),
     obrasEnMiBiblioteca(supabase, workIds, user.id),
   ]);
 
@@ -91,7 +93,7 @@ export async function LecturasDeContactos() {
               id={libro.workId}
               conModal
               workId={libro.workId}
-              href={`/libros/${libro.workId}`}
+              href={rutaDeObra({ id: libro.workId, slug: slugs.get(libro.workId) ?? null })}
               portada={portada}
               titulo={libro.titulo}
               autor={libro.autor}

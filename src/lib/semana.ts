@@ -14,6 +14,7 @@ import { buscarAutores, buscarPortadas } from "./actividad";
 
 export type LibroDeLaSemana = {
   workId: string;
+  slug: string | null;
   titulo: string;
   autor: string | null;
   portada: string | null;
@@ -35,9 +36,9 @@ export async function librosDeLaSemana(
   const [{ data: obras }, portadas, autores] = await Promise.all([
     supabase
       .from("works")
-      .select("id, original_title, title_es")
+      .select("id, slug, original_title, title_es")
       .in("id", ids)
-      .returns<{ id: string; original_title: string; title_es: string | null }[]>(),
+      .returns<{ id: string; slug: string | null; original_title: string; title_es: string | null }[]>(),
     buscarPortadas(supabase, ids),
     buscarAutores(supabase, ids),
   ]);
@@ -45,6 +46,7 @@ export async function librosDeLaSemana(
   const titulos = new Map(
     (obras ?? []).map((o) => [o.id, o.title_es || o.original_title])
   );
+  const slugs = new Map((obras ?? []).map((o) => [o.id, o.slug]));
 
   // Se respeta el orden que puso la función (más leídos primero) y se cae
   // una obra solo si el catálogo no la encuentra, que no debería pasar.
@@ -52,6 +54,7 @@ export async function librosDeLaSemana(
     .filter((f) => titulos.has(f.work_id))
     .map((f) => ({
       workId: f.work_id,
+      slug: slugs.get(f.work_id) ?? null,
       titulo: titulos.get(f.work_id) as string,
       autor: autores.get(f.work_id) ?? null,
       portada: portadas.get(f.work_id) ?? null,

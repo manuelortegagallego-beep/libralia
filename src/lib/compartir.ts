@@ -44,7 +44,7 @@ export async function obraParaCompartir(
 ): Promise<ObraParaCompartir | null> {
   const { data } = await supabase
     .from("works")
-    .select("id, original_title, title_es, work_contributors ( role, position, persons ( name ) )")
+    .select("id, slug, original_title, title_es, work_contributors ( role, position, persons ( name ) )")
     .eq("id", workId)
     .is("merged_into", null)
     .maybeSingle();
@@ -59,7 +59,7 @@ export async function obraParaCompartir(
     .filter((nombre): nombre is string => Boolean(nombre));
 
   const titulo = data.title_es || data.original_title;
-  const enlace = `${await origenPublico()}/libros/${data.id}`;
+  const enlace = `${await origenPublico()}/libros/${data.slug || data.id}`;
 
   return { titulo, autores, enlace, mensaje: mensajeDeLibro({ titulo, autores, enlace }) };
 }

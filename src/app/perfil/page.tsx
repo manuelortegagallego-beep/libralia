@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import { rutaDeObra } from '@/lib/obra-url'
 import Link from 'next/link'
 import { connection } from 'next/server'
 import { redirect } from 'next/navigation'
@@ -63,6 +64,7 @@ type FilaPuntuada = {
   user_books: {
     works: {
       id: string
+      slug: string | null
       original_title: string
       title_es: string | null
       editions: { cover_url: string | null }[]
@@ -73,6 +75,7 @@ type FilaPuntuada = {
 
 type LibroFavorito = {
   workId: string
+  slug: string | null
   titulo: string
   autor: string | null
   nota: number
@@ -147,7 +150,7 @@ async function Contenido({ editando }: { editando: boolean }) {
   const { data: ultimos } = await supabase
     .from('user_books')
     .select(
-      'id, works ( id, original_title, title_es, first_year, editions ( cover_url ), work_contributors ( role, position, persons ( name ) ) )'
+      'id, works ( id, slug, original_title, title_es, first_year, editions ( cover_url ), work_contributors ( role, position, persons ( name ) ) )'
     )
     .eq('user_id', user.id)
     .order('created_at', { ascending: false })
@@ -188,7 +191,7 @@ async function Contenido({ editando }: { editando: boolean }) {
   const { data: puntuadas } = await supabase
     .from('reading_sessions')
     .select(
-      'rating, finished_on, user_books!inner ( works ( id, original_title, title_es, editions ( cover_url ), work_contributors ( role, position, persons ( name ) ) ) )'
+      'rating, finished_on, user_books!inner ( works ( id, slug, original_title, title_es, editions ( cover_url ), work_contributors ( role, position, persons ( name ) ) ) )'
     )
     .eq('user_id', user.id)
     .not('rating', 'is', null)
@@ -202,6 +205,7 @@ async function Contenido({ editando }: { editando: boolean }) {
     if (!previo || s.rating > previo.nota) {
       mejorPorObra.set(obra.id, {
         workId: obra.id,
+        slug: obra.slug,
         titulo: obra.title_es || obra.original_title,
         autor:
           (obra.work_contributors ?? [])
@@ -324,7 +328,7 @@ async function Contenido({ editando }: { editando: boolean }) {
                 key={libro.workId}
                 conModal
                 workId={libro.workId}
-                href={`/libros/${libro.workId}`}
+                href={rutaDeObra({ id: libro.workId, slug: libro.slug })}
                 portada={libro.portada}
                 titulo={libro.titulo}
                 autor={libro.autor}
@@ -387,7 +391,7 @@ async function Contenido({ editando }: { editando: boolean }) {
                 key={libro.workId}
                 conModal
                 workId={libro.workId}
-                href={`/libros/${libro.workId}`}
+                href={rutaDeObra({ id: libro.workId, slug: libro.slug })}
                 portada={libro.portada}
                 titulo={libro.titulo}
                 autor={libro.autor}
@@ -425,7 +429,7 @@ async function Contenido({ editando }: { editando: boolean }) {
                   conModal
                   workId={libro.works?.id}
                   anio={libro.works?.first_year}
-                  href={`/libros/${libro.works?.id}`}
+                  href={rutaDeObra(libro.works)}
                   portada={portada}
                   titulo={libro.works?.title_es || libro.works?.original_title || ''}
                   autor={autor}
