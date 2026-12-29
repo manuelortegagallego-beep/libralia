@@ -11,7 +11,7 @@ import { guardarDesdeBusqueda } from "@/lib/busqueda-actions";
 import { LeidoForm } from "@/app/libros/[id]/leido/leido-form";
 import { CamposCatalogo } from "@/components/campos-catalogo";
 import { CompartirLibro } from "@/components/compartir-libro";
-import { BotonComprar, NotaAfiliado } from "@/components/boton-comprar";
+import { BotonComprar } from "@/components/boton-comprar";
 import { Pantalla } from "@/components/pantalla";
 import { IconoLibro } from "@/components/iconos";
 import { origenPublico } from "@/lib/origen";
@@ -133,7 +133,6 @@ export default async function VistaPreviaCatalogoPage({ params }: Props) {
             variante="ficha"
           />
         </div>
-        <NotaAfiliado />
       </div>
 
       {libro.description && (

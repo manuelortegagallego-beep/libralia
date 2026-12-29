@@ -17,7 +17,8 @@ import { normalizarTitulo } from "@/lib/sugerencias";
 import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
 import { IconoBuscar } from "@/components/iconos";
 import { IrAlAncla } from "@/components/ir-al-ancla";
-import { FilaResultado, ListaResultados } from "./resultado";
+import { RejillaLibros } from "@/components/tarjeta-libro";
+import { TarjetaResultado } from "./resultado";
 
 export const instant = false;
 
@@ -82,14 +83,15 @@ async function Resultados({ searchParams }: Props) {
   // porque son independientes y así la búsqueda tarda lo que la más lenta,
   // no la suma.
   const limiteExterno = ampliado ? EXTERNOS_AMPLIADO : EXTERNOS;
-  const [propios, externos, { data: perfil }] = await Promise.all([
+  // El perfil ya no hace falta aquí: la visibilidad por defecto la resuelve
+  // el formulario de "Leído", que es donde se guarda desde el 29-12-2026.
+  const [propios, externos] = await Promise.all([
     q.length >= 2 ? buscar(supabase, isbn13 ?? q, isbn13) : Promise.resolve([]),
     q.length < 2
       ? Promise.resolve<LibroCatalogo[]>([])
       : isbn13
         ? buscarEnCatalogo(isbn13).then((l) => (l ? [l] : []))
         : buscarPorTituloEnGoogleBooks(q, limiteExterno),
-    supabase.from("profiles").select("default_visibility").eq("id", user.id).single(),
   ]);
 
   // Al complementar, lo de fuera que ya tenemos en casa sobra: saldría dos
@@ -132,7 +134,6 @@ async function Resultados({ searchParams }: Props) {
 
   const estadoInicial: EstadoForm =
     destino === "pendiente" || destino === "lo_quiero" ? destino : "leido";
-  const hoy = new Date().toISOString().slice(0, 10);
   // Sin ancla: la pone la acción al guardar, que es la única que sabe con
   // qué id acabará la fila.
   const volver = enlaceBuscar(q, destino, ampliado);
@@ -225,14 +226,15 @@ async function Resultados({ searchParams }: Props) {
           es lo que antes solo se descubría entrando en la ficha. */}
       {total > 0 && (
         <section className="flex flex-col gap-3">
-          <ListaResultados>
+          <RejillaLibros>
             {/* Dentro de la lista: fuera de aquí el <li> del ancla todavía
                 no existe y el navegador no tiene a dónde saltar. */}
             <IrAlAncla />
             {propios.map((obra) => (
-              <FilaResultado
+              <TarjetaResultado
                 key={obra.id}
                 clave={obra.id}
+                workId={obra.id}
                 href={`/libros/${obra.id}`}
                 portada={portadas.get(obra.id) ?? null}
                 titulo={obra.title_es || obra.original_title}
@@ -242,13 +244,11 @@ async function Resultados({ searchParams }: Props) {
                 yaTienes={yaTienesParecido(obra.title_es || obra.original_title, obra.id)}
                 campos={<input type="hidden" name="work_id" value={obra.id} />}
                 volver={volver}
-                maxVisibilidad={perfil?.default_visibility ?? "private"}
-                hoy={hoy}
                 estadoInicial={estadoInicial}
               />
             ))}
             {externosNuevos.map((libro) => (
-              <FilaResultado
+              <TarjetaResultado
                 key={claveExterna(libro)}
                 clave={claveExterna(libro)}
                 // Desde el 26-12-2026 un resultado de Google SÍ se puede
@@ -267,12 +267,11 @@ async function Resultados({ searchParams }: Props) {
                 yaTienes={yaTienesParecido(libro.title)}
                 campos={<CamposCatalogo libro={libro} />}
                 volver={volver}
-                maxVisibilidad={perfil?.default_visibility ?? "private"}
-                hoy={hoy}
                 estadoInicial={estadoInicial}
+                isbn13={libro.isbn13}
               />
             ))}
-          </ListaResultados>
+          </RejillaLibros>
 
           {/* Solo cuando Google ha llenado el cupo: si ha devuelto menos de
               los que se le pidieron, es que no hay más que enseñar. El enlace

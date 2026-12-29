@@ -16,32 +16,39 @@ html {
   color-scheme: light;
 }
 
-/* NADA PUEDE ENSANCHAR LA PÁGINA A LO ANCHO (28-12-2026).
+/* NADA PUEDE ENSANCHAR LA PÁGINA A LO ANCHO (28-12-2026, con la causa real
+ * encontrada el 29).
  *
- * Visto en un iPhone, y solo en Inicio: la app aparecía más ancha que la
- * pantalla, con scroll lateral, y la barra inferior se cortaba — "Contactos"
- * quedaba fuera, a la derecha. Los dos síntomas son UNO: en iOS, cuando el
- * documento desborda en horizontal, el viewport de maquetación se ensancha
- * con él, y un elemento `position: fixed` —que es la barra— se dimensiona
- * contra ese viewport ensanchado y no contra la pantalla. De ahí que la barra
- * también "desaparezca" al desplazarse.
+ * El síntoma: solo en Inicio, la app salía más ancha que la pantalla, con
+ * scroll lateral, y la barra inferior se cortaba — "Contactos" quedaba fuera,
+ * a la derecha. Los dos son uno: un `position: fixed` como la barra se mide
+ * contra el viewport de maquetación, y en un móvil ese viewport se ensancha
+ * con el documento.
  *
- * Inicio es la única pantalla con scrollers horizontales de verdad (los
- * cuatro carruseles, que además van a sangre con `-mx-[22px]`), y en WebKit
- * un scroller que llega al borde físico puede encadenar su desplazamiento al
- * documento. `overscroll-behavior-x: contain` lo corta en cada carrusel, y
- * esto es el cinturón: el documento no puede desplazarse a lo ancho, venga de
- * donde venga.
+ * LA CAUSA, medida: el `sr-only` de `Estrellas`. Es `position: absolute`, y
+ * un absoluto sin ancestro posicionado cuelga del bloque contenedor inicial,
+ * así que se escapaba del recorte del carrusel de "Últimos leídos" y se
+ * colocaba donde cae su tarjeta en coordenadas del documento. A 360 px eso
+ * eran 118 px de más. Está arreglado donde tocaba —un `relative` en
+ * `Estrellas` y otro en el carrusel—, no aquí.
+ *
+ * ESTO SE QUEDA COMO CINTURÓN, y hay que saber qué NO hace: con el fallo
+ * delante, `overflow-x: clip` aquí **no lo impedía** (se seguían desplazando
+ * los 118 px). Sirve para recortar lo que desborde por contenido, no para
+ * atrapar a un absoluto fugado. O sea: útil, pero nunca la red de seguridad
+ * que parecía.
+ *
+ * LO QUE DECÍA ESTE COMENTARIO HASTA EL 29-12-2026 ERA FALSO y se reescribe
+ * en vez de borrarlo: culpaba a WebKit y al encadenado de scroll de los
+ * carruseles en iOS, y apuntaba a `viewport-fit=cover` como siguiente
+ * sospechoso. No era nada de eso —el usuario no usa iOS— y se reproduce en
+ * Chromium sin más que medir a 360 px en vez de a 390, que es lo que no hice.
+ * El `overscroll-behavior-x: contain` de los carruseles se queda: es correcto
+ * por su cuenta, aunque no fuera esto.
  *
  * `clip` y NO `hidden`: `overflow: hidden` convierte el elemento en un
  * contenedor de desplazamiento, lo que rompe `position: sticky` dentro y, en
- * el <html>, arrastra el comportamiento al <body>. `clip` solo recorta.
- *
- * NO SE REPRODUJO EN CHROMIUM —ni en local ni en producción, con el iPhone
- * emulado—, así que esto es una defensa razonada, no un arreglo medido. Si
- * reaparece, el siguiente sospechoso es `viewport-fit=cover` (layout.tsx),
- * que se añadió el 22-12-2026 sabiendo que era la parte menos segura de aquel
- * arreglo y que es lo único que toca el ancho del viewport en iOS. */
+ * el <html>, arrastra el comportamiento al <body>. `clip` solo recorta. */
 html,
 body {
   overflow-x: clip;

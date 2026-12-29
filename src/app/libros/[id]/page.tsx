@@ -19,6 +19,7 @@ import { cargarComentarios } from "@/lib/comentarios";
 import { Comentarios } from "@/components/comentarios";
 import { resenasDeContactos } from "@/lib/resenas-contactos";
 import { ResenasDeContactos } from "@/components/resenas-contactos";
+import { SinopsisObra } from "@/components/sinopsis-obra";
 import { describeEstado } from "@/lib/estado-lectura";
 import { VistaPreviaGoogleBooks } from "./vista-previa-google-books";
 import { LecturaForm } from "./lectura-form";
@@ -32,7 +33,7 @@ import { portadaParaCompartir, subtituloDeLibro } from "@/lib/open-graph";
 import { mensajeDeLibro } from "@/lib/compartir";
 import { CompartirLibro } from "@/components/compartir-libro";
 import { EnviarAContacto } from "@/components/enviar-a-contacto";
-import { BotonComprar, NotaAfiliado } from "@/components/boton-comprar";
+import { BotonComprar } from "@/components/boton-comprar";
 
 // La ficha muestra siempre el estado del usuario que la ve: nunca es estática.
 export const instant = false;
@@ -242,10 +243,13 @@ export default async function LibroPage({ params }: Props) {
           />
         </div>
 
-        {/* La nota va FUERA de la fila y a lo ancho: tiene que leerse como un
-            pie, no como un tercer botón (CLAUDE.md §7). */}
-        {isbn13 || titulo ? <NotaAfiliado /> : null}
       </div>
+
+      {/* La sinopsis, entera. Va antes de la vista previa de Google porque
+          es el texto propio del libro y aquella es un enlace a otra cosa. */}
+      <Suspense fallback={null}>
+        <SinopsisObra workId={work.id} haySesion={haySesion} />
+      </Suspense>
 
       <VistaPreviaGoogleBooks workId={work.id} />
 

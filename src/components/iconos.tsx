@@ -190,7 +190,15 @@ export function Estrellas({
   const formateado = valor.toFixed(1).replace(".", ",");
 
   return (
-    <span className="flex items-center gap-[3px]">
+    // `relative` NO es decorativo (29-12-2026). El `sr-only` de abajo es
+    // `position: absolute`, y un absoluto sin ancestro posicionado cuelga del
+    // bloque contenedor inicial: se escapa del recorte de cualquier
+    // contenedor con `overflow` y se coloca en coordenadas del documento. En
+    // el carrusel de "Últimos leídos" eso ENSANCHABA LA PÁGINA 118 px — con
+    // su scroll lateral y la barra inferior cortada —, porque las tarjetas
+    // que están fuera de la vista caen más allá del borde derecho. Con
+    // `relative` el absoluto cuelga de aquí y se recorta con todo lo demás.
+    <span className="relative flex items-center gap-[3px]">
       {[1, 2, 3, 4, 5].map((posicion) => (
         <Estrella
           key={posicion}

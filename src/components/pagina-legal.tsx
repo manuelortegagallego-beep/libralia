@@ -144,7 +144,8 @@ export function Tabla({
 
 export function PieLegal({ className = "" }: { className?: string }) {
   return (
-    <footer className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${className}`}>
+    <footer className={`flex flex-col gap-[6px] ${className}`}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {PAGINAS_LEGALES.map((p) => (
         <Link
           key={p.href}
@@ -154,6 +155,18 @@ export function PieLegal({ className = "" }: { className?: string }) {
           {p.etiqueta}
         </Link>
       ))}
+      </div>
+      {/* LA DECLARACIÓN DE AFILIADO VIVE AQUÍ desde el 29-12-2026, y no se
+          puede quitar: es condición del Acuerdo Operativo del Programa de
+          Afiliados de Amazon, que exige declararlo de forma clara y visible
+          en el sitio (CLAUDE.md §7, §9). Lo que sí se puede es no repetirla.
+          Estaba bajo cada botón de compra —en las listas de deseos, en la
+          ficha y, desde el 28-12, dentro del modal de cada libro—, y ahí era
+          ruido. En el pie sale en todas las pantallas y cumple igual. */}
+      <p className="text-[10px] leading-[13px] text-[#9CA3AF]">
+        En calidad de Afiliado de Amazon, Libbook obtiene ingresos por las compras
+        adscritas que cumplen los requisitos aplicables.
+      </p>
     </footer>
   );
 }

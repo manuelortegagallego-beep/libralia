@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { PortadaGrande } from "./portada-grande";
 import { BOTON_MODAL } from "./botones";
-import { BotonComprar, NotaAfiliado } from "./boton-comprar";
+import { BotonComprar } from "./boton-comprar";
 import { obtenerSinopsis } from "@/lib/sinopsis-actions";
 
 // El modal de un libro (28-12-2026).
@@ -37,7 +37,10 @@ export function ModalLibro({
   disparador,
   acciones,
 }: {
-  workId: string;
+  // Opcional porque un resultado de Google todavía no es una obra nuestra
+  // (29-12-2026): entonces no hay sinopsis que pedir ni id con el que
+  // etiquetar el diálogo, y las acciones son las que dé la pantalla.
+  workId?: string | null;
   titulo: string;
   autor?: string | null;
   anio?: number | string | null;
@@ -63,6 +66,9 @@ export function ModalLibro({
   const [pidiendo, setPidiendo] = useState(false);
   const [pedida, setPedida] = useState(false);
   const dialogo = useRef<HTMLDialogElement>(null);
+  // `useId` y no el id de la obra: un resultado de Google todavía no tiene
+  // obra, y dos diálogos etiquetados por el mismo id no son válidos.
+  const idTitulo = useId();
 
   useEffect(() => {
     const el = dialogo.current;
@@ -70,6 +76,44 @@ export function ModalLibro({
     if (abierto && !el.open) el.showModal();
     if (!abierto && el.open) el.close();
   }, [abierto]);
+
+  // VOLVER ATRÁS DESDE LA FICHA DEVOLVÍA UN MODAL ROTO (29-12-2026).
+  //
+  // Se abre el modal de un libro, se entra en "Ver ficha completa" y se pulsa
+  // atrás: la página vuelve de la caché del navegador con el DOM tal y como
+  // estaba —el <dialog> sigue con su atributo `open`—, pero **sin el top
+  // layer**, que no siempre se restaura. Y el top layer es justo lo que hacía
+  // las tres cosas que se perdían: pintar el `::backdrop` gris, poner el
+  // modal por encima de todo sin depender del z-index, y dejar inerte lo de
+  // detrás. Sin él, las portadas de las tarjetas siguientes se montan encima.
+  //
+  // El arreglo es **reponerlo**: cerrar y volver a abrir en modo modal, que
+  // es lo único que mete un <dialog> en el top layer. Y la condición no es
+  // "venía de la caché" sino el síntoma en sí —`open` pero no `:modal`—,
+  // porque es exactamente lo que hay que arreglar y no depende de por qué
+  // haya pasado.
+  //
+  // OJO: NO SE REPRODUJO EN CHROMIUM. Se midió con el arreglo desactivado y
+  // el modal volvía bien (`:modal` seguía siendo true), así que esto está
+  // escrito sobre los síntomas descritos desde un navegador real —sin fondo
+  // gris y con las portadas por encima—, que son los de un <dialog> fuera del
+  // top layer y no admiten otra lectura. No hace daño donde no hace falta:
+  // si el diálogo ya está en el top layer, no toca nada.
+  useEffect(() => {
+    function reponer() {
+      const el = dialogo.current;
+      if (el?.open && !el.matches(":modal")) {
+        el.close();
+        el.showModal();
+      }
+    }
+    addEventListener("pageshow", reponer);
+    addEventListener("popstate", reponer);
+    return () => {
+      removeEventListener("pageshow", reponer);
+      removeEventListener("popstate", reponer);
+    };
+  }, []);
 
   // La sinopsis se pide AL PULSAR y una sola vez. Pedirla al montar la lista
   // serían nueve llamadas por cada una que alguien lee.
@@ -80,7 +124,7 @@ export function ModalLibro({
   // sincronización con nada de fuera, así que su sitio es este.
   function abrir() {
     setAbierto(true);
-    if (pedida) return;
+    if (!workId || pedida) return;
     setPedida(true);
     setPidiendo(true);
     obtenerSinopsis(workId)
@@ -110,7 +154,7 @@ export function ModalLibro({
       <dialog
         ref={dialogo}
         onClose={() => setAbierto(false)}
-        aria-labelledby={`modal-libro-${workId}`}
+        aria-labelledby={idTitulo}
         // CENTRADO EXPLÍCITO, no el del navegador (28-12-2026). El `m-auto`
         // de los otros dos modales se apoya en que el UA deja `inset: 0` y
         // `height: fit-content`, y eso deja de centrar en vertical en cuanto
@@ -125,7 +169,7 @@ export function ModalLibro({
             <PortadaGrande url={portada} />
             <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
               <h2
-                id={`modal-libro-${workId}`}
+                id={idTitulo}
                 className="break-words text-[15px] font-bold leading-[19px] text-[#2B2440]"
               >
                 {titulo}
@@ -171,10 +215,6 @@ export function ModalLibro({
             Ver ficha completa
           </Link>
 
-          {/* La nota de afiliado va DENTRO del modal porque el botón va
-              dentro: tiene que leerse antes de pulsar (§7). En las listas
-              sigue al pie, una vez, porque allí el botón se repite. */}
-          <NotaAfiliado />
 
           {/* "Cerrar" en texto y no una «×» en la esquina: en un modal que se
               lee de arriba abajo, el final es donde está el pulgar. Esc y el

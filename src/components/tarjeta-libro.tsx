@@ -38,7 +38,11 @@ export function Carrusel({ children }: { children: ReactNode }) {
     // `overscroll-x-contain`: en WebKit, un scroller que llega al borde
     // físico de la pantalla puede encadenar su desplazamiento al documento, y
     // entonces la página entera se va de lado (ver globals.css).
-    <ul className="-mx-[22px] flex snap-x gap-[10px] overflow-x-auto overscroll-x-contain scroll-pl-[22px] px-[22px] pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>li]:w-[104px] [&>li]:flex-none [&>li]:snap-start">
+    // `relative` es el cinturón de lo anterior: cualquier `position:
+    // absolute` que entre en una tarjeta —un `sr-only`, un chip, una medalla—
+    // cuelga de aquí y por tanto lo recorta este scroller, en vez de escaparse
+    // al documento y ensancharlo (ver el `relative` de `Estrellas`).
+    <ul className="relative -mx-[22px] flex snap-x gap-[10px] overflow-x-auto overscroll-x-contain scroll-pl-[22px] px-[22px] pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>li]:w-[104px] [&>li]:flex-none [&>li]:snap-start">
       {children}
     </ul>
   );
@@ -191,12 +195,17 @@ export function AccionesTarjeta({
   titulo,
   volver,
   aviso,
+  estado,
   variante = "modal",
 }: {
   workId: string;
   titulo: string;
   volver: string;
   aviso?: { fuente: string; evento: string };
+  // Con qué chip nace el formulario de "Leído". Solo lo pasa /buscar cuando
+  // se llegó con `?estado=` desde un "+ Añadir" de Biblioteca (CLAUDE.md
+  // §5.2): si venías de "Pendientes", el libro debe nacer pendiente.
+  estado?: "leido" | "pendiente" | "lo_quiero";
   // "modal" es la pila ancha del modal de un libro, que es donde viven las
   // acciones desde el 28-12-2026. "tarjeta" son los botones de 104 px bajo
   // la portada, que ya no usa ninguna lista y se conserva por si vuelve a
@@ -210,6 +219,7 @@ export function AccionesTarjeta({
     query.set("ev", aviso.evento);
   }
   query.set("volver", volver);
+  if (estado) query.set("estado", estado);
 
   return (
     <>

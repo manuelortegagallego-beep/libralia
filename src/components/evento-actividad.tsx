@@ -113,10 +113,17 @@ export function EventoActividad({
               <span className="block text-[11px] font-medium leading-[14px] text-[#6B7280]">
                 {describir(evento)}
               </span>
-              <span className="block truncate text-[13px] font-bold leading-4 text-[#2B2440]">
+              {/* EL TÍTULO A TRES LÍNEAS, no recortado (29-12-2026). La
+                  portada mide 146 px de alto y a su lado el texto ocupaba
+                  unos 60: sobraba hueco, y el recorte se comía justo lo que
+                  distingue un libro de otro en los títulos largos que
+                  devuelve Google ("Patria: basado en la novela homónima
+                  de…"). Tres líneas y no las que hagan falta, para que dos
+                  tarjetas seguidas sigan midiendo parecido. */}
+              <span className="line-clamp-3 text-[13px] font-bold leading-4 text-[#2B2440]">
                 {evento.titulo}
               </span>
-              <span className="block truncate text-[11px] leading-[13px] text-[#6B7280]">
+              <span className="line-clamp-2 text-[11px] leading-[13px] text-[#6B7280]">
                 {autor || "Autor desconocido"}
               </span>
               {/* Solo las estrellas: el "4,5 / 5" al lado se comía el ancho.

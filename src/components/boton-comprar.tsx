@@ -87,17 +87,3 @@ export function BotonComprar({
     </a>
   );
 }
-
-// La nota de afiliado. Va al pie de cada lista que pinta el botón, no dentro
-// del botón: tiene que leerse ANTES de pulsar, y repetirla en cada fila sería
-// ruido en una lista de veinte libros. Es condición del programa de Amazon y
-// de CLAUDE.md §7, y dice las dos cosas que importan: que cobramos y que a
-// quien compra no le cuesta más.
-export function NotaAfiliado() {
-  return (
-    <p className="px-1 text-[10px] leading-[13px] text-[#6B7280]">
-      Los enlaces de compra son de afiliación de Amazon. Si compras a través de
-      ellos, Libbook recibe una pequeña comisión; a ti no te cuesta nada más.
-    </p>
-  );
-}

@@ -22,7 +22,7 @@ type Props = {
   // dicen de qué evento viene, para avisar a quien lo publicó.
   // `volver` dice a qué pantalla regresar al guardar o cancelar; se valida
   // antes de usarlo porque viene de la URL (volver.ts).
-  searchParams: Promise<{ de?: string; ev?: string; volver?: string }>;
+  searchParams: Promise<{ de?: string; ev?: string; volver?: string; estado?: string }>;
 };
 
 export default async function LeidoPage({ params, searchParams }: Props) {
@@ -41,10 +41,10 @@ async function Contenido({
   searchParams,
 }: {
   workId: string;
-  searchParams: Promise<{ de?: string; ev?: string; volver?: string }>;
+  searchParams: Promise<{ de?: string; ev?: string; volver?: string; estado?: string }>;
 }) {
   await connection();
-  const { de, ev, volver } = await searchParams;
+  const { de, ev, volver, estado } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -134,6 +134,15 @@ async function Contenido({
         // viene puesta y no se pregunta "¿sabes cuándo?" justo después de
         // decir "lo he terminado". En los demás casos se sigue guardando
         // sin fecha salvo que se diga (§5.7).
+        // Con qué chip nace el formulario. Lo trae la búsqueda cuando se
+        // llegó a ella con `?estado=` desde un "+ Añadir" de Biblioteca
+        // (CLAUDE.md §5.2); por los demás caminos no viene y se queda en
+        // "Leído", que es lo que esta pantalla ha hecho siempre.
+        estadoInicial={
+          estado === "pendiente" || estado === "lo_quiero" || estado === "leido"
+            ? estado
+            : undefined
+        }
         conFechaPorDefecto={userBook?.reading_status === "reading"}
         esRelectura={relecturaDesde !== undefined}
         relecturaDesde={relecturaDesde ?? null}

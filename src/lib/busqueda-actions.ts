@@ -2,7 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { registrarLectura, type LibroState } from '@/lib/libros-actions'
+import { actualizarEstado, registrarLectura, type LibroState } from '@/lib/libros-actions'
 import type { LibroCatalogo } from '@/lib/catalogo'
 import {
   buscarObraExistente,
@@ -67,19 +67,95 @@ function leerLibro(formData: FormData): LibroCatalogo | null {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-// Guardar un libro desde la lista de /buscar, sin salir de la pantalla
-// (19-12-2026).
+// Resolver a qué obra se refiere un resultado de /buscar: la de casa trae su
+// id en un campo oculto; la de Google trae sus datos y hay que darla de alta.
 //
-// Hasta hoy elegir un resultado eran dos pasos y dos cargas: primero la
-// ficha, donde se elegía la lista, y después el formulario de la lectura.
-// Pero lo que se busca al buscar es guardar el libro, no visitar su ficha:
-// ahora la fila despliega el formulario entero ahí mismo y esta acción hace
-// las dos cosas de una vez.
+// Está aparte porque lo necesitan los dos botones del modal de un resultado,
+// y porque es el único punto donde un resultado externo se convierte en una
+// obra de nuestro catálogo.
+async function resolverObra(formData: FormData, userId: string): Promise<string | null> {
+  const workIdRaw = String(formData.get('work_id') ?? '').trim()
+  if (UUID_RE.test(workIdRaw)) return workIdRaw
+
+  const libro = leerLibro(formData)
+  if (!libro) return null
+
+  const obraExistente = await buscarObraExistente(libro)
+  if (obraExistente) {
+    // La obra ya estaba: puede venir de antes de que guardáramos categorías.
+    await completarCategorias(obraExistente, libro.categories)
+    return obraExistente
+  }
+  return guardarLibroDeCatalogo(userId, libro)
+}
+
+// Los dos botones del modal de un resultado de búsqueda (29-12-2026).
 //
-// No es un flujo nuevo: resuelve la obra (la de casa, o la del catálogo que
-// hay que crear) y a partir de ahí llama a `registrarLectura`, que es la
-// misma función de siempre, con sus validaciones, su clamp de visibilidad y
-// su `volver`. Aquí no se decide nada de privacidad.
+// Un resultado se lleva ahora a la biblioteca con los MISMOS botones que en
+// el resto de la app —"Lo he leído" y "Me lo apunto"—, y no con un formulario
+// desplegado dentro de la lista, que es lo que se hacía desde el 19-12-2026 y
+// convertía la búsqueda en la única pantalla con su propia manera de añadir
+// un libro.
+//
+// Lo único que esta acción añade a lo que ya existía es el paso previo: dar
+// de alta la obra si venía de Google. A partir de ahí no hay nada nuevo —
+// "Lo he leído" va al formulario de siempre y "Me lo apunto" llama a
+// `actualizarEstado`, con sus validaciones y su `volver`. Aquí no se decide
+// nada de privacidad.
+export async function accionDesdeCatalogo(
+  destino: 'leido' | 'lo_quiero',
+  formData: FormData
+) {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    redirect('/login')
+  }
+
+  const workId = await resolverObra(formData, user.id)
+  if (!workId) {
+    // Sin obra no hay nada que hacer y no hay dónde enseñar un error: el
+    // modal ya se habrá cerrado con la navegación. Se vuelve a la búsqueda.
+    redirect(volverLimpio(formData) || '/buscar')
+  }
+
+  // El ancla se recalcula aquí: un resultado de Google pasa a ser una obra de
+  // casa con otro id, así que el `#r-…` que traía el formulario ya no existe
+  // al volver y se aterrizaría arriba del todo.
+  const volver = `${volverLimpio(formData)}#r-${workId}`
+
+  if (destino === 'leido') {
+    const query = new URLSearchParams({ volver })
+    const estado = String(formData.get('estado_inicial') ?? '')
+    if (estado === 'leido' || estado === 'pendiente' || estado === 'lo_quiero') {
+      query.set('estado', estado)
+    }
+    redirect(`/libros/${workId}/leido?${query}`)
+  }
+
+  formData.set('estado', 'lo_quiero')
+  formData.set('volver', volver)
+  return actualizarEstado(workId, formData)
+}
+
+function volverLimpio(formData: FormData): string {
+  return String(formData.get('volver') ?? '').split('#')[0]
+}
+
+// Alta desde la vista previa de un volumen de Google (`/catalogo/google/[id]`,
+// 26-12-2026), que es la única pantalla que sigue teniendo el formulario
+// entero: ahí ya has entrado a mirar el libro y lo siguiente es guardarlo con
+// su valoración si quieres.
+//
+// En /buscar ya no se usa: desde el 29-12-2026 los resultados se añaden con
+// los dos botones del modal, como en el resto de la app.
+//
+// Resuelve la obra (la de casa, o la del catálogo que hay que crear) y a
+// partir de ahí llama a `registrarLectura`, que es la misma función de
+// siempre, con sus validaciones, su clamp de visibilidad y su `volver`. Aquí
+// no se decide nada de privacidad.
 export async function guardarDesdeBusqueda(
   prevState: LibroState,
   formData: FormData
@@ -92,35 +168,12 @@ export async function guardarDesdeBusqueda(
     redirect('/login')
   }
 
-  // Un resultado que ya estaba en Libbook trae su id; uno de Google trae
-  // sus datos en campos ocultos y hay que darlo de alta antes.
-  const workIdRaw = String(formData.get('work_id') ?? '').trim()
-  let workId: string | null = UUID_RE.test(workIdRaw) ? workIdRaw : null
-
-  if (!workId) {
-    const libro = leerLibro(formData)
-    if (!libro) {
-      return { error: 'Ese resultado no era válido. Prueba con otro.' }
-    }
-    const obraExistente = await buscarObraExistente(libro)
-    if (obraExistente) {
-      // La obra ya estaba: puede venir de antes de que guardáramos
-      // categorías.
-      await completarCategorias(obraExistente, libro.categories)
-    }
-    workId = obraExistente ?? (await guardarLibroDeCatalogo(user.id, libro))
-  }
-
+  const workId = await resolverObra(formData, user.id)
   if (!workId) {
     return { error: 'No hemos podido guardar el libro. Inténtalo de nuevo.' }
   }
 
-  // El ancla la pone aqui, no el formulario: un resultado de Google se
-  // guarda y entonces pasa a ser un resultado de casa, con otra fila y otro
-  // id, asi que el `#r-…` que llevaba el formulario ya no existiria al
-  // volver y se aterrizaria arriba del todo. `registrarLectura` se encarga
-  // de validar que la ruta es interna (volver.ts), como siempre.
-  const volver = String(formData.get('volver') ?? '').split('#')[0]
+  const volver = volverLimpio(formData)
   if (volver) {
     formData.set('volver', `${volver}#r-${workId}`)
   }

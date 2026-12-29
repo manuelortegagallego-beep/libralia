@@ -1,186 +1,133 @@
-"use client";
-
-import { createContext, useContext, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { guardarDesdeBusqueda } from "@/lib/busqueda-actions";
+import type { ReactNode } from "react";
+import { accionDesdeCatalogo } from "@/lib/busqueda-actions";
 import type { LibroMio } from "@/lib/duplicados";
-import { LeidoForm } from "@/app/libros/[id]/leido/leido-form";
-import { TarjetaLibro, PieTarjeta } from "@/components/tarjeta-libro";
-import { PortadaGrande } from "@/components/portada-grande";
-import type { Visibilidad } from "@/lib/visibilidad";
+import { TarjetaLibro, AccionesTarjeta, PieTarjeta } from "@/components/tarjeta-libro";
+import { BotonEnvio } from "@/components/boton-accion";
+import { BOTON_MODAL } from "@/components/botones";
 
-// Los resultados de /buscar, en rejilla de tres (28-12-2026).
+// Un resultado de /buscar (29-12-2026).
 //
-// Era la última lista de libros con el diseño viejo de fila (CLAUDE.md §12):
-// portada de 50×70 a la izquierda y un botón "Añadir" a la derecha. Ahora se
-// lee como Biblioteca, la estantería de un contacto y Mi perfil — tres por
-// fila, portada de 104×146 —, que es lo que hace que un libro se vea igual
-// en toda la app.
+// SE LEE Y SE USA COMO CUALQUIER OTRA LISTA DE LIBROS: tarjeta en rejilla de
+// tres, y al pulsarla el modal con "Lo he leído", "Me lo apunto", el botón de
+// compra y "Ver ficha completa" (CLAUDE.md §12). Era la última pantalla con
+// su propia manera de añadir un libro.
 //
-// LO QUE NO CAMBIA es el flujo del 19-12-2026: elegir un resultado NO navega
-// a ninguna parte. Pulsar la tarjeta despliega aquí mismo el formulario de
-// alta entero —estado, fecha, valoración, reseña, nota y visibilidad— y al
-// guardar se vuelve a /buscar, a esta misma tarjeta, que para entonces ya
-// dice "En tu biblioteca".
+// ESTO DEROGA el formulario desplegado dentro de la lista (19-12-2026), que
+// buscaba ahorrar una pantalla y acabó siendo una excepción: en todas las
+// demás listas se pulsa un libro y salen sus botones, y aquí salía un
+// formulario de diez campos. El formulario no se ha perdido: "Lo he leído"
+// lleva a `/libros/[id]/leido`, que es el mismo de siempre y el que usan
+// Actividad y la estantería de un contacto.
 //
-// NO ES UN MODAL, y por el mismo motivo de §5.8 que entonces: el formulario
-// es largo y a 390 px un diálogo lo dejaría con scroll propio. Tampoco es el
-// modal de libro del resto de la app (§12), que sirve para decidir entre
-// cuatro botones y no para rellenar diez campos.
+// Sigue habiendo un sitio con el formulario entero: la vista previa de un
+// volumen de Google (`/catalogo/google/[id]`), donde ya has entrado a mirar.
 //
-// MIENTRAS UNO ESTÁ ABIERTO, LOS DEMÁS SE ESCONDEN. En una rejilla no hay
-// "debajo de la fila": el formulario tiene que ocupar las tres columnas, y
-// dejar media rejilla alrededor de un formulario desplegado es ruido justo
-// cuando hay que leer con atención. Por eso el estado vive aquí arriba, en un
-// contexto, y no dentro de cada tarjeta: solo puede haber uno abierto.
+// LA DIFERENCIA ENTRE LOS DOS TIPOS DE RESULTADO está solo en los botones.
+// Uno de casa ya es una obra, así que lleva los `AccionesTarjeta` de toda la
+// app. Uno de Google todavía no existe en nuestro catálogo: sus botones pasan
+// por `accionDesdeCatalogo`, que lo da de alta y a partir de ahí hace lo
+// mismo. Los datos viajan en campos ocultos, ya vistos en pantalla, para no
+// volver a preguntarle a Google al guardar.
 
-const Abierto = createContext<{
-  abierto: string | null;
-  setAbierto: (v: string | null) => void;
-}>({ abierto: null, setAbierto: () => {} });
-
-export function ListaResultados({ children }: { children: ReactNode }) {
-  const [abierto, setAbierto] = useState<string | null>(null);
-  return (
-    <Abierto.Provider value={{ abierto, setAbierto }}>
-      <ul className="grid grid-cols-3 items-stretch gap-x-[10px] gap-y-[18px]">
-        {children}
-      </ul>
-    </Abierto.Provider>
-  );
-}
-
-type Estado = "leido" | "pendiente" | "lo_quiero";
-
-export function FilaResultado({
+export function TarjetaResultado({
   clave,
+  workId,
   href,
   portada,
   titulo,
   autor,
+  isbn13,
   tercera,
   yaLoTengo,
   yaTienes,
   campos,
   volver,
-  maxVisibilidad,
-  hoy,
   estadoInicial,
 }: {
   // Identifica la tarjeta en la URL (`#r-…`), para volver a ella al guardar.
   clave: string;
-  // Solo los libros que ya están en nuestra base tienen ficha. Los de Google
-  // llevan a la vista previa, que no escribe nada en el catálogo.
+  // Solo los resultados de casa son ya una obra nuestra.
+  workId?: string;
+  // La ficha, o la vista previa si viene de Google.
   href?: string;
   portada: string | null;
   titulo: string;
   autor: string | null;
+  isbn13?: string | null;
   tercera?: ReactNode;
   yaLoTengo: boolean;
   // Un libro TUYO que se llama igual, cuando no es este mismo. Avisa, no
-  // impide: dos libros distintos pueden llamarse igual, así que "Añadir"
-  // sigue estando. Ver src/lib/duplicados.ts.
+  // impide: dos libros distintos pueden llamarse igual (§5.2).
   yaTienes?: LibroMio | null;
   // `work_id`, o los datos del catálogo para poder crear la obra al guardar.
   campos: ReactNode;
   volver: string;
-  maxVisibilidad: Visibilidad;
-  hoy: string;
-  estadoInicial: Estado;
+  // De `/buscar?estado=`, que es como llegan los "+ Añadir" de Biblioteca
+  // (CLAUDE.md §5.2): decide con qué chip nace el formulario de "Leído".
+  estadoInicial?: "leido" | "pendiente" | "lo_quiero";
 }) {
-  const { abierto, setAbierto } = useContext(Abierto);
-  const yoAbierto = abierto === clave;
-  // `hidden` y no dejar de pintarlo: así el ancla `#r-…` sigue existiendo en
-  // el documento y volver de guardar sigue aterrizando donde tocaba.
-  if (abierto !== null && !yoAbierto) {
-    return <li id={`r-${clave}`} className="hidden" />;
-  }
-
-  if (yoAbierto) {
-    return (
-      <li id={`r-${clave}`} className="col-span-3 scroll-mt-4">
-        <div className="flex flex-col gap-[11px] rounded-2xl border border-[#F3F4F6] bg-[#FAFAFA] p-[13px]">
-          {/* La cabecera la pinta la lista, no el formulario: `compacto` se la
-              quita porque en la versión de fila ya estaba arriba. Aquí hace
-              falta, y con la portada grande — desde la búsqueda se llega sin
-              haber visto el libro en ningún momento (§5.7). */}
-          <div className="flex items-start gap-3">
-            <span className="flex-none">
-              <PortadaGrande url={portada} />
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
-              <p className="text-[15px] font-bold leading-[19px] text-[#2B2440]">{titulo}</p>
-              <p className="text-[12px] leading-[15px] text-[#6B7280]">
-                {autor || "Autor desconocido"}
-              </p>
-              {href && (
-                <Link
-                  href={href}
-                  className="w-fit text-[11px] font-semibold leading-[14px] text-[#5B3FE0] hover:underline"
-                >
-                  Ver la ficha
-                </Link>
-              )}
-            </div>
-          </div>
-
-          {yaTienes && (
-            <p className="rounded-xl border border-[#F3D9BE] bg-[#FDEFE2] px-[10px] py-[7px] text-[11px] leading-[15px] text-[#6B5B4A]">
-              Ya tienes{" "}
-              <Link
-                href={`/libros/${yaTienes.workId}`}
-                className="font-semibold text-[#5B3FE0] hover:underline"
-              >
-                «{yaTienes.titulo}»
-              </Link>
-              {yaTienes.autor ? `, de ${yaTienes.autor}` : ""}. Si no es el mismo libro,
-              puedes añadirlo igual.
-            </p>
-          )}
-
-          <LeidoForm
-            action={guardarDesdeBusqueda}
-            compacto
-            camposOcultos={campos}
-            alCancelar={() => setAbierto(null)}
-            estadoInicial={estadoInicial}
-            titulo={titulo}
-            portada={portada}
-            autor={autor}
-            maxVisibilidad={maxVisibilidad}
-            hoy={hoy}
-            volver={volver}
-          />
-        </div>
-      </li>
-    );
-  }
+  const ancla = `${volver.split("#")[0]}#r-${clave}`;
 
   return (
     <TarjetaLibro
       id={`r-${clave}`}
-      // Si ya lo tienes, la tarjeta lleva a su ficha, que es lo único que
-      // queda por hacer con él. Si no, abre el alta.
-      href={href ?? "#"}
-      alPulsar={yaLoTengo ? undefined : () => setAbierto(clave)}
+      conModal
+      workId={workId}
+      href={href ?? (workId ? `/libros/${workId}` : "/buscar")}
       portada={portada}
       titulo={titulo}
       autor={autor}
-      pie={
+      isbn13={isbn13}
+      pie={tercera ? <PieTarjeta>{tercera}</PieTarjeta> : undefined}
+      acciones={
         yaLoTengo ? (
-          <span className="w-fit rounded-full bg-[#EDE7FB] px-2 py-[2px] text-[9px] font-semibold leading-[13px] text-[#5B3FE0]">
-            En tu biblioteca
-          </span>
+          // Ya es tuyo: lo único que queda por hacer con él está en su ficha.
+          <p className="rounded-full bg-[#EDE7FB] px-4 py-[11px] text-center text-[12px] font-semibold leading-[15px] text-[#5B3FE0]">
+            Ya está en tu biblioteca
+          </p>
+        ) : workId ? (
+          <AccionesTarjeta
+            workId={workId}
+            titulo={titulo}
+            volver={ancla}
+            estado={estadoInicial}
+          />
         ) : (
-          tercera && <PieTarjeta>{tercera}</PieTarjeta>
+          <>
+            <form action={accionDesdeCatalogo.bind(null, "leido")}>
+              {campos}
+              <input type="hidden" name="volver" value={ancla} />
+              {estadoInicial && (
+                <input type="hidden" name="estado_inicial" value={estadoInicial} />
+              )}
+              <BotonEnvio className={BOTON_MODAL} aria-label={`He leído «${titulo}»`}>
+                Lo he leído
+              </BotonEnvio>
+            </form>
+            <form action={accionDesdeCatalogo.bind(null, "lo_quiero")}>
+              {campos}
+              <input type="hidden" name="volver" value={ancla} />
+              <BotonEnvio className={BOTON_MODAL} aria-label={`Me apunto «${titulo}»`}>
+                Me lo apunto
+              </BotonEnvio>
+            </form>
+          </>
         )
       }
-      // El aviso de duplicado, recortado. Entero y con su enlace se lee al
-      // abrir el alta, que es cuando hay que decidir.
+      // El aviso de duplicado se queda bajo la tarjeta, corto. Entero y con
+      // su enlace no cabe en 104 px, y lo que tiene que hacer aquí es que te
+      // pares antes de añadir otro igual.
       debajo={
         yaTienes && !yaLoTengo ? (
           <p className="text-[10px] leading-[13px] text-[#B45309]">
-            Ya tienes uno con este título
+            Ya tienes{" "}
+            <Link
+              href={`/libros/${yaTienes.workId}`}
+              className="font-semibold underline decoration-[#B45309]/40"
+            >
+              uno con este título
+            </Link>
           </p>
         ) : undefined
       }
