@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useActionState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { login } from '@/lib/auth-actions'
-import { BotonGoogle } from '@/components/boton-google'
+import { BotonesAcceso } from '@/components/botones-acceso'
 import {
   BOTON_ACCESO,
   BotonVolver,
@@ -29,7 +29,7 @@ export default function LoginPage() {
       </div>
 
       <TarjetaAcceso titulo="Iniciar sesión" subtitulo="Vuelve a tus próximas lecturas.">
-        <BotonGoogle />
+        <BotonesAcceso />
 
         <Suspense fallback={null}>
           <ErrorGoogle />

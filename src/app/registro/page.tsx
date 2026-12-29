@@ -5,7 +5,7 @@ import { Suspense, useActionState, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { signup } from '@/lib/auth-actions'
 import { AYUDA_USUARIO, normalizarUsuario } from '@/lib/usuario'
-import { BotonGoogle } from '@/components/boton-google'
+import { BotonesAcceso } from '@/components/botones-acceso'
 import {
   BOTON_ACCESO,
   BotonVolver,
@@ -76,7 +76,7 @@ export default function RegistroPage() {
           <AvisoInvitacion />
         </Suspense>
 
-        <BotonGoogle />
+        <BotonesAcceso />
 
         <SeparadorAcceso>Crea tu cuenta con tu email</SeparadorAcceso>
 

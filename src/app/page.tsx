@@ -22,7 +22,7 @@ import { BotonInvitar } from "@/components/boton-invitar";
 import { IrAlAncla } from "@/components/ir-al-ancla";
 import { Estrellas } from "@/components/iconos";
 import { LogoLibro } from "@/components/logo-libro";
-import { BotonGoogle } from "@/components/boton-google";
+import { BotonesAcceso } from "@/components/botones-acceso";
 import {
   buscarAutores,
   buscarPortadas,
@@ -534,7 +534,7 @@ function Bienvenida() {
         <IlustracionAcceso />
 
         <div className="flex w-full flex-col gap-[10px] pt-[10px]">
-          <BotonGoogle />
+          <BotonesAcceso />
 
           <Link
             href="/login"
