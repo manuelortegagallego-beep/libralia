@@ -43,19 +43,34 @@ const RUTAS = ['/aviso-legal', '/privacidad', '/cookies', '/terminos'];
   if (!aviso || enlaces < 2) { console.log(`ROJO: el registro no avisa (aviso=${aviso}, enlaces=${enlaces})`); fallos++; }
   else console.log('2. OK: el registro enlaza terminos y privacidad antes del boton');
 
-  // 5. El aviso sale tambien junto a "Continuar con Google", en los TRES
-  // sitios donde aparece: por los tres se da de alta (el primer acceso con
-  // Google crea la cuenta), asi que ninguno puede quedarse sin el.
+  // 5. El aviso sale tambien junto a los botones de "Continuar con...", en
+  // los TRES sitios donde aparecen: por los tres se da de alta (el primer
+  // acceso con un proveedor crea la cuenta), asi que ninguno puede quedarse
+  // sin el.
   for (const r of ['/', '/login', '/registro']) {
     await p.goto(`${BASE}${r}`, { waitUntil: 'networkidle' });
-    const bloque = p.locator('div:has(> button:has-text("Continuar con Google"))').first();
+    const bloque = p.locator('div:has(> button:has-text("Continuar con"))').first();
     const texto = await bloque.innerText();
     const enlaces = await bloque.locator('a[href="/terminos"], a[href="/privacidad"]').count();
-    if (!/Al continuar aceptas/.test(texto) || enlaces < 2) {
-      console.log(`ROJO: ${r} ofrece Google sin el aviso (enlaces=${enlaces})`);
+    const botones = await bloque.locator('button:has-text("Continuar con")').count();
+    if (!/Al continuar aceptas/.test(texto) || enlaces < 2 || botones < 1) {
+      console.log(`ROJO: ${r} ofrece acceso sin el aviso (enlaces=${enlaces}, botones=${botones})`);
       fallos++;
     } else {
-      console.log(`3. OK: ${r} avisa junto al boton de Google`);
+      console.log(`3. OK: ${r} avisa junto a los ${botones} boton(es) de acceso`);
+    }
+
+    // Y sale UNA SOLA VEZ, haya un proveedor o cinco. Hasta el 29-12-2026 el
+    // aviso vivia dentro del propio boton de Google, que era el unico; con un
+    // segundo boton eso lo habria pintado dos veces en estas tres pantallas, y
+    // ese es el motivo entero de haberlo subido al contenedor. Sin esta
+    // cuenta, la regresion pasaria en verde.
+    const veces = await p.getByText(/Al continuar aceptas/).count();
+    if (veces !== 1) {
+      console.log(`ROJO: ${r} pinta el aviso ${veces} veces, deberia ser 1`);
+      fallos++;
+    } else {
+      console.log(`4. OK: ${r} pinta el aviso una sola vez`);
     }
   }
 
