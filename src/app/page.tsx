@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { usuarioActual } from "@/lib/sesion";
 import { fraunces } from "@/lib/fuentes";
 import { Pantalla } from "@/components/pantalla";
-import { BOTON_MODAL } from "@/components/botones";
+import { BOTON_MODAL, PULSABLE } from "@/components/botones";
 import { EnlaceAccion } from "@/components/boton-accion";
 import {
   AccionesTarjeta,
@@ -19,6 +19,7 @@ import {
 } from "@/components/tarjeta-libro";
 import { InstalarApp } from "@/components/instalar-app";
 import { BotonInvitar } from "@/components/boton-invitar";
+import { BotonSincronizar } from "@/app/instagram/botones";
 import { IrAlAncla } from "@/components/ir-al-ancla";
 import { Estrellas } from "@/components/iconos";
 import { LogoLibro } from "@/components/logo-libro";
@@ -124,9 +125,21 @@ async function Contenido() {
   const OBRA =
     "id, slug, original_title, title_es, editions ( cover_url ), work_contributors ( role, position, persons ( name ) )";
 
-  const [{ data: profile }, { count: misLibros }, { data: enCurso }, { data: terminadas }, todos, semana, sugerencias] =
-    await Promise.all([
-      supabase.from("profiles").select("username, display_name").eq("id", user.id).single(),
+  const [
+    { data: profile },
+    { count: misLibros },
+    { data: enCurso },
+    { data: terminadas },
+    todos,
+    semana,
+    sugerencias,
+    { count: porRevisar },
+  ] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("username, display_name, instagram_username")
+        .eq("id", user.id)
+        .single(),
       // Solo el recuento (`head`), que es lo que decide si se invita a
       // instalar la app: un libro "pendiente" no sale ni en "Estás leyendo"
       // ni en "Últimos leídos", así que mirar esas dos listas daría por vacía
@@ -162,6 +175,16 @@ async function Contenido() {
       librosDeLaSemana(supabase),
       // Dos consultas más, pero dentro del mismo viaje: no retrasan nada.
       sugerenciasParaMi(supabase, user.id),
+      // Cuántas publicaciones de Instagram esperan revisión. Solo el
+      // recuento (`head`), dentro del mismo Promise.all, así que no añade
+      // espera. RLS ya acota `instagram_posts` a las propias; el filtro va
+      // igualmente, porque `user_id` es nullable y lo que no tiene dueño no
+      // es de nadie.
+      supabase
+        .from("instagram_posts")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id)
+        .eq("estado", "pendiente"),
     ]);
 
   // Quien entró con Google y todavía no ha elegido nombre de usuario no pasa
@@ -242,6 +265,47 @@ async function Contenido() {
           <Suspense fallback={null}>
             <BotonInvitar variante="banner" maximoContactos={10} />
           </Suspense>
+        )}
+
+        {/* Instagram, para quien lo tenga conectado (30-12-2026).
+            VA AQUÍ ARRIBA Y NO AL FINAL a propósito: si hay reseñas tuyas
+            esperando, eso es lo primero que quieres ver al abrir, por delante
+            de lo que estás leyendo. Y no se pinta a quien no lo tenga
+            conectado: un sitio donde ofrecerlo ya existe (Mi cuenta), y esto
+            es una tarea pendiente, no un anuncio. */}
+        {profile?.instagram_username && (
+          <section className="flex flex-col gap-[9px] rounded-2xl bg-[#EDE7FB] px-[17px] py-[15px]">
+            <h2 className="text-[15px] font-semibold text-[#2B2440]">
+              Tus reseñas de Instagram
+            </h2>
+            {porRevisar ? (
+              <>
+                <p className="text-[13px] leading-[19px] text-[#555064]">
+                  Tienes {porRevisar} publicación{porRevisar === 1 ? "" : "es"} esperando a
+                  que decidas si entra{porRevisar === 1 ? "" : "n"} en tu biblioteca.
+                </p>
+                <EnlaceAccion
+                  href="/instagram"
+                  className={`${PULSABLE} self-start rounded-full bg-[#5B3FE0] px-5 py-2 text-[13px] font-semibold text-white hover:bg-[#4B32C4]`}
+                >
+                  Revisarlas
+                </EnlaceAccion>
+              </>
+            ) : (
+              <>
+                <p className="text-[13px] leading-[19px] text-[#555064]">
+                  Trae a Libbook lo que ya escribiste en{" "}
+                  <strong className="font-semibold text-[#2B2440]">
+                    @{profile.instagram_username}
+                  </strong>
+                  . Nada entra en tu biblioteca sin que lo confirmes.
+                </p>
+                {/* Si encuentra algo, lleva a revisarlo; si no, se queda y lo
+                    dice aquí mismo. */}
+                <BotonSincronizar irA="/instagram" />
+              </>
+            )}
+          </section>
         )}
 
         <section className="flex flex-col gap-[11px]">

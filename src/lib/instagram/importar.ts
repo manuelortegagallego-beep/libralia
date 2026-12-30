@@ -114,14 +114,14 @@ export async function sincronizarInstagram(userId: string): Promise<ResultadoSyn
   const margen = Math.max(0, TOPE_IA_DIARIO - (gastadasHoy ?? 0))
   const paraElModelo = nuevas.slice(0, margen)
 
-  const propuestas: PropuestaLibro[] = []
+  const propuestas: (PropuestaLibro | null)[] = []
   for (let i = 0; i < paraElModelo.length; i += LOTE_IA) {
     const lote = paraElModelo.slice(i, i + LOTE_IA)
     propuestas.push(...(await extraerLibros(lote.map((m) => m.caption ?? ''))))
   }
 
   const filas = nuevas.map((m, i) => {
-    const p: PropuestaLibro | undefined = propuestas[i]
+    const p: PropuestaLibro | null | undefined = propuestas[i]
     return {
       user_id: userId,
       ig_media_id: m.id,

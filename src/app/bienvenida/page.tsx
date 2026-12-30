@@ -24,7 +24,7 @@ export default async function BienvenidaPage() {
 
   const { data: perfil } = await supabase
     .from('profiles')
-    .select('username')
+    .select('username, instagram_username')
     .eq('id', user.id)
     .maybeSingle()
 
@@ -33,13 +33,23 @@ export default async function BienvenidaPage() {
     redirect('/')
   }
 
-  return <ElegirUsuarioForm sugerencia={sugerir(user.email)} />
+  // Quien entra con Instagram no tiene correo de verdad —el suyo es
+  // sintético (§ instagram/sesion.ts)—, así que del email saldría
+  // "ig17841400678890162". Su nombre allí es lo que de verdad se parece a él.
+  return (
+    <ElegirUsuarioForm
+      sugerencia={sugerir(perfil.instagram_username ?? undefined) || sugerir(user.email)}
+    />
+  )
 }
 
-// Un punto de partida a partir del email, para no dejar el campo vacío. El
-// usuario puede cambiarlo; si no sale nada aprovechable, se queda en blanco.
-function sugerir(email: string | undefined): string {
-  const base = (email ?? '')
+// Un punto de partida, para no dejar el campo vacío. Vale tanto para un
+// correo como para un nombre de usuario de Instagram: en los dos casos lo que
+// interesa es lo de delante de la arroba, en minúsculas y sin lo que Libbook
+// no admite. El usuario puede cambiarlo; si no sale nada aprovechable, se
+// queda en blanco.
+function sugerir(valor: string | undefined): string {
+  const base = (valor ?? '')
     .split('@')[0]
     .toLowerCase()
     .replace(/[^a-z0-9_]/g, '')

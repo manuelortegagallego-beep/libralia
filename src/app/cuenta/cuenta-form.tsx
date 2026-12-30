@@ -7,7 +7,18 @@ import { logout } from '@/lib/auth-actions'
 import { InstalarApp } from '@/components/instalar-app'
 import { AvisosPush } from '@/components/avisos-push'
 
-export function CuentaForm({ username, email }: { username: string; email: string }) {
+export function CuentaForm({
+  username,
+  email,
+  instagram,
+}: {
+  username: string
+  email: string
+  // El @usuario de Instagram, SOLO cuando se entró por ahí y por tanto el
+  // correo es sintético. Quien tenga Instagram vinculado a una cuenta normal
+  // sigue viendo su correo, que es con lo que entra.
+  instagram?: string | null
+}) {
   const [state, action, pending] = useActionState(borrarCuenta, undefined)
 
   return (
@@ -15,7 +26,17 @@ export function CuentaForm({ username, email }: { username: string; email: strin
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-medium text-[#2B2440]">Sesión</h2>
         <p className="text-sm text-gray-600">
-          Has iniciado sesión como <strong className="font-medium text-[#2B2440]">{email}</strong>.
+          {instagram ? (
+            <>
+              Has iniciado sesión con tu cuenta de Instagram{' '}
+              <strong className="font-medium text-[#2B2440]">@{instagram}</strong>.
+            </>
+          ) : (
+            <>
+              Has iniciado sesión como{' '}
+              <strong className="font-medium text-[#2B2440]">{email}</strong>.
+            </>
+          )}
         </p>
         <form action={logout}>
           <button
@@ -27,6 +48,11 @@ export function CuentaForm({ username, email }: { username: string; email: strin
         </form>
       </section>
 
+      {/* NO SE LE OFRECE A QUIEN ENTRÓ CON INSTAGRAM, y no es cosmético:
+          su correo es inventado, así que una contraseña no le serviría para
+          entrar por ningún sitio. Ofrecérsela sería prometer una forma de
+          acceso que no existe. */}
+      {!instagram && (
       <section className="flex flex-col gap-2 border-t border-gray-100 pt-6">
         <h2 className="text-lg font-medium text-[#2B2440]">Contraseña</h2>
         <p className="text-sm text-gray-600">
@@ -39,6 +65,7 @@ export function CuentaForm({ username, email }: { username: string; email: strin
           Cambiar mi contraseña
         </Link>
       </section>
+      )}
 
       {/* Entrada permanente: el banner de Inicio se puede descartar, y en
           iPhone no hay botón que valga, así que tiene que haber un sitio fijo

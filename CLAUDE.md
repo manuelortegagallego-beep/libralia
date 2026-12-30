@@ -23,6 +23,11 @@ Contexto: proyecto personal de una sola persona, presupuesto mínimo, usuarios e
     - **Medido con los dos despliegues vivos a la vez**, intercalados, en caliente y desde la misma red, sobre la ficha de un libro: **mediana de 1,277 s en `iad1` contra 0,510 s en `lhr1`**. O sea **2,5× más rápido, 767 ms menos por página**. Comprobación cruzada: contra una ruta estática, el trabajo dinámico de esa ficha son ahora **~117 ms**, que es **físicamente imposible** desde Washington — solo los dos saltos del Atlántico ya son unos 155 ms antes de hacer nada.
     - **Londres y no París ni Fráncfort**, aunque los usuarios estén en España: lo que se repite es **función → base**, varias veces por pantalla, mientras que el salto del usuario a la función se paga **una vez** y además lo absorbe en parte el borde. Poner la función en la misma ciudad que Supabase es lo que minimiza el camino que más veces se recorre.
     - **Está en `vercel.json` y no solo en el panel, a propósito.** Hobby permite **una** región y se elige en Settings → Functions, pero ahí es un ajuste invisible que se pierde si el proyecto se recrea o alguien lo toca, y entonces vuelve a Washington **sin que nadie se entere** — el mismo tipo de ajuste fuera del repositorio que ya mordió con la lista de redirecciones de Supabase (§11). Aquí, al revés que con `supabase/config.jsonc`, **el fichero sí manda sobre el panel**.
+    - **El push a GitHub despliega solo, y la rama decide a dónde** (29-12-2026, comprobado al subir la rama `instagram`). Un push a `master` va a **producción**; un push a cualquier otra rama genera un **Preview** con su propia URL y **no toca lo que está sirviendo**. No hace falta `npx vercel --prod` ni entrar en el panel. Este documento no lo decía en ninguna parte, que es justo por lo que hubo que comprobarlo con un push de verdad antes de fiarse.
+    - **Es lo que permite construir algo grande sin arriesgar la beta**: rama aparte, preview propio, y producción intacta hasta que se mezcle. Con tres advertencias, las tres medidas:
+        - **El preview NO hereda las variables de entorno de producción.** En Vercel cada variable se marca por entorno, y una que solo esté en Production no existe en Preview: la pantalla falla allí y solo allí. Se suben con `npx vercel env add <NOMBRE> preview` **y hay que redesplegar después**: una variable añadida al panel **no entra en un despliegue que ya existe**, igual que la región. Se paga caro porque el síntoma no apunta a la causa — el 30-12-2026, con las tres variables de Instagram visibles en `vercel env ls`, el botón de conectar seguía volviendo con «sin configurar». `npx vercel redeploy <url>` basta, y el alias de la rama se mueve solo.
+        - **El preview nace protegido con autenticación.** Eso está bien para mirarlo uno mismo y **lo rompe todo en cuanto tiene que entrar un tercero** —el robot de WhatsApp a leer el Open Graph, Meta volviendo de un OAuth—, porque se encuentra una pantalla de login en vez de la app. Se quita en Settings → Deployment Protection, y conviene volver a ponerla al acabar la prueba.
+        - **Y el preview tiene su propia URL**, así que cualquier cosa registrada fuera del repositorio con la dirección de producción —una URL de redirección de OAuth, un webhook— hay que registrarla **también** con la del preview, o la vuelta no llega. Es el mismo tipo de ajuste fuera del repositorio que ya mordió con la lista de redirecciones de Supabase (§11).
     - **Ojo al cambiarla: el ajuste solo se aplica a los despliegues NUEVOS.** Tocarlo en el panel no mueve lo que ya está sirviendo, así que hay que **redesplegar** y comprobarlo con `npx vercel inspect <url>`, que imprime la región de cada función entre corchetes. Sin ese paso parece que no ha funcionado.
 - Búsqueda con Postgres (`pg_trgm`). Nada de Redis, colas, microservicios ni motores de búsqueda externos.
 - Avisos push: `web-push` (y sus tipos) en el servidor, y la extensión **`pg_net`** en Postgres para que un trigger pueda llamar al endpoint. Ojo: `pg_net` crea **su propio esquema `net`** (`net.http_post`), no se instala en `extensions`. Ver §4.15.
@@ -172,6 +177,139 @@ Resumen del modelo:
     - **Sin contador en la barra inferior**, por lo mismo que en §4.15: obligaría a una consulta de conteo en todas las pantallas. El punto morado de la bandeja y el aviso en Notificaciones ya distinguen lo nuevo.
     - **Ninguna política existente cambia**: no se tocaron `profiles`, `contacts`, `blocks`, `user_books`, `reading_sessions` ni las vistas del feed. Son dos tablas nuevas apoyadas en los helpers que ya había. Lo vigila `smoke53`.
 
+## 4.21 Instagram: entrar y traerse las reseñas que ya escribiste (30-12-2026)
+
+Rama `instagram`, en preview, **sin tocar producción**. Dos cosas que comparten
+camino: **entrar en Libbook con Instagram** y **vincular la cuenta** para
+importar las publicaciones. Migración `20270105000000_instagram.sql`
+(`profiles.instagram_username/_user_id/_verified_at`, `instagram_connections`,
+`instagram_posts`). **Ninguna política existente cambia.**
+
+- **DE QUIÉN ES EL TOKEN LO DICE `/me/assigned_instagram_accounts`, y esto hay
+  que leerlo antes de tocar nada**, porque aquí ya nos equivocamos una vez el
+  mismo día. El inicio de sesión unificado de Meta devuelve un token que, a
+  primera vista, no dice a qué cuenta de Instagram pertenece: se probaron
+  diecisiete vías —`/me` (devuelve `{}`), `/me/accounts` (vacío sin Página de
+  Facebook), `/me/assigned_pages`, `/me/assigned_business_asset_groups`,
+  `/me/businesses` (#100), los tres edges del portafolio (#200), tres formas
+  de `graph.instagram.com` (#190), `api.instagram.com` ("Invalid platform
+  app") y `granular_scopes`, que ni siquiera trae `target_ids`— y de ahí se
+  concluyó que **no se podía**. Sobre esa conclusión se construyó un rodeo
+  entero: pedirle el `@usuario` a la persona, resolverlo con
+  `business_discovery` usando el token de `@libbook_app`, y comprobar después
+  con `puedeLeerCuenta` que su token alcanzaba esa cuenta.
+    - **ERA FALSO, y lo destapó el usuario con documentación en la mano.** A
+      la lista le faltaba ese edge. Medido sobre las dos cuentas reales: el
+      token de `@libbook_app` devuelve `17841462440296268/libbook_app` y el de
+      `@lolodecordoba` devuelve `17841400678890162/lolodecordoba`. **Sin un
+      solo permiso más.**
+    - **La lección, que vale para la próxima y es la parte importante**: "no lo
+      he encontrado" no es "no existe". Se probaron endpoints a ojo en vez de
+      leer el índice de edges del nodo User en la referencia de Meta, donde
+      `assigned_instagram_accounts` figura. **Antes de construir un rodeo para
+      sortear una limitación de un proveedor, hay que leer su referencia
+      completa, no ir probando por tanteo.** Un rodeo cuesta código, superficie
+      y permisos; comprobar la lista cuesta cinco minutos.
+    - **Y el error de razonamiento que lo permitió**: `/me/accounts` salía
+      vacío por no haber Página de Facebook, y de ahí se dedujo que la cuenta
+      "no era alcanzable" por ninguna vía. Son cosas distintas: que una cuenta
+      Creator no tenga Página no la saca del inicio de sesión unificado.
+    - **El rodeo se borró entero** —`resolverCuentaPorUsuario`,
+      `puedeLeerCuenta`, el campo del `@usuario` en las dos pantallas, la
+      cookie `libbook_ig_usuario` y `normalizarUsuarioInstagram`—, y con él se
+      fue algo que no se había visto venir: **el token de `@libbook_app` dejó
+      de intervenir en conectar a nadie**. Antes, si ese token caducaba, nadie
+      podía conectar su cuenta. **Es además más seguro**: no hay ningún dato
+      escrito por el usuario del que fiarse, así que no hay nada que comprobar
+      ni nada que falsificar.
+    - **Resto conocido, deliberado**: si alguien comparte **varias** cuentas se
+      coge la primera, y la pantalla lo dice con la salida a la vista
+      ("desconecta y vuelve a conectar marcando solo esa"). Un selector
+      obligaría a guardar el token entre dos peticiones para un caso que casi
+      nadie tiene. Cero cuentas no cae al campo manual **a propósito**: sin
+      asignación tampoco se podrían leer sus publicaciones, así que el
+      formulario aceptaría un nombre y luego no funcionaría.
+
+- **El login NO es un proveedor de Supabase, y no puede serlo.** El plan lo
+  preveía como `custom:instagram` y así quedó escrito unas horas en
+  `botones-acceso.tsx`. Un proveedor OAuth propio necesita un **UserInfo URL
+  que devuelva un identificador**, y con este flujo `/me` devuelve `{}`. La
+  sesión la abre **nuestro propio callback** (`src/lib/instagram/sesion.ts`).
+    - **La identidad es el `ig_user_id`**, que ya tenía su índice único parcial
+      en `profiles`. No hizo falta ni una columna ni una tabla nuevas. El
+      `user_id` del token también es estable —comprobado: el de `@libbook_app`
+      sobrevivió a regenerarlo tres veces el mismo día— pero identifica el
+      **portafolio de Meta**, no la cuenta de Instagram.
+    - **La sesión se abre SIN ENVIAR UN SOLO CORREO**, que es condición
+      innegociable (§9, el SMTP del titular): `admin.createUser` con
+      `email_confirm: true` —hace falta, porque la confirmación del alta está
+      encendida desde el 22-12— y `admin.generateLink`, que **fabrica el
+      enlace y no lo manda** (está pensado para quien manda sus propios
+      correos), canjeado ahí mismo con `verifyOtp`. Nada de
+      `inviteUserByEmail`.
+    - **El correo es sintético** (`ig-<igUserId>@instagram-login.libbook.app`),
+      en un subdominio que **no existe y no tiene MX a propósito**: si algo
+      intentara enviarlo, no llegaría a ningún buzón ajeno.
+    - **COSTE ACEPTADO EXPRESAMENTE (30-12-2026), avisado**: quien entre así
+      **no puede recuperar su cuenta**, porque no hay correo suyo. Si pierde el
+      acceso a su Instagram, pierde el acceso a Libbook. Decisión del titular:
+      "las cuentas que se creen con ig se pedirá acceso de nuevo a través de
+      ig, no me preocupa". **Lo que cerraría ese agujero** es poder añadir un
+      correo real después desde Mi cuenta; no está hecho.
+    - **Y un segundo coste sin arreglo automático**: quien ya tenga cuenta de
+      Libbook con Google o correo y entre por Instagram **se crea una cuenta
+      nueva y separada**. No hay forma de cruzarlas, porque no hay correo
+      común. Quien ya tenga cuenta debe entrar primero y vincular desde
+      `/instagram`.
+    - **`esCorreoDeInstagram` existe por la otra cara**: Mi cuenta enseñaba
+      "Has iniciado sesión como ig-17841400678890162@…", y a esas cuentas
+      **se les ha quitado "Cambiar mi contraseña"** — su correo no existe, así
+      que una contraseña no les serviría para entrar por ningún sitio.
+      Ofrecerla era prometer una puerta que no hay. **Queda un rastro
+      deliberado**: "exportar mis datos" sigue incluyendo ese correo, porque es
+      su identificador real en `auth.users` y §9 pide que la exportación sea
+      fiel.
+    - En `/bienvenida` se le propone su `@usuario` de Instagram como nombre en
+      Libbook; del correo sintético saldría "ig17841400678890162".
+
+- **"No sé" no es "no es una reseña"** (`instagram/extraer.ts`). Sin
+  `ANTHROPIC_API_KEY` —o con la respuesta ilegible, o un error de red— se
+  devolvía una propuesta con `esResena: false`, y el importador lo leía como
+  "el modelo dice que esto no vale" y la **descartaba**. Ahora esos casos
+  devuelven `null` y la publicación queda **pendiente**, para que decida la
+  persona. Costó las 45 primeras publicaciones de la prueba, que entraron
+  descartadas sin que nadie las mirara. **Y lo descartado no se puede
+  recuperar desde la app**: sigue sin arreglar.
+
+- **En Inicio, para quien lo tenga conectado**, va una sección arriba —antes de
+  "Estás leyendo"— con las reseñas por revisar o el botón de buscarlas. **No
+  añade ni un viaje**: el `@usuario` sale del `select` del perfil que ya se
+  hacía y el recuento es un `head` dentro del mismo `Promise.all`. Buscar desde
+  ahí **lleva a `/instagram` solo si ha encontrado algo**; con cero se queda y
+  lo dice, que es lo contrario de mandar a alguien a otra pantalla para que
+  descubra él solo que no había nada. A quien no lo tenga conectado **no se le
+  pinta nada**: es una tarea pendiente, no un anuncio.
+
+- **Elegir el nombre de usuario tiene que revalidar el LAYOUT, no la página**
+  (`elegirUsuario`). La cara de arriba a la izquierda la pinta el layout raíz,
+  que pide el perfil una vez por carga de verdad y **no se vuelve a pedir al
+  navegar con un `<Link>`** (§12). Sin `revalidatePath('/', 'layout')` la cara
+  se queda con el monograma del nombre automático —**"US"**, de `user_<uuid>`—
+  mientras el resto de la pantalla ya enseña el nombre elegido, y solo se
+  arreglaba recargando a mano. **Afecta igual a quien entra con Google**, que
+  pasa por la misma pantalla: llevaba ahí desde que existe `/bienvenida`.
+
+- **El webhook sigue bloqueado y no es el camino**: Meta no entrega eventos de
+  producción mientras la app no esté publicada, "incluidos aquellos de los
+  administradores, desarrolladores o evaluadores". Por eso la vía principal es
+  importar el historial, que funciona hoy.
+
+- **PENDIENTE Y OBLIGATORIO ANTES DE ABRIR ESTO A NADIE**: `/privacidad` y
+  `/cookies` **no dicen ni una palabra de Instagram** (§9 — un texto legal que
+  no recoge lo que la app hace, miente). Y antes del App Review hay que quitar
+  los permisos que sobran: `instagram_manage_messages`,
+  `instagram_content_publish`, `ads_management` y `ads_read`.
+
 ## 5. Flujo principal de usuario
 
 1. Barra de búsqueda (título, autor o ISBN): buscar y dar de alta son el mismo flujo, no dos pantallas separadas.
@@ -319,7 +457,7 @@ Resumen del modelo:
      - **Primera medición real, 29-12-2026, sobre 20 cuentas**: **5 volvieron otro día** (y una es la del titular, así que **4 personas**), **5 usaron la app solo el día del alta** y **10 no han escrito nunca nada**. Las **seis** altas del 20-12 y las **tres** del 25-12 no dejaron ninguna activa.
      - **Dónde se cae el embudo, y es un dato, no una impresión**: casi todos los que no han escrito nada **sí tienen un contacto aceptado**, o sea que se registraron y aceptaron la invitación. Lo que no llegan a hacer es **añadir el primer libro**. El alta y el enlace de invitación funcionan; el paso siguiente no.
    - Importar CSV de Goodreads: **aplazado**, no se construye todavía. Antes de hacerlo, preguntar a la gente de la beta si usa Goodreads y si le serviría; solo se retoma si hay demanda real.
-3. **Social (hecho)**: perfiles públicos, solicitudes de contacto, ver bibliotecas de contactos, bloqueos, reportes (mínimo viable, sin email, se repasan en Supabase Studio) feed (altas + lecturas, con opt-in `share_activity`), reacciones a los eventos del feed (§4.13) notificaciones (§4.15) y comentarios en los eventos de Actividad (§4.16, 15-12-2026; sustituyen al "aplazado" que figuraba aquí), con **respuestas de un nivel** desde el 20-12-2026) **mensajes directos entre contactos** (§4.20, 20-12-2026; estaban en la fase 6 como "solo si la piden") y **avisos push** de mensaje, comentario y solicitud de contacto (§4.15, 21-12-2026). **"Ha cambiado su foto de perfil" como evento del feed: aplazado** (14-12-2026, decisión expresa). Pedía una tabla de eventos de perfil o una vista nueva sobre `profiles` con su matriz pgTAP, y el feed hoy solo referencia altas y lecturas; se retoma si la beta pide más movimiento en Actividad.
+3. **Social (hecho)**: perfiles públicos, solicitudes de contacto, ver bibliotecas de contactos, bloqueos, reportes (mínimo viable, sin email, se repasan en Supabase Studio) feed (altas + lecturas, con opt-in `share_activity`), reacciones a los eventos del feed (§4.13) notificaciones (§4.15) y comentarios en los eventos de Actividad (§4.16, 15-12-2026; sustituyen al "aplazado" que figuraba aquí), con **respuestas de un nivel** desde el 20-12-2026) **mensajes directos entre contactos** (§4.20, 20-12-2026; estaban en la fase 6 como "solo si la piden") y **avisos push** de mensaje, comentario y solicitud de contacto (§4.15, 21-12-2026). **Instagram** (§4.21, 30-12-2026) está en una rama aparte, en preview: entrar con Instagram e importar las reseñas ya escritas. **"Ha cambiado su foto de perfil" como evento del feed: aplazado** (14-12-2026, decisión expresa). Pedía una tabla de eventos de perfil o una vista nueva sobre `profiles` con su matriz pgTAP, y el feed hoy solo referencia altas y lecturas; se retoma si la beta pide más movimiento en Actividad.
 4. Estadísticas, escáner de ISBN con cámara, foto con IA, normalización de géneros, reto anual.
 5. App móvil (Expo).
 6. Crecimiento: recomendaciones y clubes. (La **mensajería** salió de aquí el 20-12-2026: está hecha, en fase 3, §4.20.)

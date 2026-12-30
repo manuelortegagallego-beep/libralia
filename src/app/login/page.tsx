@@ -115,6 +115,19 @@ function ErrorGoogle() {
     )
   }
 
+  // Los de Instagram van prefijados con "ig-" y los pone nuestro propio
+  // callback, que es quien abre la sesión por ese camino (30-12-2026). El
+  // prefijo evita que un "usuario" o un "estado" de Instagram se confunda con
+  // los de cualquier otra cosa que algún día escriba aquí.
+  if (error?.startsWith('ig-')) {
+    return (
+      <p role="alert" className="text-[11px] leading-[14px] text-red-600">
+        {ERRORES_INSTAGRAM[error.slice(3)] ??
+          'No se ha podido entrar con Instagram. Inténtalo de nuevo.'}
+      </p>
+    )
+  }
+
   if (error !== 'google') return null
 
   return (
@@ -122,4 +135,13 @@ function ErrorGoogle() {
       No se ha podido iniciar sesión con Google. Inténtalo de nuevo.
     </p>
   )
+}
+
+// Solo se explica lo que la persona puede arreglar. Lo demás comparte un
+// mensaje genérico a propósito: un mensaje preciso sobre nuestra
+// configuración solo le sirve a quien la esté sondeando desde fuera.
+const ERRORES_INSTAGRAM: Record<string, string> = {
+  'sin-cuenta':
+    'No has compartido ninguna cuenta de Instagram. Vuelve a intentarlo y marca tu cuenta en la pantalla de Instagram. Tiene que ser profesional (de creador o de empresa).',
+  cancelado: 'No has autorizado la conexión con Instagram.',
 }

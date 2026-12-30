@@ -5,6 +5,7 @@ import { useState } from 'react'
 import type { Provider } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
 import { BOTON_ACCESO } from '@/components/acceso'
+import { empezarConexionInstagram } from '@/lib/instagram-actions'
 
 /*
  * Los botones de "entrar con…" y, debajo, UNA SOLA VEZ, el aviso de términos
@@ -32,26 +33,22 @@ type Proveedor = {
 }
 
 /*
- * Instagram solo se pinta si está puesta NEXT_PUBLIC_INSTAGRAM_LOGIN=1.
- * Va detrás de una variable y no suelto porque el proveedor `custom:instagram`
- * hay que darlo de alta a mano en el panel de Supabase, y hasta que esté ahí
- * el botón llevaría a un error. Así se puede encender en un despliegue de
- * prueba sin tocar producción, y encenderlo del todo es cambiar la variable,
- * no el código.
+ * Aquí solo van los proveedores integrados de Supabase, los que se abren con
+ * `signInWithOAuth`. Instagram NO es uno de ellos y se pinta aparte, abajo.
+ *
+ * ESTO DECÍA OTRA COSA HASTA EL 30-12-2026 Y ERA FALSO, así que se reescribe
+ * en vez de silenciarse: daba Instagram de alta aquí como `custom:instagram`,
+ * un proveedor OAuth propio de Supabase. No puede funcionar. Un proveedor
+ * propio necesita un UserInfo URL que devuelva un identificador de usuario, y
+ * ese es exactamente el dato que Meta no da: se probaron diecisiete vías y
+ * `/me` devuelve `{}`. La sesión la abrimos nosotros, por nuestro propio
+ * callback (ver `src/lib/instagram/sesion.ts`).
  */
 const PROVEEDORES: Proveedor[] = [
   { id: 'google', etiqueta: 'Continuar con Google', nombre: 'Google', icono: <GoogleG /> },
-  ...(process.env.NEXT_PUBLIC_INSTAGRAM_LOGIN === '1'
-    ? [
-        {
-          id: 'custom:instagram',
-          etiqueta: 'Continuar con Instagram',
-          nombre: 'Instagram',
-          icono: <InstagramGlifo />,
-        },
-      ]
-    : []),
 ]
+
+const INSTAGRAM = process.env.NEXT_PUBLIC_INSTAGRAM_LOGIN === '1'
 
 export function BotonesAcceso() {
   // El estado es del grupo, no de cada botón: solo se puede estar entrando por
@@ -91,6 +88,7 @@ export function BotonesAcceso() {
           {cargando === proveedor.id ? 'Conectando…' : proveedor.etiqueta}
         </button>
       ))}
+      {INSTAGRAM && <AccesoInstagram apagado={cargando !== null} />}
       {error && (
         <p role="alert" className="text-[11px] leading-[14px] text-red-600">
           {error}
@@ -111,6 +109,30 @@ export function BotonesAcceso() {
         . Debes tener al menos 14 años.
       </p>
     </div>
+  )
+}
+
+/*
+ * Entrar con Instagram. Es un `<form>` y no un `signInWithOAuth` porque este
+ * proveedor no lo sirve Supabase: la sesión la abre nuestro propio callback
+ * (ver `src/lib/instagram/sesion.ts`).
+ *
+ * NO PIDE NADA. Lo pidió durante unas horas el 30-12-2026 —el @usuario, para
+ * saber de quién era el token— y resultó innecesario: el propio token lo
+ * dice (`cuentaDelToken`). De cara al usuario, dos botones idénticos.
+ */
+function AccesoInstagram({ apagado }: { apagado: boolean }) {
+  return (
+    <form action={empezarConexionInstagram}>
+      <button
+        type="submit"
+        disabled={apagado}
+        className={`${BOTON_ACCESO} flex w-full items-center justify-center gap-[9px] bg-[#201D25] text-white hover:bg-black disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B3FE0]`}
+      >
+        <InstagramGlifo />
+        Continuar con Instagram
+      </button>
+    </form>
   )
 }
 

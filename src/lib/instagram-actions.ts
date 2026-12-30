@@ -29,16 +29,21 @@ const RUTA_CALLBACK = "/auth/instagram/callback";
 // un código ajeno y acabara con la cuenta de Instagram de otro vinculada a
 // la suya. Se guarda en una cookie httpOnly y el callback comprueba que
 // coincide.
+// SIRVE PARA LAS DOS COSAS, y desde el 30-12-2026 no exige sesion: con ella
+// se vincula la cuenta, sin ella se ENTRA (ver `instagram/sesion.ts`). El
+// viaje a Meta es identico en los dos casos; lo unico que cambia es a donde
+// se vuelve si algo falla antes de salir, porque /instagram echa a /login a
+// quien no tenga sesion y el error se perderia por el camino.
 export async function empezarConexionInstagram() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const vuelta = user ? "/instagram?error=" : "/login?error=ig-";
 
   const appId = process.env.INSTAGRAM_APP_ID;
   const configId = process.env.INSTAGRAM_CONFIG_ID;
-  if (!appId || !configId) redirect("/instagram?error=sin-configurar");
+  if (!appId || !configId) redirect(`${vuelta}sin-configurar`);
 
   const estado = crypto.randomUUID();
   const galletas = await cookies();
@@ -100,8 +105,9 @@ export async function sincronizarAhora(): Promise<EstadoSync> {
         "Instagram no nos ha dejado leer tus publicaciones. Puede que la conexión haya caducado: desconecta y vuelve a conectar.",
     };
   }
-  if (r.nuevas === 0) return { ok: "No hay publicaciones nuevas que revisar." };
+  if (r.nuevas === 0) return { ok: "No hay publicaciones nuevas que revisar.", nuevas: 0 };
   return {
+    nuevas: r.nuevas,
     ok: `${r.nuevas} publicación${r.nuevas === 1 ? "" : "es"} nueva${r.nuevas === 1 ? "" : "s"} por revisar.`,
   };
 }

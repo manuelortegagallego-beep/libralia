@@ -1,6 +1,7 @@
 'use server'
 
 import { redirect } from 'next/navigation'
+import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { origenPublico } from '@/lib/origen'
@@ -199,6 +200,15 @@ export async function elegirUsuario(
     }
     return { error: 'No se ha podido guardar el nombre. Inténtalo de nuevo.' }
   }
+
+  // HAY QUE REVALIDAR EL LAYOUT, no solo la página (30-12-2026). La cara de
+  // arriba a la izquierda la pinta el LAYOUT RAÍZ, que pide el perfil una
+  // sola vez por carga de verdad y no se vuelve a pedir al navegar con un
+  // <Link> (§12). Así que sin esto la cara se queda con el monograma del
+  // nombre automático —"US", de `user_<uuid>`— mientras el resto de la
+  // pantalla ya enseña el nombre elegido, y solo se arreglaba recargando a
+  // mano. Visto en la beta con una cuenta recién creada.
+  revalidatePath('/', 'layout')
 
   // La invitación pendiente se cumple ahora: hasta aquí el usuario no tenía
   // un nombre de verdad con el que aparecer en los contactos de nadie.

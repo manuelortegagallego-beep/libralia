@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { CuentaForm } from './cuenta-form'
 import { Pantalla, tabsPerfil } from '@/components/pantalla'
+import { esCorreoDeInstagram } from '@/lib/instagram/constantes'
 
 export const instant = false
 
@@ -31,9 +32,20 @@ async function Contenido() {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('username')
+    .select('username, instagram_username')
     .eq('id', user.id)
     .single()
 
-  return <CuentaForm username={profile?.username ?? ''} email={user.email ?? ''} />
+  // Quien entró con Instagram no tiene correo de verdad: el suyo es
+  // sintético. Se le enseña su cuenta de Instagram, que es con lo que entra,
+  // y no una dirección que no existe y que además no puede usar para nada.
+  const porInstagram = esCorreoDeInstagram(user.email)
+
+  return (
+    <CuentaForm
+      username={profile?.username ?? ''}
+      email={user.email ?? ''}
+      instagram={porInstagram ? (profile?.instagram_username ?? null) : null}
+    />
+  )
 }

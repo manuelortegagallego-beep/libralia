@@ -36,14 +36,14 @@ export type PropuestaLibro = {
   spoilers: boolean
 }
 
-const VACIA: PropuestaLibro = {
-  esResena: false,
-  titulo: null,
-  autor: null,
-  valoracion: null,
-  resena: null,
-  spoilers: false,
-}
+// NO HAY "PROPUESTA VACIA", y esa es la correccion del 30-12-2026. Antes,
+// cuando no se podia extraer —sin clave, respuesta ilegible, error de red—
+// se devolvia un objeto con `esResena: false`, y el importador lo leia como
+// "el modelo dice que esto no es una resena" y lo DESCARTABA. Pero sin
+// modelo no hay opinion: "no se" y "no es una resena" no son lo mismo.
+// Ahora esos casos devuelven `null`, que el importador deja en pendiente
+// para que lo decida la persona. Costo las 45 primeras publicaciones de la
+// beta, que entraron descartadas sin que nadie las mirara.
 
 const INSTRUCCIONES = `Eres un ayudante que lee publicaciones de Instagram sobre libros y extrae de cada una qué libro es.
 
@@ -60,20 +60,20 @@ REGLAS IMPORTANTES:
 - No traduzcas el título: déjalo como esté escrito.
 - Responde SOLO con un array JSON, sin texto alrededor y sin bloques de código. Un objeto por publicación, en el mismo orden en que te las dan.`
 
-function parsearRespuesta(texto: string, cuantas: number): PropuestaLibro[] {
+function parsearRespuesta(texto: string, cuantas: number): (PropuestaLibro | null)[] {
   // El modelo puede envolver el JSON en un bloque de código aunque se le pida
   // que no. Se busca el array y se ignora lo de alrededor.
   const inicio = texto.indexOf('[')
   const fin = texto.lastIndexOf(']')
-  if (inicio === -1 || fin <= inicio) return Array(cuantas).fill(VACIA)
+  if (inicio === -1 || fin <= inicio) return Array(cuantas).fill(null)
 
   try {
     const crudo = JSON.parse(texto.slice(inicio, fin + 1)) as unknown
-    if (!Array.isArray(crudo)) return Array(cuantas).fill(VACIA)
+    if (!Array.isArray(crudo)) return Array(cuantas).fill(null)
 
     return Array.from({ length: cuantas }, (_, i) => {
       const o = crudo[i] as Record<string, unknown> | undefined
-      if (!o) return VACIA
+      if (!o) return null
 
       const nota = typeof o.valoracion === 'number' ? o.valoracion : null
       return {
@@ -89,17 +89,17 @@ function parsearRespuesta(texto: string, cuantas: number): PropuestaLibro[] {
       }
     })
   } catch {
-    return Array(cuantas).fill(VACIA)
+    return Array(cuantas).fill(null)
   }
 }
 
 // Varias publicaciones en UNA llamada: son textos cortos y mandarlas de una
 // en una multiplicaría por N el coste fijo del prompt.
-export async function extraerLibros(captions: string[]): Promise<PropuestaLibro[]> {
+export async function extraerLibros(captions: string[]): Promise<(PropuestaLibro | null)[]> {
   if (captions.length === 0) return []
 
   const clave = process.env.ANTHROPIC_API_KEY
-  if (!clave) return Array(captions.length).fill(VACIA)
+  if (!clave) return Array(captions.length).fill(null)
 
   const publicaciones = captions
     .map((c, i) => `--- Publicación ${i + 1} ---\n${c.slice(0, 2000)}`)
@@ -126,7 +126,7 @@ export async function extraerLibros(captions: string[]): Promise<PropuestaLibro[
       cache: 'no-store',
     })
 
-    if (!respuesta.ok) return Array(captions.length).fill(VACIA)
+    if (!respuesta.ok) return Array(captions.length).fill(null)
 
     const cuerpo = (await respuesta.json()) as {
       content?: Array<{ type: string; text?: string }>
@@ -140,6 +140,6 @@ export async function extraerLibros(captions: string[]): Promise<PropuestaLibro[
   } catch {
     // Que el modelo no conteste no puede impedir importar: las publicaciones
     // ya están encoladas y se revisan a mano.
-    return Array(captions.length).fill(VACIA)
+    return Array(captions.length).fill(null)
   }
 }

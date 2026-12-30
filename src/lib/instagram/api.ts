@@ -88,41 +88,41 @@ export async function canjearCodigo(
   return { token, igUserId: plano.user_id ?? envuelto?.user_id ?? null }
 }
 
-// El nombre de usuario de una cuenta de Instagram.
+// QUÉ CUENTA DE INSTAGRAM ES LA DE ESTE TOKEN (30-12-2026).
 //
-// RECIBE EL IDENTIFICADOR, no lo descubre: ver el comentario de
-// `canjearCodigo`. Si no llega —porque el montaje sea el de Facebook Login
-// con Página, donde sí existe `/me/accounts`— se intenta por ahí antes de
-// rendirse.
-export async function cuentaDelToken(
-  token: string,
-  igUserId: string | null
-): Promise<CuentaInstagram> {
-  if (igUserId) {
-    const cuenta = await pedir<{ id: string; username?: string }>(
-      igUserId,
-      token,
-      'id,username'
-    )
-    if (cuenta.username) return { igUserId: cuenta.id, username: cuenta.username }
-  }
+// LEE ESTO ANTES DE TOCARLO, PORQUE AQUÍ YA NOS EQUIVOCAMOS UNA VEZ. Durante
+// unas horas de este mismo día el código daba por imposible esta pregunta: se
+// probaron diecisiete vías —`/me`, `/me/accounts`, `/me/assigned_pages`,
+// `/me/assigned_business_asset_groups`, `/me/businesses`, los tres edges del
+// portafolio, `graph.instagram.com`, `granular_scopes`— y ninguna contestaba,
+// así que se montó un rodeo entero: preguntarle a la persona su @usuario,
+// resolverlo con `business_discovery` usando el token de Libbook, y
+// comprobar después que su token alcanzaba esa cuenta.
+//
+// ERA FALSO. `/me/assigned_instagram_accounts` lo dice directamente, sin un
+// solo permiso más, y a la lista de arriba simplemente le faltaba ese edge.
+// Medido contra las dos cuentas reales: el token de @libbook_app devuelve
+// 17841462440296268/libbook_app y el de @lolodecordoba devuelve
+// 17841400678890162/lolodecordoba.
+//
+// Y NO ES SOLO MÁS CÓMODO, ES MÁS SEGURO: no hay ningún dato escrito por el
+// usuario del que fiarse, así que no hay nada que comprobar ni nada que
+// falsificar. Meta solo asigna al token las cuentas que su dueño eligió
+// compartir en la pantalla de autorización. Por eso se borraron
+// `resolverCuentaPorUsuario` y `puedeLeerCuenta`, y con ellas la necesidad
+// del token de Libbook para conectar a nadie.
+export async function cuentaDelToken(token: string): Promise<CuentaInstagram[]> {
+  const datos = await pedir<{ data?: Array<{ id?: string; username?: string }> }>(
+    'me/assigned_instagram_accounts',
+    token,
+    'id,username'
+  )
 
-  const paginas = await pedir<{
-    data?: Array<{ instagram_business_account?: { id: string; username: string } }>
-  }>('me/accounts', token, 'instagram_business_account{id,username}')
-
-  const cuenta = paginas.data?.find((p) => p.instagram_business_account)?.instagram_business_account
-  if (!cuenta) {
-    throw new Error('No hemos podido identificar tu cuenta de Instagram')
-  }
-  return { igUserId: cuenta.id, username: cuenta.username }
+  return (datos.data ?? [])
+    .filter((c): c is { id: string; username?: string } => !!c.id)
+    .map((c) => ({ igUserId: c.id, username: c.username ?? '' }))
 }
 
-// Las publicaciones de una cuenta, de la más reciente hacia atrás.
-//
-// `tope` existe para no recorrer diez años de historial en la primera
-// sincronización: se traen las más recientes y, si alguien quiere más, se
-// vuelve a sincronizar. Cada página son 50, que es lo que Meta sirve cómodo.
 export async function listarMedias(
   igUserId: string,
   token: string,

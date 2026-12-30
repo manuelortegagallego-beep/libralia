@@ -42,6 +42,8 @@ type Propuesta = {
 };
 
 const ERRORES: Record<string, string> = {
+  "sin-cuenta":
+    "No has compartido ninguna cuenta de Instagram. Vuelve a intentarlo y marca tu cuenta en la pantalla de Instagram. Tiene que ser profesional (de creador o de empresa).",
   cancelado: "No se ha conectado nada: cancelaste en Instagram.",
   estado: "Ese enlace no era válido. Vuelve a intentarlo desde aquí.",
   "ya-vinculada": "Esa cuenta de Instagram ya está vinculada a otra cuenta de Libbook.",
@@ -138,6 +140,14 @@ async function Contenido({
           <p className="text-[13px] text-[#6B7280]">
             Conectado como{" "}
             <strong className="font-semibold text-[#2B2440]">@{conectadoComo}</strong>.
+          </p>
+          {/* La salida para quien compartió más de una cuenta: el callback se
+              queda con la primera, así que hay que decir cuál y cómo
+              cambiarla. Sin esta línea, elegir mal no tendría arreglo
+              visible. */}
+          <p className="text-[12px] leading-[18px] text-[#6B7280]">
+            ¿No es esa la cuenta que querías? Desconecta y vuelve a conectar
+            marcando solo esa en la pantalla de Instagram.
           </p>
           <BotonSincronizar />
           <form action={desconectarInstagram}>
