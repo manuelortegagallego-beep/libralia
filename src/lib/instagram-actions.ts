@@ -96,7 +96,9 @@ export async function sincronizarAhora(): Promise<EstadoSync> {
   if (!user) redirect("/login");
 
   const r = await sincronizarInstagram(user.id);
-  revalidatePath("/instagram");
+  // La cola se revisa en /revisar desde el 30-12-2026, no aquí.
+  revalidatePath("/revisar");
+  revalidatePath("/");
 
   if (r.error === "sin-conexion") return { error: "Antes hay que conectar tu cuenta de Instagram." };
   if (r.error) {
@@ -112,10 +114,10 @@ export async function sincronizarAhora(): Promise<EstadoSync> {
   };
 }
 
-// Descartar va por la función de la base, no por un update: `instagram_posts`
+// Descartar va por la función de la base, no por un update: `fichas_propuestas`
 // no tiene política de UPDATE a propósito, porque una política decide qué
 // FILAS y no qué columnas (§4.20) y con una se podría reescribir el texto ya
-// leído. `instagram_descartar` escribe una sola columna y solo sobre lo
+// leído. `ficha_descartar` escribe una sola columna y solo sobre lo
 // propio.
 export async function descartarPublicacion(formData: FormData) {
   const id = String(formData.get("id") ?? "");
@@ -125,8 +127,9 @@ export async function descartarPublicacion(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  await supabase.rpc("instagram_descartar", { p_id: id });
-  revalidatePath("/instagram");
+  await supabase.rpc("ficha_descartar", { p_id: id });
+  revalidatePath("/revisar");
+  revalidatePath("/");
 }
 
 // Pasar de una publicación al formulario de "Leído" de siempre.
@@ -149,18 +152,18 @@ export async function prepararImportacion(formData: FormData) {
   if (!user) redirect("/login");
 
   const { data: post } = await supabase
-    .from("instagram_posts")
+    .from("fichas_propuestas")
     .select("id, extraido, work_id")
     .eq("id", id)
     .maybeSingle<{ id: string; extraido: { titulo?: string; autor?: string } | null; work_id: string | null }>();
 
-  if (!post) redirect("/instagram?error=no-encontrada");
+  if (!post) redirect("/revisar?error=no-encontrada");
 
   let workId = post.work_id;
 
   if (!workId) {
     const titulo = post.extraido?.titulo?.trim();
-    if (!titulo) redirect(`/instagram?error=sin-titulo&id=${id}`);
+    if (!titulo) redirect(`/revisar?error=sin-titulo#f-${id}`);
 
     const autor = post.extraido?.autor?.trim() ?? "";
     const candidatos = await buscarPorTituloEnGoogleBooks(`${titulo} ${autor}`.trim(), 1);
@@ -182,10 +185,10 @@ export async function prepararImportacion(formData: FormData) {
   // publicación no se pierde: queda con estado 'importado' y su enlace.
   const admin = createAdminClient();
   await admin
-    .from("instagram_posts")
+    .from("fichas_propuestas")
     .update({ estado: "importado", work_id: workId, updated_at: new Date().toISOString() })
     .eq("id", id)
     .eq("user_id", user.id);
 
-  redirect(`/libros/${workId}/leido?ig=${id}&volver=${encodeURIComponent("/instagram")}`);
+  redirect(`/libros/${workId}/leido?ig=${id}&volver=${encodeURIComponent("/revisar")}`);
 }

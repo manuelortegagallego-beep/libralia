@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(160);
+select plan(164);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -2124,7 +2124,7 @@ insert into public.instagram_connections (user_id, ig_user_id, username, access_
   ('00000000-0000-0000-0000-00000000000a', 'ig-alice', 'alice_ig', 'token-de-alice'),
   ('00000000-0000-0000-0000-00000000000b', 'ig-bob',   'bob_ig',   'token-de-bob');
 
-insert into public.instagram_posts (id, user_id, ig_media_id, ig_username, origen, caption) values
+insert into public.fichas_propuestas (id, user_id, ig_media_id, ig_username, origen, caption) values
   ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a',
    'media-1', 'alice_ig', 'importacion', 'Resena de Alice'),
   ('e0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000b',
@@ -2157,7 +2157,7 @@ select is(
 -- 156. Cada uno ve sus propias publicaciones encoladas.
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
-do $$ begin perform set_config('test.n', (select count(*)::text from public.instagram_posts), true); end $$;
+do $$ begin perform set_config('test.n', (select count(*)::text from public.fichas_propuestas), true); end $$;
 reset role;
 select is(current_setting('test.n'), '1',
   '156. Alice ve su publicacion encolada, y solo la suya');
@@ -2167,7 +2167,7 @@ select is(current_setting('test.n'), '1',
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
 do $$ begin perform set_config('test.n',
-  (select count(*)::text from public.instagram_posts
+  (select count(*)::text from public.fichas_propuestas
     where id = 'e0000000-0000-0000-0000-000000000002'), true); end $$;
 reset role;
 select is(current_setting('test.n'), '0',
@@ -2180,7 +2180,7 @@ set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
 do $$ begin
   begin
-    insert into public.instagram_posts (user_id, ig_media_id, ig_username, origen)
+    insert into public.fichas_propuestas (user_id, ig_media_id, ig_username, origen)
     values ('00000000-0000-0000-0000-00000000000a', 'media-falsa', 'alice_ig', 'importacion');
     perform set_config('test.err', 'none', true);
   exception when others then
@@ -2196,12 +2196,12 @@ select is(current_setting('test.err'), 'denegado',
 -- `where user_id = auth.uid()`, y por eso hay que probarlo.
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
-do $$ begin perform public.instagram_descartar('e0000000-0000-0000-0000-000000000002'); end $$;
+do $$ begin perform public.ficha_descartar('e0000000-0000-0000-0000-000000000002'); end $$;
 reset role;
 select is(
-  (select estado from public.instagram_posts where id = 'e0000000-0000-0000-0000-000000000002'),
+  (select estado from public.fichas_propuestas where id = 'e0000000-0000-0000-0000-000000000002'),
   'pendiente',
-  '159. instagram_descartar no toca la publicacion de otro'
+  '159. ficha_descartar no toca la publicacion de otro'
 );
 
 -- 160. La cuenta vinculada es INMUTABLE desde la aplicacion. Sin el trigger,
@@ -2221,6 +2221,71 @@ select is(
   null,
   '160. profiles.instagram_username no se puede escribir desde la aplicacion'
 );
+
+
+-- 161-164. La cola deja de ser "de Instagram" (30-12-2026,
+-- 20270106000000_fichas_propuestas.sql). Una ficha puede venir ahora de un
+-- texto que la persona escribio o dicto, y se puede CORREGIR antes de
+-- aprobarla. Ninguna politica cambia: lo que se prueba aqui son las tres
+-- funciones `security definer`, que se saltan RLS y por tanto solo las acota
+-- su propio `where user_id = auth.uid()`.
+
+-- Dos fichas dictadas, sin `ig_media_id`. Que quepan las dos ya prueba algo:
+-- el `unique (user_id, ig_media_id)` sigue en pie y no estorba, porque en
+-- PostgreSQL dos NULL no chocan.
+insert into public.fichas_propuestas (id, user_id, origen, texto_original, estado, extraido) values
+  ('e0000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-00000000000a',
+   'dictado', 'he leido el quijote, le doy 4 estrellas', 'pendiente',
+   '{"esResena":true,"titulo":"El Quijote","autor":"Cervantes","valoracion":4}'::jsonb),
+  ('e0000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-00000000000a',
+   'dictado', 'otro libro cualquiera', 'descartado', null);
+
+-- 161. Editar vale sobre lo propio.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform public.ficha_editar('e0000000-0000-0000-0000-000000000003',
+  'Don Quijote de la Mancha', 'Miguel de Cervantes', 4.5, 'Me gusto mucho'); end $$;
+reset role;
+select is(
+  (select extraido->>'titulo' from public.fichas_propuestas
+    where id = 'e0000000-0000-0000-0000-000000000003'),
+  'Don Quijote de la Mancha',
+  '161. ficha_editar corrige la propuesta propia');
+
+-- 162. Y NO toca el texto original. Es la prueba de donde salio la ficha: si
+-- se pudiera reescribir, un error del modelo se convertiria en un recuerdo
+-- falso y no habria forma de ver que paso.
+select is(
+  (select texto_original from public.fichas_propuestas
+    where id = 'e0000000-0000-0000-0000-000000000003'),
+  'he leido el quijote, le doy 4 estrellas',
+  '162. ficha_editar no reescribe el texto que leyo el modelo');
+
+-- 163. Editar NO vale sobre lo ajeno. La funcion es security definer, asi
+-- que RLS no la frena: lo unico que la acota es su propio where.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform public.ficha_editar('e0000000-0000-0000-0000-000000000002',
+  'Titulo colado', 'Autor colado', 1, 'texto colado'); end $$;
+reset role;
+select is(
+  (select caption from public.fichas_propuestas
+    where id = 'e0000000-0000-0000-0000-000000000002'),
+  'Resena de Bob',
+  '163. ficha_editar no toca la ficha de otro');
+
+-- 164. Recuperar lo descartado, que hasta hoy no se podia desde la
+-- aplicacion: una ficha descartada por error se perdia para siempre.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform public.ficha_recuperar('e0000000-0000-0000-0000-000000000004'); end $$;
+reset role;
+select is(
+  (select estado from public.fichas_propuestas
+    where id = 'e0000000-0000-0000-0000-000000000004'),
+  'pendiente',
+  '164. ficha_recuperar devuelve a pendiente lo propio descartado');
+
 
 select * from finish();
 rollback;

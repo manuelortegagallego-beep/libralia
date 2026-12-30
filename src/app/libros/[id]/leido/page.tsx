@@ -67,15 +67,35 @@ async function Contenido({
   // La propuesta que un modelo saco de una publicacion de Instagram, si se
   // llega desde ahi. Es PROPUESTA y por eso solo rellena campos editables
   // (§6): quien decide que se guarda sigue siendo quien lo lee.
-  let propuesta: { valoracion?: number | null; resena?: string | null } | null = null;
+  type Extraido = {
+    valoracion?: number | null;
+    resena?: string | null;
+    anio?: number | null;
+  };
+  let propuesta: Extraido | null = null;
   if (ig) {
     const { data } = await supabase
-      .from("instagram_posts")
+      .from("fichas_propuestas")
       .select("extraido")
       .eq("id", ig)
-      .maybeSingle<{ extraido: { valoracion?: number | null; resena?: string | null } | null }>();
+      .maybeSingle<{ extraido: Extraido | null }>();
     propuesta = data?.extraido ?? null;
   }
+
+  // El año que dijo quien contó la lectura ("lo leí en el 2024") NO se
+  // convierte en fecha a escondidas: `finished_on` es una fecha y un año no
+  // lo es (§5.7 — una fecha inventada ensucia las estadísticas por año). Se
+  // propone el 31 de diciembre de ese año CON EL DÍA A LA VISTA y el
+  // interruptor encendido, para que se vea y se pueda quitar. Si el año es
+  // el corriente se propone hoy, porque el campo no admite el futuro.
+  const hoy = new Date().toISOString().slice(0, 10);
+  const anio = propuesta?.anio ?? null;
+  const fechaInicial =
+    anio && anio >= 1000
+      ? `${anio}-12-31` > hoy
+        ? hoy
+        : `${anio}-12-31`
+      : null;
 
   const { data: userBook } = await supabase
     .from("user_books")
@@ -145,7 +165,7 @@ async function Contenido({
             .sort((a, b) => a.position - b.position)[0]?.persons?.name ?? null
         }
         maxVisibilidad={maxVisibilidad}
-        hoy={new Date().toISOString().slice(0, 10)}
+        hoy={hoy}
         avisarFuente={de}
         avisarEvento={ev}
         volver={volverA(volver, VOLVER_POR_DEFECTO(workId))}
@@ -162,7 +182,8 @@ async function Contenido({
             ? estado
             : undefined
         }
-        conFechaPorDefecto={userBook?.reading_status === "reading"}
+        conFechaPorDefecto={userBook?.reading_status === "reading" || !!fechaInicial}
+        fechaInicial={fechaInicial}
         esRelectura={relecturaDesde !== undefined}
         relecturaDesde={relecturaDesde ?? null}
       />

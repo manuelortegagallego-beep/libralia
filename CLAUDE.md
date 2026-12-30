@@ -310,6 +310,114 @@ importar las publicaciones. Migración `20270105000000_instagram.sql`
   los permisos que sobran: `instagram_manage_messages`,
   `instagram_content_publish`, `ads_management` y `ads_read`.
 
+## 4.22 Dar de alta un libro contándolo con tus palabras (30-12-2026)
+
+Rama `instagram`, en preview, **sin tocar producción**. Se escribe —o se dicta—
+una frase y sale una ficha: *«he leído el Quijote de Cervantes, le doy 4
+estrellas, habla de cómo los tiempos cambian, lo leí en el 2024»*. Migración
+`20270106000000_fichas_propuestas.sql`. **Ninguna política cambia.**
+
+- **El problema que ataca está medido** (§8, 29-12-2026): de 20 cuentas reales,
+  **10 no han escrito nunca nada** y casi todas tienen ya un contacto aceptado.
+  El alta y la invitación funcionan; lo que no llega a pasar es **añadir el
+  primer libro**. Instagram ataca ese cuello de botella para quien ya reseña
+  allí; esto, para los demás.
+
+- **NO HAY AUDIO EN NINGUNA PARTE, y es la razón de elegir esta vía.** El
+  dictado no se construye: el teclado del móvil ya trae micrófono en iOS y en
+  Android, transcribe **en el propio teléfono** y entrega texto en cualquier
+  campo. Basta un `<textarea>` con una línea debajo que lo diga. Es el modelo
+  de WhatsApp **al dictar**, no el de mandar una nota de voz: la app nunca ve
+  el audio, no sale del aparato y no se guarda. Para Libbook es
+  indistinguible de haberlo tecleado, así que `/privacidad` **no gana ningún
+  tercero de voz** (§9). Descartadas por eso la Web Speech API (no existe en
+  Safari) y la transcripción en servidor (coste por minuto, una dependencia y
+  la voz del usuario viajando a un tercero).
+    - **Lo único que se guarda es el texto**, en `texto_original`, y se guarda
+      a propósito: es lo que permite ver de dónde salió una ficha cuando el
+      modelo se equivoca. Va en la fila del usuario, con RLS, se borra con su
+      cuenta por el `on delete cascade` y sale en «exportar mis datos».
+
+- **Se rige por §6: un LLM no es fuente de datos bibliográficos.** Lo que sale
+  es una **propuesta** que entra en la misma cola que las de Instagram, se
+  revisa, se corrige y se aprueba a mano; el libro real se resuelve después
+  contra el catálogo propio y Google Books, y **si se encuentra, gana el
+  catálogo**. Nada llega a la biblioteca de nadie sin que esa persona lo vea.
+  El **límite diario** que §6 exige son **20 al día**, contados sobre la propia
+  tabla —ni contador ni tabla nuevos— y **mirados ANTES de llamar al modelo**,
+  que es lo único que cuesta dinero.
+
+- **La cola deja de ser «de Instagram»**: `instagram_posts` → **`fichas_propuestas`**,
+  con sus cuatro objetos renombrados (constraint, índice, política y la función
+  `instagram_descartar` → `ficha_descartar`). **Se renombró ahora porque hoy
+  salía gratis**: la tabla se creó ayer, estaba vacía y vive en una rama sin
+  mezclar; dentro de un mes, no. `ig_media_id` e `ig_username` pasan a
+  **nullable** —un dictado no tiene ni publicación ni cuenta— y el `unique`
+  sigue valiendo, porque **dos NULL no chocan en Postgres** (el mismo
+  razonamiento que los índices parciales de §4.15). `origen` admite
+  **`'dictado'`**, y `caption` y `texto_original` son columnas distintas a
+  propósito: mezclarlas borraría de dónde vino cada cosa.
+    - **Sigue sin tener políticas de escritura**, igual que `notifications` y
+      `push_subscriptions`: se escribe con la clave de servicio o por funciones
+      `security definer`. Si tuviera política de insert se podría colar texto
+      en la cola de otro, o reescribir el propio **después** de que el modelo
+      lo leyera.
+
+- **`/revisar`: la lista de fichas por aprobar, y ya no vive en `/instagram`.**
+  Quien dicte un libro sin usar Instagram no puede acabar en una pantalla
+  titulada así. `/instagram` se queda con conectar, desconectar y buscar
+  reseñas, y enlaza a `/revisar`. Cada ficha dice de dónde sale —«Lo contaste
+  tú» / «De tu Instagram»— y ofrece **Añadir**, **Descartar** y, lo que hasta
+  hoy faltaba, **Corregir estos datos**.
+    - **Sin editar, un título mal extraído no tenía arreglo**: la aprobación lo
+      manda a Google Books tal cual y, si no lo encuentra, te suelta en
+      `/buscar` a empezar de cero.
+    - **Y arregla un fallo conocido de §4.21**: lo descartado no se podía
+      recuperar desde la app, y eso se llevó por delante las 45 primeras
+      publicaciones de la prueba. Hay pestaña **«Descartadas»** con un botón de
+      volver a pendiente.
+
+- **Corregir va por función `security definer`, no por política de update**, y
+  es el mismo razonamiento que «marcar leído» en §4.20: el `with check` tendría
+  que impedir que se tocaran `caption` y `texto_original` —el texto que el
+  modelo leyó, que es la prueba de dónde salió la ficha— y **eso no se puede
+  expresar en RLS: una política decide qué FILAS, no qué columnas**.
+  `ficha_editar` escribe únicamente sobre `extraido`, con `jsonb_build_object`,
+  y como `ficha_descartar` y `ficha_recuperar` filtra por `auth.uid()`. Casos
+  **161-164** de la suite, que pasa de 160 a **164** (y el número del plan, en
+  `resumir.sed`, con ella).
+
+- **La caja va dentro de `/buscar`** (§5.1: buscar y dar de alta son el mismo
+  flujo), plegada tras «O cuéntamelo con tus palabras» para no competir con la
+  búsqueda por título. **Sin `ANTHROPIC_API_KEY` no se pinta**: el extractor
+  devolvería `null` y la ficha quedaría vacía — una pantalla que promete y no
+  cumple es peor que no estar.
+
+- **El año NO se convierte en fecha a escondidas.** El extractor saca `anio`
+  («lo leí en el 2024»), pero `finished_on` es una fecha y un año no lo es
+  (§5.7: *una fecha inventada ensucia las estadísticas por año*). Se propone el
+  **31 de diciembre de ese año, con el día a la vista y el interruptor
+  encendido**, para que se vea y se pueda quitar. Si el año es el corriente se
+  propone hoy, porque el campo no admite el futuro y una fecha inválida no
+  avisa.
+
+- **El extractor es el mismo, movido**: `src/lib/instagram/extraer.ts` →
+  **`src/lib/fichas/extraer.ts`**, porque ya no es de Instagram. Dos juegos de
+  instrucciones y **un solo esquema de salida**, para que la cola y la pantalla
+  no distingan: un caption trae hashtags y emojis, una frase dictada trae
+  muletillas y números con letra. Sigue en `claude-haiku-5-5` con el
+  razonamiento apagado: esto es extracción, no criterio.
+
+- **Lo que NO se hace, y por qué.** Nada de cruzar el dictado con las
+  publicaciones de Instagram para tomar de allí la fecha o la foto: lo que se
+  reutiliza es **la maquinaria, no los datos**. Nada de varios libros en una
+  frase (descartado expresamente el 30-12-2026). Y nada de guardar sin
+  confirmar.
+
+- **PENDIENTE Y OBLIGATORIO ANTES DE ABRIR ESTO A NADIE**: `/privacidad` no
+  dice que se manda texto del usuario a Anthropic (§9). Aquí es más sensible
+  que con Instagram, porque lo dictado puede llevar lo que a uno se le ocurra.
+
 ## 5. Flujo principal de usuario
 
 1. Barra de búsqueda (título, autor o ISBN): buscar y dar de alta son el mismo flujo, no dos pantallas separadas.
@@ -458,7 +566,7 @@ importar las publicaciones. Migración `20270105000000_instagram.sql`
      - **Dónde se cae el embudo, y es un dato, no una impresión**: casi todos los que no han escrito nada **sí tienen un contacto aceptado**, o sea que se registraron y aceptaron la invitación. Lo que no llegan a hacer es **añadir el primer libro**. El alta y el enlace de invitación funcionan; el paso siguiente no.
    - Importar CSV de Goodreads: **aplazado**, no se construye todavía. Antes de hacerlo, preguntar a la gente de la beta si usa Goodreads y si le serviría; solo se retoma si hay demanda real.
 3. **Social (hecho)**: perfiles públicos, solicitudes de contacto, ver bibliotecas de contactos, bloqueos, reportes (mínimo viable, sin email, se repasan en Supabase Studio) feed (altas + lecturas, con opt-in `share_activity`), reacciones a los eventos del feed (§4.13) notificaciones (§4.15) y comentarios en los eventos de Actividad (§4.16, 15-12-2026; sustituyen al "aplazado" que figuraba aquí), con **respuestas de un nivel** desde el 20-12-2026) **mensajes directos entre contactos** (§4.20, 20-12-2026; estaban en la fase 6 como "solo si la piden") y **avisos push** de mensaje, comentario y solicitud de contacto (§4.15, 21-12-2026). **Instagram** (§4.21, 30-12-2026) está en una rama aparte, en preview: entrar con Instagram e importar las reseñas ya escritas. **"Ha cambiado su foto de perfil" como evento del feed: aplazado** (14-12-2026, decisión expresa). Pedía una tabla de eventos de perfil o una vista nueva sobre `profiles` con su matriz pgTAP, y el feed hoy solo referencia altas y lecturas; se retoma si la beta pide más movimiento en Actividad.
-4. Estadísticas, escáner de ISBN con cámara, foto con IA, normalización de géneros, reto anual.
+4. Estadísticas, escáner de ISBN con cámara, foto con IA, normalización de géneros, reto anual. **El primer trozo de esto ya está, en la rama `instagram`**: dar de alta un libro contándolo con tus palabras (§4.22, 30-12-2026), que es un LLM leyendo lo que escribe el usuario, no inventando datos bibliográficos (§6).
 5. App móvil (Expo).
 6. Crecimiento: recomendaciones y clubes. (La **mensajería** salió de aquí el 20-12-2026: está hecha, en fase 3, §4.20.)
 
@@ -577,6 +685,7 @@ Consecuencias de entonces, ya resueltas:
 - UI en español, frases en minúscula salvo la inicial, accesible (teclado, contraste, etiquetas).
 - TypeScript estricto, validación de entradas en el servidor, manejo de errores visible para el usuario.
 - Si algo del SQL o de este documento parece incorrecto, dilo en lugar de adaptarte en silencio.
+- **Antes de construir un rodeo para sortear una limitación de un proveedor externo, leer su referencia completa, no ir probando por tanteo.** Y no escribir "no se puede" cuando lo cierto es "no lo he encontrado": decir qué se ha probado y qué queda por probar. Nace del error del 30-12-2026 (§4.21): se dieron por cerradas diecisiete vías de la API de Meta y faltaba `/me/assigned_instagram_accounts`, que estaba en su referencia. Sobre esa conclusión falsa se construyó un rodeo entero —un campo que rellenar, dos funciones y una cookie— que hubo que borrar. **El rodeo es la señal de alarma**: cuando haga falta uno, el primer paso es leer el índice de endpoints del proveedor, no probar a ojo.
 
 ## 11. Decisiones pendientes (no asumir)
 

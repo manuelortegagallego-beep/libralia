@@ -177,11 +177,11 @@ async function Contenido() {
       sugerenciasParaMi(supabase, user.id),
       // Cuántas publicaciones de Instagram esperan revisión. Solo el
       // recuento (`head`), dentro del mismo Promise.all, así que no añade
-      // espera. RLS ya acota `instagram_posts` a las propias; el filtro va
+      // espera. RLS ya acota `fichas_propuestas` a las propias; el filtro va
       // igualmente, porque `user_id` es nullable y lo que no tiene dueño no
       // es de nadie.
       supabase
-        .from("instagram_posts")
+        .from("fichas_propuestas")
         .select("id", { count: "exact", head: true })
         .eq("user_id", user.id)
         .eq("estado", "pendiente"),
@@ -267,25 +267,29 @@ async function Contenido() {
           </Suspense>
         )}
 
-        {/* Instagram, para quien lo tenga conectado (30-12-2026).
-            VA AQUÍ ARRIBA Y NO AL FINAL a propósito: si hay reseñas tuyas
+        {/* Fichas por revisar (30-12-2026).
+            VA AQUÍ ARRIBA Y NO AL FINAL a propósito: si hay fichas tuyas
             esperando, eso es lo primero que quieres ver al abrir, por delante
-            de lo que estás leyendo. Y no se pinta a quien no lo tenga
-            conectado: un sitio donde ofrecerlo ya existe (Mi cuenta), y esto
-            es una tarea pendiente, no un anuncio. */}
-        {profile?.instagram_username && (
+            de lo que estás leyendo.
+
+            SE PINTA SI HAY ALGO QUE REVISAR, VENGA DE DONDE VENGA, y si no
+            hay nada solo a quien tenga Instagram conectado, que es a quien
+            le sirve el botón de buscar. A quien no tenga ni una cosa ni la
+            otra no se le enseña nada: es una tarea pendiente, no un anuncio,
+            y ofrecer el alta por texto ya lo hace Buscar. */}
+        {(porRevisar || profile?.instagram_username) && (
           <section className="flex flex-col gap-[9px] rounded-2xl bg-[#EDE7FB] px-[17px] py-[15px]">
             <h2 className="text-[15px] font-semibold text-[#2B2440]">
-              Tus reseñas de Instagram
+              {porRevisar ? "Fichas por revisar" : "Tus reseñas de Instagram"}
             </h2>
             {porRevisar ? (
               <>
                 <p className="text-[13px] leading-[19px] text-[#555064]">
-                  Tienes {porRevisar} publicación{porRevisar === 1 ? "" : "es"} esperando a
+                  Tienes {porRevisar} ficha{porRevisar === 1 ? "" : "s"} esperando a
                   que decidas si entra{porRevisar === 1 ? "" : "n"} en tu biblioteca.
                 </p>
                 <EnlaceAccion
-                  href="/instagram"
+                  href="/revisar"
                   className={`${PULSABLE} self-start rounded-full bg-[#5B3FE0] px-5 py-2 text-[13px] font-semibold text-white hover:bg-[#4B32C4]`}
                 >
                   Revisarlas
@@ -296,13 +300,13 @@ async function Contenido() {
                 <p className="text-[13px] leading-[19px] text-[#555064]">
                   Trae a Libbook lo que ya escribiste en{" "}
                   <strong className="font-semibold text-[#2B2440]">
-                    @{profile.instagram_username}
+                    @{profile!.instagram_username}
                   </strong>
                   . Nada entra en tu biblioteca sin que lo confirmes.
                 </p>
                 {/* Si encuentra algo, lleva a revisarlo; si no, se queda y lo
                     dice aquí mismo. */}
-                <BotonSincronizar irA="/instagram" />
+                <BotonSincronizar irA="/revisar" />
               </>
             )}
           </section>

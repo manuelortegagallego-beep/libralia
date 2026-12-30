@@ -1,11 +1,11 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { listarMedias } from '@/lib/instagram/api'
-import { extraerLibros, type PropuestaLibro } from '@/lib/instagram/extraer'
+import { extraerLibros, type PropuestaLibro } from '@/lib/fichas/extraer'
 
 // Traer las publicaciones de Instagram de alguien y dejarlas listas para que
 // las revise (29-12-2026).
 //
-// ESCRIBE CON LA CLAVE DE SERVICIO, y no es un atajo: `instagram_posts` no
+// ESCRIBE CON LA CLAVE DE SERVICIO, y no es un atajo: `fichas_propuestas` no
 // tiene política de INSERT a propósito (§4.1 sigue intacta, la autorización
 // está en la base). Si la tuviera, cualquiera podría meter publicaciones en
 // su cola —o inventarse el texto de una— y el modelo leería lo que le
@@ -84,7 +84,7 @@ export async function sincronizarInstagram(userId: string): Promise<ResultadoSyn
   // las devuelva otra vez. El `unique (user_id, ig_media_id)` lo impediría de
   // todos modos, pero así tampoco se gastan tokens en ellas.
   const { data: yaEstan } = await admin
-    .from('instagram_posts')
+    .from('fichas_propuestas')
     .select('ig_media_id')
     .eq('user_id', userId)
     .in('ig_media_id', conTexto.map((m) => m.id))
@@ -105,7 +105,7 @@ export async function sincronizarInstagram(userId: string): Promise<ResultadoSyn
   const desdeMedianoche = new Date()
   desdeMedianoche.setHours(0, 0, 0, 0)
   const { count: gastadasHoy } = await admin
-    .from('instagram_posts')
+    .from('fichas_propuestas')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', userId)
     .not('extraido', 'is', null)
@@ -139,7 +139,7 @@ export async function sincronizarInstagram(userId: string): Promise<ResultadoSyn
     }
   })
 
-  const { error } = await admin.from('instagram_posts').insert(filas)
+  const { error } = await admin.from('fichas_propuestas').insert(filas)
   if (error) {
     return { revisadas: medias.length, nuevas: 0, conPropuesta: 0, error: error.message }
   }

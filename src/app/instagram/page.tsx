@@ -4,14 +4,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Pantalla } from "@/components/pantalla";
 import { createClient } from "@/lib/supabase/server";
-import {
-  empezarConexionInstagram,
-  desconectarInstagram,
-  descartarPublicacion,
-  prepararImportacion,
-} from "@/lib/instagram-actions";
-import { BOTON_ACCION_LIBRO, PULSABLE } from "@/components/botones";
-import { Estrellas } from "@/components/iconos";
+import { empezarConexionInstagram, desconectarInstagram } from "@/lib/instagram-actions";
+import { PULSABLE } from "@/components/botones";
 import { BotonSincronizar } from "./botones";
 
 export const instant = false;
@@ -25,22 +19,6 @@ export const instant = false;
 // recoge lo que la aplicación hace, miente). Se enseña el texto, que es lo
 // que importa, y el enlace a la publicación original.
 
-type Publicacion = {
-  id: string;
-  caption: string | null;
-  permalink: string | null;
-  posted_at: string | null;
-  extraido: Propuesta | null;
-};
-
-type Propuesta = {
-  titulo?: string | null;
-  autor?: string | null;
-  valoracion?: number | null;
-  resena?: string | null;
-  spoilers?: boolean;
-};
-
 const ERRORES: Record<string, string> = {
   "sin-cuenta":
     "No has compartido ninguna cuenta de Instagram. Vuelve a intentarlo y marca tu cuenta en la pantalla de Instagram. Tiene que ser profesional (de creador o de empresa).",
@@ -50,8 +28,6 @@ const ERRORES: Record<string, string> = {
   guardar: "No hemos podido guardar la conexión. Inténtalo de nuevo.",
   conexion: "Instagram no nos ha dejado conectar. Inténtalo de nuevo.",
   "sin-configurar": "La conexión con Instagram todavía no está configurada.",
-  "sin-titulo": "De esa publicación no hemos sacado ningún título. Búscalo tú.",
-  "no-encontrada": "Esa publicación ya no está.",
 };
 
 export default async function InstagramPage({
@@ -92,14 +68,6 @@ async function Contenido({
     .select("instagram_username")
     .eq("id", user.id)
     .maybeSingle<{ instagram_username: string | null }>();
-
-  const { data: publicaciones } = await supabase
-    .from("instagram_posts")
-    .select("id, caption, permalink, posted_at, extraido")
-    .eq("estado", "pendiente")
-    .order("posted_at", { ascending: false })
-    .limit(50)
-    .returns<Publicacion[]>();
 
   const conectadoComo = perfil?.instagram_username ?? null;
 
@@ -161,89 +129,20 @@ async function Contenido({
         </section>
       )}
 
-      {conectadoComo && (publicaciones?.length ?? 0) === 0 && (
-        <p className="text-[13px] text-[#6B7280]">
-          No hay publicaciones por revisar.
+      {/* La cola se revisa en /revisar, no aquí: desde el 30-12-2026
+          recibe también fichas que la persona cuenta con sus palabras, y
+          quien no use Instagram no puede acabar en una pantalla titulada
+          así. */}
+      {conectadoComo && (
+        <p className="text-[13px] leading-[20px] text-[#6B7280]">
+          Lo que traigamos se revisa en{" "}
+          <Link href="/revisar" className="text-[#5B3FE0] hover:underline">
+            Por revisar
+          </Link>
+          : ahí decides qué entra en tu biblioteca y puedes corregir los datos
+          antes de guardarlos.
         </p>
-      )}
-
-      {(publicaciones?.length ?? 0) > 0 && (
-        <ul className="flex flex-col gap-3">
-          {publicaciones!.map((p) => (
-            <Tarjeta key={p.id} p={p} />
-          ))}
-        </ul>
       )}
     </div>
-  );
-}
-
-function Tarjeta({ p }: { p: Publicacion }) {
-  const propuesta = p.extraido;
-  const fecha = p.posted_at
-    ? new Date(p.posted_at).toLocaleDateString("es-ES", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : null;
-
-  // El texto se recorta: una reseña de Instagram puede ser larguísima y aquí
-  // solo hay que reconocerla. Entera se lee en el formulario, donde además se
-  // puede corregir antes de guardarla.
-  const texto = (propuesta?.resena ?? p.caption ?? "").slice(0, 300);
-
-  return (
-    <li className="flex flex-col gap-2 rounded-2xl border border-[#F3F4F6] p-[14px]">
-      <div className="flex flex-col gap-[2px]">
-        <p className="text-[14px] font-bold leading-[18px] text-[#2B2440]">
-          {propuesta?.titulo ?? "Sin título reconocido"}
-        </p>
-        {propuesta?.autor && (
-          <p className="text-[12px] leading-[16px] text-[#6B7280]">{propuesta.autor}</p>
-        )}
-      </div>
-
-      {typeof propuesta?.valoracion === "number" && (
-        <Estrellas valor={propuesta.valoracion} etiqueta={false} />
-      )}
-
-      <p className="text-[13px] leading-[20px] text-[#555064]">
-        {texto}
-        {texto.length === 300 && "…"}
-      </p>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <form action={prepararImportacion}>
-          <input type="hidden" name="id" value={p.id} />
-          <button type="submit" className={`${BOTON_ACCION_LIBRO} ${PULSABLE}`}>
-            Añadir a mi biblioteca
-          </button>
-        </form>
-
-        <form action={descartarPublicacion}>
-          <input type="hidden" name="id" value={p.id} />
-          <button
-            type="submit"
-            className="text-[12px] text-[#6B7280] underline hover:text-[#2B2440]"
-          >
-            Descartar
-          </button>
-        </form>
-
-        {p.permalink && (
-          <Link
-            href={p.permalink}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="ml-auto text-[12px] text-[#6B7280] underline hover:text-[#2B2440]"
-          >
-            Ver en Instagram
-          </Link>
-        )}
-      </div>
-
-      {fecha && <p className="text-[11px] text-[#6B7280]">Publicado el {fecha}</p>}
-    </li>
   );
 }

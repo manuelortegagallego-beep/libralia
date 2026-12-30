@@ -16,6 +16,7 @@ import { CamposCatalogo } from "@/components/campos-catalogo";
 import { misLibrosPorTitulo, type LibroMio } from "@/lib/duplicados";
 import { normalizarTitulo } from "@/lib/sugerencias";
 import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
+import { ContarLectura } from "./contar-lectura";
 import { IconoBuscar } from "@/components/iconos";
 import { IrAlAncla } from "@/components/ir-al-ancla";
 import { RejillaLibros } from "@/components/tarjeta-libro";
@@ -186,6 +187,11 @@ async function Resultados({ searchParams }: Props) {
           Buscar
         </button>
       </form>
+
+      {/* Sin clave de Anthropic no se pinta: el extractor devolvería null y
+          la ficha saldría vacía. Una pantalla que promete y no cumple es peor
+          que no estar. */}
+      {process.env.ANTHROPIC_API_KEY && <ContarLectura />}
 
       {q.length > 0 && (
         <p className="flex flex-wrap items-center gap-2 text-[11px] leading-[14px] text-[#6B7280]">

@@ -38,6 +38,7 @@ export function LeidoForm({
   camposOcultos,
   alCancelar,
   estadoInicial = "leido",
+  fechaInicial = null,
   // Prellenado desde una resena de Instagram (29-12-2026). Son propuestas de
   // un modelo, asi que llegan como valor INICIAL de un campo editable y
   // nunca como dato guardado: §6 dice que un LLM no es fuente de datos
@@ -70,6 +71,11 @@ export function LeidoForm({
   // ahí lo acabas de terminar, así que la fecha se sabe. Desde los demás
   // sitios se sigue guardando sin fecha salvo que se diga lo contrario.
   conFechaPorDefecto?: boolean;
+  // Una fecha propuesta, cuando se llega desde una ficha en la que la persona
+  // dijo el año ("lo leí en el 2024"). NO se guarda a escondidas: llega con
+  // el interruptor encendido y el día A LA VISTA, porque el día es inventado
+  // —un año no es una fecha (§5.7)— y tiene que poder corregirse o quitarse.
+  fechaInicial?: string | null;
   // Este libro ya tiene una lectura terminada, así que lo que se guarde aquí
   // será una lectura MÁS, no una corrección de la anterior. Hay que decirlo:
   // el formulario es el mismo y no se distinguía de marcar el libro por
@@ -208,7 +214,7 @@ export function LeidoForm({
               name="finished_on"
               type="date"
               max={hoy}
-              defaultValue={hoy}
+              defaultValue={fechaInicial ?? hoy}
               className={CAMPO}
             />
           </div>
