@@ -38,6 +38,12 @@ export function LeidoForm({
   camposOcultos,
   alCancelar,
   estadoInicial = "leido",
+  // Prellenado desde una resena de Instagram (29-12-2026). Son propuestas de
+  // un modelo, asi que llegan como valor INICIAL de un campo editable y
+  // nunca como dato guardado: §6 dice que un LLM no es fuente de datos
+  // bibliograficos, y aqui quien decide sigue siendo quien lo lee.
+  valoracionInicial = 0,
+  resenaInicial = "",
 }: {
   // La acción ya viene atada a su obra. Se recibe de fuera porque este mismo
   // formulario lo usan dos sitios: la pantalla /libros/[id]/leido, donde el
@@ -83,6 +89,8 @@ export function LeidoForm({
   // De qué estado parte. "Leído" salvo que la búsqueda viniera con destino
   // (`/buscar?estado=pendiente`), que es lo que eligió el usuario antes.
   estadoInicial?: Estado;
+  valoracionInicial?: number;
+  resenaInicial?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   // Un libro se guarda SIN fecha de fin: mucha gente no se acuerda de cuándo
@@ -215,7 +223,7 @@ export function LeidoForm({
         <legend className="text-[15px] font-bold leading-[19px] text-[#2B2440]">
           Tu valoración
         </legend>
-        <SelectorEstrellas name="rating" />
+        <SelectorEstrellas name="rating" valorInicial={valoracionInicial} />
       </fieldset>
 
       <div className="flex flex-col gap-[5px]">
@@ -229,6 +237,7 @@ export function LeidoForm({
           maxLength={10000}
           placeholder="Qué te ha parecido (opcional)"
           className={CAMPO}
+          defaultValue={resenaInicial}
         />
         <label className="flex items-center gap-2 text-[11px] text-[#6B7280]">
           <input type="checkbox" name="contains_spoilers" />

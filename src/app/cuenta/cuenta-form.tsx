@@ -50,6 +50,23 @@ export function CuentaForm({ username, email }: { username: string; email: strin
           orden de la pantalla es el orden en que hay que hacer las cosas. */}
       <AvisosPush />
 
+      {/* Debajo de los avisos y antes de exportar: es lo que trae datos a la
+          cuenta, no un ajuste de la cuenta. La pantalla explica lo que hace
+          antes de pedir nada; aquí solo se entra. */}
+      <section className="flex flex-col gap-2 border-t border-gray-100 pt-6">
+        <h2 className="text-lg font-medium text-[#2B2440]">Instagram</h2>
+        <p className="text-sm text-gray-600">
+          Si reseñas libros en Instagram, conecta tu cuenta y Libbook te propondrá
+          las fichas a partir de lo que ya escribiste. Tú decides cuáles guardas.
+        </p>
+        <Link
+          href="/instagram"
+          className="self-start rounded-full border border-gray-200 px-4 py-2 font-medium text-[#2B2440] hover:bg-gray-50"
+        >
+          Conectar Instagram
+        </Link>
+      </section>
+
       <section className="flex flex-col gap-2 border-t border-gray-100 pt-6">
         <h2 className="text-lg font-medium text-[#2B2440]">Exportar mis datos</h2>
         <p className="text-sm text-gray-600">

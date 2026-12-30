@@ -1,0 +1,185 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { origenPublico } from "@/lib/origen";
+import { sincronizarInstagram } from "@/lib/instagram/importar";
+import { buscarPorTituloEnGoogleBooks } from "@/lib/catalogo/google-books";
+import { buscarObraExistente, guardarLibroDeCatalogo } from "@/lib/catalogo-alta";
+import { COOKIE_ESTADO, type EstadoSync } from "@/lib/instagram/constantes";
+
+// Conectar Instagram con Libbook, y traerse lo que uno ya escribió allí.
+//
+// QUÉ EXPONE CADA ACCIÓN, que es lo que hay que mirar en todo lo que se
+// exporta desde aquí: ninguna devuelve el token, ninguna acepta un
+// identificador de usuario por parámetro —se usa siempre el de la sesión— y
+// ninguna crea un libro por su cuenta. El alta la sigue haciendo
+// `registrarLectura()`, la de siempre, con la visibilidad por defecto del
+// perfil (§4.4).
+
+const RUTA_CALLBACK = "/auth/instagram/callback";
+
+// La URL a la que se manda a alguien para que autorice.
+//
+// EL `state` NO ES DECORATIVO: sin él, cualquiera podría hacer que una
+// persona con sesión abierta en Libbook aterrizara en nuestro callback con
+// un código ajeno y acabara con la cuenta de Instagram de otro vinculada a
+// la suya. Se guarda en una cookie httpOnly y el callback comprueba que
+// coincide.
+export async function empezarConexionInstagram() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const appId = process.env.INSTAGRAM_APP_ID;
+  const configId = process.env.INSTAGRAM_CONFIG_ID;
+  if (!appId || !configId) redirect("/instagram?error=sin-configurar");
+
+  const estado = crypto.randomUUID();
+  const galletas = await cookies();
+  galletas.set(COOKIE_ESTADO, estado, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 60 * 15,
+    path: "/",
+  });
+
+  const origen = await origenPublico();
+  const url = new URL("https://www.facebook.com/dialog/oauth");
+  url.searchParams.set("client_id", appId);
+  url.searchParams.set("config_id", configId);
+  url.searchParams.set("redirect_uri", `${origen}${RUTA_CALLBACK}`);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("override_default_response_type", "true");
+  url.searchParams.set("state", estado);
+
+  redirect(url.toString());
+}
+
+// Desconectar. Se borra el token y la vinculación del perfil, pero NO las
+// publicaciones ya revisadas: son suyas, y los libros que haya añadido a su
+// biblioteca no tienen por qué irse con esto.
+export async function desconectarInstagram() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const admin = createAdminClient();
+  await admin.from("instagram_connections").delete().eq("user_id", user.id);
+  await admin
+    .from("profiles")
+    .update({ instagram_username: null, instagram_user_id: null, instagram_verified_at: null })
+    .eq("id", user.id);
+
+  revalidatePath("/instagram");
+  revalidatePath("/cuenta");
+}
+
+export async function sincronizarAhora(): Promise<EstadoSync> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const r = await sincronizarInstagram(user.id);
+  revalidatePath("/instagram");
+
+  if (r.error === "sin-conexion") return { error: "Antes hay que conectar tu cuenta de Instagram." };
+  if (r.error) {
+    return {
+      error:
+        "Instagram no nos ha dejado leer tus publicaciones. Puede que la conexión haya caducado: desconecta y vuelve a conectar.",
+    };
+  }
+  if (r.nuevas === 0) return { ok: "No hay publicaciones nuevas que revisar." };
+  return {
+    ok: `${r.nuevas} publicación${r.nuevas === 1 ? "" : "es"} nueva${r.nuevas === 1 ? "" : "s"} por revisar.`,
+  };
+}
+
+// Descartar va por la función de la base, no por un update: `instagram_posts`
+// no tiene política de UPDATE a propósito, porque una política decide qué
+// FILAS y no qué columnas (§4.20) y con una se podría reescribir el texto ya
+// leído. `instagram_descartar` escribe una sola columna y solo sobre lo
+// propio.
+export async function descartarPublicacion(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  await supabase.rpc("instagram_descartar", { p_id: id });
+  revalidatePath("/instagram");
+}
+
+// Pasar de una publicación al formulario de "Leído" de siempre.
+//
+// NO CREA LA LECTURA, y eso es deliberado: resuelve de qué libro se trata y
+// manda al formulario normal, donde la persona ve lo que el modelo propuso,
+// lo corrige si hace falta y decide la visibilidad. §6 dice que un LLM no es
+// fuente de datos bibliográficos; esto es exactamente eso llevado a la
+// pantalla.
+//
+// EL TEXTO NO VIAJA POR LA URL, solo el identificador de la publicación: es
+// la misma regla que "Enviar a un contacto" (§12), y la pantalla de destino
+// lo lee de la base con el cliente del usuario, que RLS ya acota a lo suyo.
+export async function prepararImportacion(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { data: post } = await supabase
+    .from("instagram_posts")
+    .select("id, extraido, work_id")
+    .eq("id", id)
+    .maybeSingle<{ id: string; extraido: { titulo?: string; autor?: string } | null; work_id: string | null }>();
+
+  if (!post) redirect("/instagram?error=no-encontrada");
+
+  let workId = post.work_id;
+
+  if (!workId) {
+    const titulo = post.extraido?.titulo?.trim();
+    if (!titulo) redirect(`/instagram?error=sin-titulo&id=${id}`);
+
+    const autor = post.extraido?.autor?.trim() ?? "";
+    const candidatos = await buscarPorTituloEnGoogleBooks(`${titulo} ${autor}`.trim(), 1);
+    const libro = candidatos[0];
+    if (!libro) redirect(`/buscar?q=${encodeURIComponent(`${titulo} ${autor}`.trim())}`);
+
+    // El catálogo manda sobre el modelo: si la obra ya existe, se usa esa.
+    workId = (await buscarObraExistente(libro)) ?? (await guardarLibroDeCatalogo(user.id, libro));
+    if (!workId) redirect(`/buscar?q=${encodeURIComponent(titulo)}`);
+  }
+
+  // Se marca al resolver, no al guardar la lectura.
+  //
+  // RESTO CONOCIDO, dicho en voz alta: si la persona abre el formulario y
+  // cancela, la publicación queda fuera de la lista de pendientes sin haber
+  // creado ningún libro. Marcarla en el momento justo obligaría a tocar
+  // `registrarLectura`, que es el corazón de la aplicación y se usa desde
+  // siete sitios; no se hizo de madrugada y sin poder probarlo. La
+  // publicación no se pierde: queda con estado 'importado' y su enlace.
+  const admin = createAdminClient();
+  await admin
+    .from("instagram_posts")
+    .update({ estado: "importado", work_id: workId, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("user_id", user.id);
+
+  redirect(`/libros/${workId}/leido?ig=${id}&volver=${encodeURIComponent("/instagram")}`);
+}

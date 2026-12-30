@@ -22,7 +22,7 @@ type Props = {
   // dicen de qué evento viene, para avisar a quien lo publicó.
   // `volver` dice a qué pantalla regresar al guardar o cancelar; se valida
   // antes de usarlo porque viene de la URL (volver.ts).
-  searchParams: Promise<{ de?: string; ev?: string; volver?: string; estado?: string }>;
+  searchParams: Promise<{ de?: string; ev?: string; volver?: string; estado?: string; ig?: string }>;
 };
 
 export default async function LeidoPage({ params, searchParams }: Props) {
@@ -41,10 +41,10 @@ async function Contenido({
   searchParams,
 }: {
   workId: string;
-  searchParams: Promise<{ de?: string; ev?: string; volver?: string; estado?: string }>;
+  searchParams: Promise<{ de?: string; ev?: string; volver?: string; estado?: string; ig?: string }>;
 }) {
   await connection();
-  const { de, ev, volver, estado } = await searchParams;
+  const { de, ev, volver, estado, ig } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -63,6 +63,19 @@ async function Contenido({
     .single<Obra>();
 
   if (!work) notFound();
+
+  // La propuesta que un modelo saco de una publicacion de Instagram, si se
+  // llega desde ahi. Es PROPUESTA y por eso solo rellena campos editables
+  // (§6): quien decide que se guarda sigue siendo quien lo lee.
+  let propuesta: { valoracion?: number | null; resena?: string | null } | null = null;
+  if (ig) {
+    const { data } = await supabase
+      .from("instagram_posts")
+      .select("extraido")
+      .eq("id", ig)
+      .maybeSingle<{ extraido: { valoracion?: number | null; resena?: string | null } | null }>();
+    propuesta = data?.extraido ?? null;
+  }
 
   const { data: userBook } = await supabase
     .from("user_books")
@@ -115,6 +128,12 @@ async function Contenido({
     <>
       <LeidoForm
         action={registrarLectura.bind(null, workId)}
+        // Prellenado desde una resena de Instagram (29-12-2026). Por la URL
+        // viaja SOLO el identificador, nunca el texto: es la misma regla que
+        // "Enviar a un contacto" (§12). El texto se lee aqui, con el cliente
+        // del usuario, que RLS ya acota a lo suyo.
+        valoracionInicial={propuesta?.valoracion ?? 0}
+        resenaInicial={propuesta?.resena ?? ""}
         // La cabecera la pinta el formulario porque el rótulo sigue al
         // selector de estado: elegir "Pendiente" y seguir leyendo "Marcar
         // como leído" encima era contradictorio.
