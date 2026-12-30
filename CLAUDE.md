@@ -306,9 +306,42 @@ importar las publicaciones. Migración `20270105000000_instagram.sql`
 
 - **Los textos legales ya lo recogen** (30-12-2026, §9): `/privacidad`,
   `/cookies` y `/terminos` cuentan el login, la conexión, lo que se guarda de
-  cada publicación y la cookie `libbook_ig_estado`. **Queda pendiente** quitar,
-  antes del App Review, los permisos que sobran: `instagram_manage_messages`,
-  `instagram_content_publish`, `ads_management` y `ads_read`.
+  cada publicación y la cookie `libbook_ig_estado`.
+
+- **LOS PERMISOS QUE SOBRAN SON OCHO MENOS UNO, Y ESTÁN EN DOS SITIOS DISTINTOS
+  DEL PANEL** (30-12-2026, medido con `debug_token`, no deducido). Esta ficha
+  los daba por una sola lista y **eso era inexacto**:
+    - **El código vivo llama a DOS endpoints y a ninguno más**:
+      `/me/assigned_instagram_accounts?fields=id,username` y
+      `/{ig_user_id}/media?fields=id,caption,media_url,permalink,timestamp,media_type`.
+      Los dos son **lectura de perfil y de publicaciones**, que es exactamente
+      lo que cubre `instagram_basic` («allows your app to read an Instagram
+      account profile's info and media», en la referencia de permisos de Meta).
+      **Ninguno de los `manage_*` interviene**, comprobado en esa referencia.
+    - **En la configuración de inicio de sesión** (`1171562639015063`, la que
+      define lo que se le pide a cada persona que conecta su cuenta) hay
+      cuatro: `instagram_basic`, `instagram_manage_messages`,
+      `instagram_manage_insights` e `instagram_manage_comments`. **Sobran los
+      tres últimos.** Y «Cuenta publicitaria (opcional)» sobra como activo
+      comercial.
+    - **En el token de usuario del sistema** (`INSTAGRAM_ACCESS_TOKEN`) hay
+      **ocho**: los cuatro de arriba más `ads_management`, `ads_read`,
+      `instagram_content_publish` y `public_profile`. Esos tres primeros **no
+      salen en la pantalla de la configuración**, que es por lo que parecía que
+      ya se habían quitado. No se habían quitado: están en otro sitio.
+    - **Y ese token ya no lo usa NADIE.** Era el de `@libbook_app`, y se quedó
+      huérfano al borrar el rodeo del `@usuario` (arriba): ninguna línea de
+      `src/` lee `INSTAGRAM_ACCESS_TOKEN` ni `INSTAGRAM_TOKEN_LOLO`. Sigue en
+      `.env.local` y en las variables de Preview de Vercel, **no caduca nunca**
+      (`expires_at: 0`) y lleva `ads_management`. Hay que **revocarlo y borrar
+      la variable**, que importa más que la lista de permisos: un permiso de
+      más se pide en una pantalla, un token eterno ya está emitido.
+    - **Quitar `instagram_manage_comments` mata la vía del webhook**, que es
+      código escrito y hoy inactivo (`comentarioMencionado` en
+      `src/lib/instagram/api.ts`, que no la llama nadie, y
+      `/api/instagram/webhook`). Se acepta: el webhook no entrega nada hasta
+      que la app esté publicada, y volver a pedir el permiso más adelante es
+      otro App Review. Queda dicho para que nadie lo descubra por sorpresa.
 
 ## 4.22 Dar de alta un libro contándolo con tus palabras (30-12-2026)
 
