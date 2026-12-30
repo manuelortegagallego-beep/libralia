@@ -49,6 +49,20 @@ export default function PrivacidadPage() {
             correo, que nos facilita Google tras tu autorización.
           </li>
           <li>
+            Si entras con Instagram: el identificador de tu cuenta de Instagram
+            y tu nombre de usuario, que nos facilita Meta tras tu autorización.{" "}
+            <strong>Instagram no nos da tu correo electrónico</strong>, así que
+            la cuenta se crea con una dirección técnica interna del tipo{" "}
+            <code className="text-[12px]">ig-…@instagram-login.libbook.app</code>
+            , que no existe como buzón y a la que nunca se envía nada. Tiene una
+            consecuencia que conviene conocer antes de elegir esa vía:{" "}
+            <strong>
+              si pierdes el acceso a tu Instagram, pierdes el acceso a Libbook
+            </strong>
+            , porque no hay ningún correo tuyo al que mandar un enlace de
+            recuperación.
+          </li>
+          <li>
             Fecha de alta y fecha del último inicio de sesión, que usamos para
             medir si la aplicación resulta útil durante la beta.
           </li>
@@ -95,6 +109,61 @@ export default function PrivacidadPage() {
           </li>
           <li>Notificaciones que recibes y cuándo las has leído.</li>
         </Lista>
+
+        <p className="pt-1 font-medium text-[#2B2440]">
+          Si conectas tu cuenta de Instagram
+        </p>
+        <p>
+          Conectarla es <strong>voluntario</strong> y sirve para una sola cosa:
+          traerte a Libbook las reseñas que ya escribiste allí, para no tener
+          que copiarlas a mano. Mientras esté conectada guardamos:
+        </p>
+        <Lista>
+          <li>
+            El identificador y el nombre de usuario de tu cuenta de Instagram, y
+            la autorización que nos das para leerla, con su fecha de caducidad.
+            Esa autorización solo permite <strong>leer</strong> tus
+            publicaciones: no podemos publicar, ni comentar, ni escribir
+            mensajes en tu nombre.
+          </li>
+          <li>
+            De cada publicación que traemos: su texto, el enlace a la
+            publicación original, la dirección de su imagen, la fecha y un
+            identificador. <strong>No copiamos la imagen</strong>: se muestra
+            desde Instagram.
+          </li>
+          <li>
+            La ficha que se propone a partir de ese texto —título, autor,
+            valoración, reseña y año— mientras esté pendiente de que la revises.
+          </li>
+        </Lista>
+        <p>
+          Nada de eso entra en tu biblioteca hasta que tú lo apruebas, y puedes{" "}
+          <strong>desconectar la cuenta cuando quieras</strong> desde la
+          pantalla de Instagram: al hacerlo se borran la autorización y la
+          conexión. Las fichas que ya hubieras aprobado se quedan, porque a esas
+          alturas son libros tuyos.
+        </p>
+
+        <p className="pt-1 font-medium text-[#2B2440]">
+          Si cuentas una lectura con tus palabras
+        </p>
+        <p>
+          Puedes dar de alta un libro escribiendo una frase —o dictándola con el
+          micrófono de tu teclado— y la aplicación propone la ficha. Guardamos{" "}
+          <strong>el texto que escribiste</strong>, para que se pueda ver de
+          dónde salió una ficha si la propuesta se equivoca, y la propuesta
+          misma hasta que la revisas.
+        </p>
+        <p>
+          <strong>No se graba ni se guarda audio en ningún momento.</strong> Si
+          dictas, es el teclado de tu propio teléfono el que transcribe, dentro
+          del aparato; a Libbook llega texto, igual que si lo hubieras tecleado.
+          Ese texto se envía a un proveedor de inteligencia artificial para
+          extraer de él el título, el autor y la valoración (ver el apartado 5).
+          Como con todo lo demás, el libro no entra en tu biblioteca hasta que
+          tú lo apruebas.
+        </p>
 
         <p className="pt-1 font-medium text-[#2B2440]">Datos técnicos</p>
         <Lista>
@@ -174,6 +243,16 @@ export default function PrivacidadPage() {
               "2 años desde el reporte, o mientras siga activo el bloqueo",
             ],
             [
+              "Conectar tu cuenta de Instagram y traer tus publicaciones para proponerte fichas",
+              "Tu consentimiento, que das al conectarla (art. 6.1.a)",
+              "Hasta que desconectes la cuenta; la autorización se borra entonces",
+            ],
+            [
+              "Proponerte una ficha a partir de lo que cuentas con tus palabras",
+              "Ejecución del contrato (art. 6.1.b), porque es una forma de dar de alta un libro",
+              "El texto y la propuesta, mientras la ficha esté pendiente o hasta que la borres",
+            ],
+            [
               "Enviarte el correo para restablecer la contraseña",
               "Ejecución del contrato (art. 6.1.b)",
               "El enlace caduca en minutos; no guardamos el correo enviado",
@@ -236,8 +315,24 @@ export default function PrivacidadPage() {
               "Únicamente resolución de DNS del dominio",
               "No recibe el contenido de las peticiones",
             ],
+            [
+              "Anthropic PBC (EE. UU.)",
+              "Leer el texto que tú escribes, dictas o tienes publicado en Instagram, para proponer el título, el autor y la valoración de un libro. Solo recibe ese texto: nunca tu correo, tu nombre de usuario ni el resto de tu biblioteca",
+              "Estados Unidos",
+            ],
           ]}
         />
+        <p>
+          Sobre el proveedor de inteligencia artificial conviene el detalle,
+          porque es el único que trata texto escrito por ti:{" "}
+          <strong>solo interviene si usas una de esas dos funciones</strong>{" "}
+          —contar una lectura con tus palabras o importar tus publicaciones de
+          Instagram—. Lo que recibe es el texto y nada más; conforme a sus
+          condiciones para desarrolladores{" "}
+          <strong>no lo utiliza para entrenar sus modelos</strong> y lo conserva
+          solo durante un periodo limitado para prevenir abusos. Si no usas esas
+          funciones, ningún texto tuyo sale de Libbook.
+        </p>
 
         <p className="pt-1 font-medium text-[#2B2440]">Terceros a los que tu navegador se conecta</p>
         <Lista>
@@ -259,6 +354,13 @@ export default function PrivacidadPage() {
           <li>
             <strong>Open Library / Internet Archive</strong>: consultas por ISBN
             hechas desde nuestro servidor, no desde tu navegador.
+          </li>
+          <li>
+            <strong>Meta</strong> (inicio de sesión y conexión con Instagram):
+            solo si pulsas &laquo;Continuar con Instagram&raquo; o conectas tu
+            cuenta. Tu navegador va entonces a Instagram para que autorices, y
+            Meta sabe que lo has hecho desde Libbook. Nosotros no le enviamos
+            nada tuyo de Libbook.
           </li>
           <li>
             <strong>Amazon</strong> (enlaces de compra): solo si pulsas uno. Son{" "}
@@ -295,12 +397,19 @@ export default function PrivacidadPage() {
           no requiere garantías adicionales.
         </p>
         <p>
-          Supabase, Vercel, Cloudflare y Google son empresas estadounidenses
-          que, en determinados supuestos (soporte técnico, administración de
-          sistemas), pueden acceder a datos desde fuera del Espacio Económico
-          Europeo. Esas transferencias se amparan en las cláusulas contractuales
-          tipo de la Comisión Europea o en el marco de privacidad de datos
-          UE-EE. UU. según el proveedor.
+          Supabase, Vercel, Cloudflare, Google, Meta y Anthropic son empresas
+          estadounidenses que, en determinados supuestos (soporte técnico,
+          administración de sistemas), pueden acceder a datos desde fuera del
+          Espacio Económico Europeo. Esas transferencias se amparan en las
+          cláusulas contractuales tipo de la Comisión Europea o en el marco de
+          privacidad de datos UE-EE. UU. según el proveedor.
+        </p>
+        <p>
+          Dos de ellas son distintas de las demás y conviene señalarlas: el
+          texto que se manda al proveedor de inteligencia artificial{" "}
+          <strong>se trata en Estados Unidos</strong>, y lo que autorizas en
+          Instagram se trata donde lo trate Meta, conforme a su propia política.
+          Las dos ocurren <strong>solo si usas esas funciones</strong>.
         </p>
       </Seccion>
 

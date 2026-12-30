@@ -12,7 +12,7 @@ export default function CookiesPage() {
   return (
     <PaginaLegal
       titulo="Política de cookies"
-      entradilla="Libbook usa cuatro piezas de almacenamiento y todas son estrictamente necesarias. No hay analítica, ni publicidad, ni seguimiento."
+      entradilla="Libbook usa siete piezas de almacenamiento y todas son estrictamente necesarias. No hay analítica, ni publicidad, ni seguimiento."
     >
       <Seccion titulo="1. Por qué no te pedimos permiso">
         <p>
@@ -24,10 +24,11 @@ export default function CookiesPage() {
         <p>
           Todo lo que Libbook guarda en tu navegador entra en esa excepción:
           sirve para mantener tu sesión abierta, para no perder una invitación
-          mientras te registras y para recordar que has dicho que no quieres
-          instalar la aplicación. Los avisos en el móvil también guardan algo en
-          tu navegador, pero solo si los activas tú: ahí el servicio es
-          justamente el que has solicitado. Por eso{" "}
+          mientras te registras, para que el viaje a Instagram y la vuelta sean
+          el mismo y para recordar que has dicho que no quieres instalar la
+          aplicación. Los avisos en el móvil también guardan algo en tu
+          navegador, pero solo si los activas tú: ahí el servicio es justamente
+          el que has solicitado. Por eso{" "}
           <strong>no verás un banner de cookies</strong>: no habría nada que
           consentir ni nada que rechazar.
         </p>
@@ -76,6 +77,15 @@ export default function CookiesPage() {
               "30 minutos",
             ],
             [
+              <code key="ig" className="text-[12px]">
+                libbook_ig_estado
+              </code>,
+              "Cookie técnica",
+              "Propia",
+              "Solo si entras con Instagram o conectas tu cuenta. Guarda un número al azar que viaja a Instagram y vuelve, para comprobar que quien regresa eres tú y no una petición colada por otro sitio.",
+              "15 minutos, y se borra en cuanto vuelves",
+            ],
+            [
               <code key="d" className="text-[12px]">
                 libbook_instalar_oculto
               </code>,
@@ -103,7 +113,7 @@ export default function CookiesPage() {
           ]}
         />
         <p>
-          Las tres cookies son <code className="text-[12px]">httpOnly</code>{" "}
+          Las cuatro cookies son <code className="text-[12px]">httpOnly</code>{" "}
           —no se pueden leer desde JavaScript—,{" "}
           <code className="text-[12px]">sameSite=lax</code> y se envían solo por
           HTTPS. No usamos <code className="text-[12px]">sessionStorage</code>.
@@ -112,7 +122,7 @@ export default function CookiesPage() {
 
       <Seccion titulo="3. Cookies de terceros">
         <p>
-          Libbook no instala cookies de terceros. Hay tres situaciones en las
+          Libbook no instala cookies de terceros. Hay cuatro situaciones en las
           que tu navegador se conecta a un dominio ajeno y conviene que las
           sepas. Las <strong>portadas de los libros</strong> ya no son una de
           ellas: hasta el 28 de diciembre de 2026 se pedían a Google, y desde
@@ -124,6 +134,16 @@ export default function CookiesPage() {
             <strong>Inicio de sesión con Google.</strong> Solo si pulsas
             &laquo;Continuar con Google&raquo;. En ese momento te atiende Google
             con sus propias cookies y su propia política de privacidad.
+          </li>
+          <li>
+            <strong>Inicio de sesión o conexión con Instagram.</strong> Solo si
+            pulsas &laquo;Continuar con Instagram&raquo; o conectas tu cuenta
+            desde Libbook. Te atiende entonces Meta —en{" "}
+            <code className="text-[12px]">facebook.com</code> e{" "}
+            <code className="text-[12px]">instagram.com</code>— con sus propias
+            cookies y su propia política de privacidad, igual que si abrieras
+            Instagram en otra pestaña. Libbook solo guarda la cookie técnica de
+            la tabla de arriba.
           </li>
           <li>
             <strong>Enlaces de compra en Amazon.</strong> Solo si pulsas uno.

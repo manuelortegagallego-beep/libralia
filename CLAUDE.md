@@ -304,10 +304,10 @@ importar las publicaciones. Migración `20270105000000_instagram.sql`
   administradores, desarrolladores o evaluadores". Por eso la vía principal es
   importar el historial, que funciona hoy.
 
-- **PENDIENTE Y OBLIGATORIO ANTES DE ABRIR ESTO A NADIE**: `/privacidad` y
-  `/cookies` **no dicen ni una palabra de Instagram** (§9 — un texto legal que
-  no recoge lo que la app hace, miente). Y antes del App Review hay que quitar
-  los permisos que sobran: `instagram_manage_messages`,
+- **Los textos legales ya lo recogen** (30-12-2026, §9): `/privacidad`,
+  `/cookies` y `/terminos` cuentan el login, la conexión, lo que se guarda de
+  cada publicación y la cookie `libbook_ig_estado`. **Queda pendiente** quitar,
+  antes del App Review, los permisos que sobran: `instagram_manage_messages`,
   `instagram_content_publish`, `ads_management` y `ads_read`.
 
 ## 4.22 Dar de alta un libro contándolo con tus palabras (30-12-2026)
@@ -414,9 +414,11 @@ estrellas, habla de cómo los tiempos cambian, lo leí en el 2024»*. Migración
   frase (descartado expresamente el 30-12-2026). Y nada de guardar sin
   confirmar.
 
-- **PENDIENTE Y OBLIGATORIO ANTES DE ABRIR ESTO A NADIE**: `/privacidad` no
-  dice que se manda texto del usuario a Anthropic (§9). Aquí es más sensible
-  que con Instagram, porque lo dictado puede llevar lo que a uno se le ocurra.
+- **Los textos legales ya lo recogen** (30-12-2026, §9): `/privacidad` declara
+  a Anthropic como encargado y dice qué recibe y qué no, y `/terminos` advierte
+  de que la ficha es una propuesta automática que puede equivocarse. Era más
+  urgente que con Instagram, porque lo dictado puede llevar lo que a uno se le
+  ocurra.
 
 ## 5. Flujo principal de usuario
 
@@ -591,6 +593,11 @@ Cuatro páginas, en `/aviso-legal`, `/privacidad`, `/cookies` y `/terminos`, con
     - **Dos frases afirman ahora algo que no se ha verificado documentalmente**, porque al quitar su marcador se quedaron solas: que las transferencias de Supabase, Vercel, Cloudflare y Google se amparan en cláusulas tipo o en el marco UE-EE. UU. (§6 de `/privacidad`), y el plazo de conservación de bloqueos y reportes, que se fijó en **2 años desde el reporte, o mientras siga activo el bloqueo** — un plazo razonable, no una obligación legal. Conviene guardar los DPA de los cuatro proveedores.
 - **Los avisos push obligaron a tocar dos de las cuatro** (21-12-2026, §4.15), por el mismo motivo que la afiliación de Amazon: un texto legal que no recoge lo que la app hace, miente. `/privacidad` añade el dato técnico que se guarda al activarlos —la dirección a la que enviarlos y las claves con las que se cifran, **de ese navegador y no de la cuenta**— y un tercero nuevo, **el servicio de avisos del propio navegador** (Google, Apple o Mozilla según cuál sea), por el que pasa cada aviso **cifrado**: lo entrega y no puede leerlo. `/cookies` suma dos filas a la tabla —el service worker y la suscripción— y pasa de tres situaciones a cuatro. **Sigue sin hacer falta banner**: el service worker no guarda copia de nada (§12) y la suscripción solo existe si el usuario la activa, que es el supuesto de "servicio solicitado expresamente" del art. 22.2 LSSI-CE.
     - `push_subscriptions` cuelga de `profiles` con `on delete cascade`, así que **se va con la cuenta** (§9). **No entra en "exportar mis datos", decisión expresa**: son claves de cifrado de un navegador, no contenido de nadie, y al usuario no le dicen nada que no sepa — si tiene los avisos activados, lo ve en Mi cuenta.
+- **Instagram y la inteligencia artificial obligaron a tocar tres de las cuatro** (30-12-2026, §4.21 y §4.22), por el mismo motivo de siempre: un texto legal que no recoge lo que la app hace, miente.
+    - `/privacidad` gana **dos apartados de datos y un encargado**. Dice que entrar con Instagram **no da un correo** y que por eso esa cuenta **no se puede recuperar** si se pierde el acceso a Instagram —el coste aceptado de §4.21, escrito donde el usuario puede leerlo antes de elegir—; qué se guarda de cada publicación (texto, enlace, dirección de la imagen, fecha e id) y que **la imagen no se copia**; que el texto dictado **no es audio en ningún momento**, porque lo transcribe el teclado del propio teléfono; y añade **Anthropic PBC** a la tabla de encargados, con lo que recibe (el texto y nada más) y lo que no (correo, nombre de usuario, el resto de la biblioteca). Meta entra en «terceros a los que tu navegador se conecta».
+    - `/cookies` suma **una fila y una situación**: la cookie `libbook_ig_estado` (15 min, httpOnly, la del `state` de OAuth, que es técnica y por tanto entra en la excepción del art. 22.2 LSSI-CE) y el viaje a Meta. **Sigue sin hacer falta banner.** De paso se corrigió la entradilla, que decía «cuatro piezas de almacenamiento» y **llevaba desfasada desde los avisos push**: eran seis y ahora son siete.
+    - `/terminos` advierte de que la ficha es una **propuesta automática que puede equivocarse** y que no se guarda nada hasta que se revisa y se aprueba. No es obligación legal; es no prometer lo que no hay.
+    - **Lo que NO se afirma**: no se dice que haya DPA firmado con Anthropic ni con Meta. Sobre Anthropic se afirma lo que está en sus condiciones para desarrolladores —que no usa ese texto para entrenar y lo conserva un tiempo limitado por abuso—; **conviene guardar los DPA de los dos**, como ya decía esta sección de los otros cuatro proveedores.
 - **No es asesoramiento jurídico**: antes de abrir el registro más allá de la beta conviene que lo revise alguien con competencia para ello.
 - **Nada es obligatorio aceptar con una casilla, y es deliberado.** La política de privacidad **se informa, no se acepta**: la base jurídica es la ejecución del contrato (art. 6.1.b), y pedir consentimiento para algo que no se basa en el consentimiento confunde la base jurídica, cosa que la AEPD desaconseja — daría a entender que se puede retirar y dejar de tratar unos datos que el servicio necesita. Los términos sí son contrato, y se aceptan con el acto de pulsar el botón, con el aviso a la vista justo encima. Sin casilla: añadiría fricción en el alta, que es el punto más frágil del embudo, sin añadir validez.
 - **En el login no se pide nada**: ya se aceptó al registrarse, y repetirlo en cada entrada sería ruido.

@@ -157,6 +157,14 @@ export default function TerminosPage() {
           exactitud.
         </p>
         <p>
+          Cuando cuentas una lectura con tus palabras, o traes tus reseñas de
+          Instagram, la aplicación <strong>propone</strong> una ficha leyendo
+          ese texto con una herramienta automática. Es una propuesta y{" "}
+          <strong>puede equivocarse</strong>: por eso no se guarda nada hasta
+          que la revisas, la corriges si hace falta y la apruebas. Lo que
+          apruebas pasa a ser tuyo y se rige por el apartado 4.
+        </p>
+        <p>
           Los enlaces para comprar un libro llevan a tiendas de terceros, ajenas
           al titular. Los de Amazon{" "}
           <strong>son enlaces de afiliación</strong> y generan una comisión
