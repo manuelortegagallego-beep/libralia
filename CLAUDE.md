@@ -299,10 +299,40 @@ importar las publicaciones. Migración `20270105000000_instagram.sql`
   arreglaba recargando a mano. **Afecta igual a quien entra con Google**, que
   pasa por la misma pantalla: llevaba ahí desde que existe `/bienvenida`.
 
-- **El webhook sigue bloqueado y no es el camino**: Meta no entrega eventos de
-  producción mientras la app no esté publicada, "incluidos aquellos de los
-  administradores, desarrolladores o evaluadores". Por eso la vía principal es
-  importar el historial, que funciona hoy.
+- **EL WEBHOOK SE BORRÓ** (30-12-2026), y esta ficha decía hasta hoy que
+  "sigue bloqueado y no es el camino", con su código escrito a la espera. Se
+  quedó sin las dos patas a la vez al recortar los permisos para el App Review:
+  se cancelaron las suscripciones `comments` y `mentions`, y se quitó
+  `instagram_manage_comments`, que era lo que permitía **leer** el comentario
+  una vez llegara el aviso. Sin ninguna de las dos, `/api/instagram/webhook` no
+  podía recibir nada y `comentarioMencionado` no podía leer nada: eran 149
+  líneas que no podían funcionar, y **una ruta exportada sigue siendo un
+  endpoint público aunque no la llame nadie** (§12, el mismo motivo por el que
+  se borró `anadirDesdeCatalogo`).
+    - **Lo que se pierde es la vía de las publicaciones antiguas por comentario**
+      —comentar `@libbook_app` en un post viejo para que lo importara—, que
+      estaba **comprobada** (el 29-12-2026 se leyó así el pie de una publicación
+      de 2016) pero nunca llegó a entregar un solo evento de verdad. La vía
+      principal, importar el historial, no la usaba y sigue funcionando.
+    - **Recuperarla no es `git revert`**: haría falta volver a pedir
+      `instagram_manage_comments`, lo que significa **otro App Review**. Queda
+      dicho para que nadie lo intente creyendo que es solo código.
+    - `INSTAGRAM_VERIFY_TOKEN` se queda sin uso: ya no lo lee ninguna línea de
+      `src/`. Sigue en las variables de **producción** de Vercel y se puede
+      quitar.
+
+- **El caso de uso quedó en DOS permisos** (30-12-2026): `instagram_basic` y
+  `public_profile`. El segundo **no se puede quitar y no hay que intentarlo**:
+  Meta lo concede automáticamente a todas las aplicaciones y es el que permite
+  leer los campos públicos de un usuario. Y la lección de dónde estaban: **los
+  permisos vienen con el CASO DE USO de la app**, no con la configuración de
+  inicio de sesión ni con el token; por eso `ads_management`, `ads_read` e
+  `instagram_content_publish` salían en el token y no en la pantalla de la
+  configuración, y por eso se recortan ahí. `instagram_manage_messages` **viene
+  impuesto por esta API** y no se puede quitar de la configuración de login
+  —se probó creando otra y salía igual—, así que se declara en el App Review
+  diciendo la verdad: que la app no lee ni envía mensajes directos, y que las
+  suscripciones de mensajería están canceladas.
 
 - **Los textos legales ya lo recogen** (30-12-2026, §9): `/privacidad`,
   `/cookies` y `/terminos` cuentan el login, la conexión, lo que se guarda de
@@ -336,12 +366,14 @@ importar las publicaciones. Migración `20270105000000_instagram.sql`
       (`expires_at: 0`) y lleva `ads_management`. Hay que **revocarlo y borrar
       la variable**, que importa más que la lista de permisos: un permiso de
       más se pide en una pantalla, un token eterno ya está emitido.
-    - **Quitar `instagram_manage_comments` mata la vía del webhook**, que es
-      código escrito y hoy inactivo (`comentarioMencionado` en
-      `src/lib/instagram/api.ts`, que no la llama nadie, y
-      `/api/instagram/webhook`). Se acepta: el webhook no entrega nada hasta
-      que la app esté publicada, y volver a pedir el permiso más adelante es
-      otro App Review. Queda dicho para que nadie lo descubra por sorpresa.
+    - **Quitar `instagram_manage_comments` mató la vía del webhook**, y se
+      aceptó a sabiendas: ese código **se borró el mismo día** (arriba). Volver
+      a pedir el permiso más adelante sería otro App Review.
+    - **DESENLACE, el mismo día**: el caso de uso quedó en `instagram_basic` y
+      `public_profile`, y con él el token. O sea que de los ocho medidos
+      sobraban **seis**, y el séptimo —`instagram_manage_messages`— no está en
+      el caso de uso pero **sí en la configuración de login**, impuesto por la
+      API.
 
 ## 4.22 Dar de alta un libro contándolo con tus palabras (30-12-2026)
 
