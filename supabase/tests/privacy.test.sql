@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(153);
+select plan(160);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -2107,6 +2107,119 @@ select is(
   (select private.slug_de_titulo('Patria: (basado en la novela homonima de Fernando Aramburu)')),
   'patria',
   '153. el slug corta por el subtitulo: el titulo de Google no se arrastra entero'
+);
+
+-- 154-160. Instagram (29-12-2026, 20270105000000_instagram.sql). Traer a
+-- Libbook las resenas que la gente ya escribio en Instagram.
+--
+-- Lo que se comprueba, por este orden: que el TOKEN no se lee desde la API
+-- ni siendo su dueno, que cada uno ve solo sus propias publicaciones, que
+-- nadie puede inventarse una, que descartar solo vale sobre lo propio y que
+-- la cuenta vinculada es inmutable desde la aplicacion.
+--
+-- NINGUNA POLITICA EXISTENTE CAMBIA: son dos tablas nuevas y tres columnas
+-- en `profiles`.
+-- ---------------------------------------------------------------------
+insert into public.instagram_connections (user_id, ig_user_id, username, access_token) values
+  ('00000000-0000-0000-0000-00000000000a', 'ig-alice', 'alice_ig', 'token-de-alice'),
+  ('00000000-0000-0000-0000-00000000000b', 'ig-bob',   'bob_ig',   'token-de-bob');
+
+insert into public.instagram_posts (id, user_id, ig_media_id, ig_username, origen, caption) values
+  ('e0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a',
+   'media-1', 'alice_ig', 'importacion', 'Resena de Alice'),
+  ('e0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000b',
+   'media-2', 'bob_ig',   'importacion', 'Resena de Bob');
+
+-- 154. El token no se lee desde la API NI SIENDO SU DUENO. La tabla tiene
+-- RLS activada y cero politicas a proposito: el usuario no necesita ver su
+-- token, solo saber que esta conectado, y eso se lo dice profiles.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    perform set_config('test.n', (select count(*)::text from public.instagram_connections), true);
+  exception when others then
+    perform set_config('test.n', 'denegado', true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.n'), 'denegado',
+  '154. instagram_connections no se lee desde la API ni siendo su dueno');
+
+-- 155. Y el segundo cerrojo: `authenticated` no tiene ni el privilegio de
+-- tabla. En este proyecto los privilegios son explicitos y no se heredan.
+select is(
+  has_table_privilege('authenticated', 'public.instagram_connections', 'SELECT'),
+  false,
+  '155. authenticated no tiene privilegio SELECT sobre instagram_connections'
+);
+
+-- 156. Cada uno ve sus propias publicaciones encoladas.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*)::text from public.instagram_posts), true); end $$;
+reset role;
+select is(current_setting('test.n'), '1',
+  '156. Alice ve su publicacion encolada, y solo la suya');
+
+-- 157. Y no ve la de Bob. Es el mismo numero mirado desde el otro lado: si
+-- la politica fuese `using (true)`, el caso 156 habria dicho 2.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n',
+  (select count(*)::text from public.instagram_posts
+    where id = 'e0000000-0000-0000-0000-000000000002'), true); end $$;
+reset role;
+select is(current_setting('test.n'), '0',
+  '157. Alice NO ve la publicacion de Bob');
+
+-- 158. Nadie se inventa una publicacion desde la API. No hay politica de
+-- INSERT ni grant: si lo hubiera, se podria colar texto en la cola de otro,
+-- o reescribir el propio despues de que el modelo lo leyera.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.instagram_posts (user_id, ig_media_id, ig_username, origen)
+    values ('00000000-0000-0000-0000-00000000000a', 'media-falsa', 'alice_ig', 'importacion');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', 'denegado', true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), 'denegado',
+  '158. No se puede insertar una publicacion desde la API');
+
+-- 159. Descartar vale sobre lo propio y NO sobre lo ajeno. La funcion es
+-- security definer, asi que se salta RLS: lo unico que la acota es su propio
+-- `where user_id = auth.uid()`, y por eso hay que probarlo.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform public.instagram_descartar('e0000000-0000-0000-0000-000000000002'); end $$;
+reset role;
+select is(
+  (select estado from public.instagram_posts where id = 'e0000000-0000-0000-0000-000000000002'),
+  'pendiente',
+  '159. instagram_descartar no toca la publicacion de otro'
+);
+
+-- 160. La cuenta vinculada es INMUTABLE desde la aplicacion. Sin el trigger,
+-- `profiles_update` dejaria a cualquiera ponerse el @usuario de otro y
+-- quedarse con sus resenas: RLS no sabe distinguir columnas (§4.20).
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin
+  update public.profiles set instagram_username = 'cuenta_de_otro'
+   where id = '00000000-0000-0000-0000-00000000000a';
+exception when others then null;
+end $$;
+reset role;
+select is(
+  (select instagram_username from public.profiles
+    where id = '00000000-0000-0000-0000-00000000000a'),
+  null,
+  '160. profiles.instagram_username no se puede escribir desde la aplicacion'
 );
 
 select * from finish();
