@@ -1,10 +1,6 @@
 import Link from "next/link";
-import {
-  BOTON_ACCESO,
-  Marca,
-  MarcoAcceso,
-  TarjetaAcceso,
-} from "@/components/acceso";
+import { Marca, MarcoAcceso, TarjetaAcceso } from "@/components/acceso";
+import { CaminosDeAlta } from "@/components/caminos-alta";
 
 // El SEGUNDO paso de la bienvenida (31-12-2026): ¿por dónde empiezas?
 //
@@ -20,7 +16,13 @@ import {
 // SE PUEDE SALTAR, y el enlace de saltar se lee igual de bien que los
 // caminos: obligar a elegir aquí sería poner una pared justo donde el embudo
 // ya se estrecha.
-export function PrimerosPasos({ instagram }: { instagram: boolean }) {
+export function PrimerosPasos({
+  instagram,
+  dictado,
+}: {
+  instagram: boolean;
+  dictado: boolean;
+}) {
   return (
     <MarcoAcceso>
       <div className="flex flex-col pb-5 pt-1">
@@ -31,30 +33,8 @@ export function PrimerosPasos({ instagram }: { instagram: boolean }) {
         titulo="¿Por dónde empiezas?"
         subtitulo="Añade tu primer libro. Se tarda menos de lo que parece."
       >
-        <div className="flex w-full flex-col gap-[10px]">
-          <Link href="/buscar" className={BOTON_ACCESO}>
-            Buscar un libro
-          </Link>
-
-          {/* La caja de contar con tus palabras vive dentro de /buscar,
-              plegada (§4.22). El ancla la abre al llegar. */}
-          <Link
-            href="/buscar#contar"
-            className="inline-flex w-full items-center justify-center rounded-full border border-[#DAD2F8] bg-white px-4 py-[11px] text-sm font-semibold text-[#5B3FE0] transition hover:bg-[#EDE7FB]"
-          >
-            Contármelo con mis palabras
-          </Link>
-
-          {/* Solo si la conexión está configurada: un camino que no puede
-              funcionar es peor que no ofrecerlo (§4.22). */}
-          {instagram && (
-            <Link
-              href="/instagram"
-              className="inline-flex w-full items-center justify-center rounded-full border border-[#DAD2F8] bg-white px-4 py-[11px] text-sm font-semibold text-[#5B3FE0] transition hover:bg-[#EDE7FB]"
-            >
-              Traer mis reseñas de Instagram
-            </Link>
-          )}
+        <div className="flex w-full flex-col gap-[12px]">
+          <CaminosDeAlta instagram={instagram} dictado={dictado} />
 
           <Link
             href="/"

@@ -417,3 +417,51 @@ export function IconoMensaje({ className = "h-4 w-4" }: Props) {
     />
   );
 }
+
+// Instagram y micrófono, para los tres caminos de alta (31-12-2026): buscar
+// un libro, traerse las reseñas de Instagram y contarlo con tus palabras.
+// Mismo lenguaje de trazo que el resto, sin librería de iconos (§12).
+//
+// El de Instagram es la cámara de su marca, dibujada a línea: cuadrado
+// redondeado, círculo y el punto del flash. No es su logotipo de color, que
+// no se puede repintar ni deformar.
+export function IconoInstagram({ className = "h-4 w-4" }: Props) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17" cy="7" r="0.8" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+// El micrófono NO dice que la app grabe nada: el dictado lo hace el teclado
+// del propio teléfono y aquí llega texto (§4.22). Es el signo que la gente
+// reconoce para "dictarlo", y el texto de al lado lo aclara.
+export function IconoMicrofono({ className = "h-4 w-4" }: Props) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="9" y="2.5" width="6" height="11" rx="3" />
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0" />
+      <path d="M12 17.5V21" />
+    </svg>
+  );
+}

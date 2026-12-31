@@ -718,17 +718,77 @@ una sola variable: `createClient` recibía `undefined` y el fallo que se veía
 era *"supabaseUrl is required"*, que no apunta a la causa ni de lejos. Ahora
 parten con `split(/\r?\n/)`.
 
+### Lo más leído en Libbook (31-12-2026)
+
+`public.libros_mas_leidos(p_limite)` (`20270108000000_mas_leidos.sql`, casos
+**174-177**) devuelve las **20 obras que más gente ha terminado**, con su
+recuento. Es el **octavo** caso del patrón de §4.13, §4.16, §4.17, §4.19 y
+las dos de §12: `security definer`, escrita y probada en la base, nunca una
+excepción en el frontend. **Ninguna política cambia**: esto es un recuento,
+nunca un permiso.
+
+- **Es hermana de `libros_de_la_semana` (§4.19)** y tiene sus mismos límites:
+  no se puede hacer con el cliente del usuario —RLS solo le deja contar lo
+  suyo—, no admite preguntar por una obra ni por una persona (el único
+  parámetro es cuántas filas, recortado a 50), **lo privado no cuenta**, no
+  devuelve ni un id de usuario ni un nombre, y **un bloqueo no la filtra**,
+  por lo mismo: si el número cambiara según quién mira, comparar dos
+  pantallas diría quién ha bloqueado a quién.
+- **Dos diferencias, las dos a propósito.** **No tiene ventana de tiempo**:
+  es el acumulado, porque una semana suelta en una beta de 20 personas da el
+  «ranking de unos» del que ya se avisó el 18-12-2026, y lo que necesita
+  quien acaba de llegar es una estantería que mirar. Y **descuenta las
+  cuentas de prueba** (`profiles.is_test`, §9), que es justo lo que el
+  29-12-2026 enseñó «Patria» como leído por 12 personas cuando 11 eran
+  robots de la batería. **`libros_de_la_semana` se deja como está**: cambiar
+  hoy una pantalla que lleva dos semanas en producción es otra decisión.
+- **Dónde se pinta, y solo ahí.** En **Biblioteca** cuando está **entera
+  vacía** —no basta con que lo esté la pestaña: con libros en otra no falta
+  qué leer, falta un libro en esa lista—, y en **Inicio** para quien tiene
+  **menos de 10 libros y menos de 10 contactos**. En cuanto pasa de ahí
+  desaparece: su sitio lo ocupa lo suyo.
+- **No añade ningún viaje a quien no la ve.** En Inicio la consulta va en el
+  **segundo** `Promise.all`, el que ya se hacía, y solo si la condición se
+  cumple; el recuento de contactos es un `head` dentro del primero, como ya
+  lo era el de libros. En Biblioteca, el `count` de toda la biblioteca va en
+  el mismo viaje que la consulta de la pestaña.
+- **Carrusel en Inicio y rejilla en Biblioteca**, que es la regla de §12
+  —escaparate que se mira de un vistazo → carrusel; lista que se recorre →
+  rejilla—, con un solo componente (`src/components/mas-leidos.tsx`) y las
+  **acciones de un toque** de §4.23 dentro del modal. No avisa a nadie:
+  detrás hay un recuento de mucha gente, no el evento de una persona
+  (§4.15).
+- **Lo que ya salió en «Libros de la semana» no se repite debajo**: son dos
+  recuentos de lo mismo y el de la semana es un subconjunto del acumulado.
+- **LO QUE NO SE HACE, Y NO ES UN OLVIDO: «opiniones de lectores».** Enseñar
+  reseñas de gente que no es contacto tuyo —en la ficha o en el
+  descubrimiento— **hoy no es posible**, porque la interfaz solo ofrece
+  *Privado* y *Contactos* (§4.6) y por tanto nadie tiene lecturas visibles
+  para un desconocido. Pediría un **tercer nivel de visibilidad**, con su
+  migración y su matriz pgTAP. Es la misma decisión pendiente que ya quedó
+  anotada en §4.23 para los libros destacados de un perfil ajeno.
+- `src/lib/semana.ts` pasa a llamarse **`src/lib/recuentos.ts`**: los dos
+  recuentos públicos comparten el mismo `security definer` acotado y el mismo
+  relleno con el catálogo, que estaba escrito una vez y ahora lo usan los dos
+  (`ponerleCatalogo`). El tipo `LibroDeLaSemana` pasa a `LibroContado`.
+- Lo vigila **`smoke63`**. Y dejó un tropiezo nuevo de la familia del de
+  abajo: **`waitForLoadState('networkidle')` después de pulsar un botón de
+  una acción de servidor resuelve al instante**, porque una acción no arranca
+  ninguna navegación; la prueba leía la biblioteca antes de que se hubiera
+  guardado nada y daba un rojo que no existía. La señal buena es
+  `page.waitForResponse(...)` sobre el POST de la acción.
+
 ### Verificación
 
-Suite pgTAP de 164 a **173 casos** (y el número del plan, en `resumir.sed`,
+Suite pgTAP de 164 a **177 casos** (y el número del plan, en `resumir.sed`,
 con ella), aplicada con `supabase db push --remote` y leída con `resumir.sed`
 (§3), nunca por la última línea del CLI. `npx tsc --noEmit`,
 `npx eslint src --max-warnings=0` y **`npm run build`**, que es el único que
 caza `force-dynamic` con `cacheComponents` y las exportaciones no-async en un
-fichero `"use server"`. Y **cuatro scripts nuevos** —`smoke59` (el
+fichero `"use server"`. Y **cinco scripts nuevos** —`smoke59` (el
 directorio), `smoke60` (añadir de un toque), `smoke61` (aceptar, rechazar y
-cancelar una solicitud) y `smoke62` (reportar un comentario)—, los cuatro en
-verde contra local; se lanzan de uno en uno, que es lo que se puede hacer
+cancelar una solicitud) y `smoke62` (reportar un comentario)—, más
+`smoke63` (lo más leído), los cinco en verde contra local; se lanzan de uno en uno, que es lo que se puede hacer
 mientras la batería entera siga parada (§9).
 
 - **Un tropiezo que se repitió en los tres primeros y conviene no repetir**:

@@ -10,6 +10,7 @@ import { fraunces } from "@/lib/fuentes";
 import { Pantalla } from "@/components/pantalla";
 import { BOTON_MODAL, PULSABLE } from "@/components/botones";
 import { BotonEnvio, EnlaceAccion } from "@/components/boton-accion";
+import { CaminosDeAlta } from "@/components/caminos-alta";
 import { marcarLeidoRapido } from "@/lib/libros-actions";
 import {
   AccionesTarjeta,
@@ -34,7 +35,8 @@ import {
   hace,
 } from "@/lib/actividad";
 import { obrasEnMiBiblioteca } from "@/lib/reacciones";
-import { cuantosLoLeyeron, librosDeLaSemana } from "@/lib/semana";
+import { cuantosLoLeyeron, librosDeLaSemana, librosMasLeidos } from "@/lib/recuentos";
+import { MasLeidos } from "@/components/mas-leidos";
 import { sugerenciasParaMi } from "@/lib/sugerencias";
 import { rutaDeObra } from "@/lib/obra-url";
 import {
@@ -108,6 +110,8 @@ type Terminada = {
 const EN_CURSO = 2;
 const TERMINADOS = 5;
 const CIRCULO = 5;
+// Lo más leído se enseña entero: es una estantería para mirar, no un resumen.
+const MAS_LEIDOS = 20;
 
 async function Contenido() {
   // Supabase comprueba la caducidad del token con el reloj: hay que forzar
@@ -135,6 +139,7 @@ async function Contenido() {
     semana,
     sugerencias,
     { count: porRevisar },
+    { count: misContactos },
   ] = await Promise.all([
       supabase
         .from("profiles")
@@ -186,6 +191,16 @@ async function Contenido() {
         .select("id", { count: "exact", head: true })
         .eq("user_id", user.id)
         .eq("estado", "pendiente"),
+      // Cuántos contactos aceptados, para saber si esto es la portada de
+      // alguien que acaba de llegar. Solo el recuento (`head`) y dentro del
+      // mismo viaje, como el de los libros: no añade espera. RLS ya acota
+      // `contacts` a las filas propias; el `or` las separa de las ajenas de
+      // la misma forma que lo hace el banner de invitar.
+      supabase
+        .from("contacts")
+        .select("requester_id", { count: "exact", head: true })
+        .eq("status", "accepted")
+        .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`),
     ]);
 
   // Quien entró con Google y todavía no ha elegido nombre de usuario no pasa
@@ -219,8 +234,19 @@ async function Contenido() {
     .slice(0, CIRCULO);
 
   const tieneAlgo = (misLibros ?? 0) > 0 || circulo.length > 0;
+
+  // RECIÉN LLEGADO (31-12-2026): menos de 10 libros y menos de 10 contactos.
+  // A quien está así, la portada se le queda vacía —no hay lecturas suyas,
+  // ni círculo, ni recomendaciones, porque todas salen de lo que ya tiene— y
+  // "Lo más leído en Libbook" es lo único que se le puede enseñar. En cuanto
+  // pasa de ahí, deja de pintarse: su sitio lo ocupa lo suyo.
+  //
+  // LA CONSULTA VA AQUÍ Y NO EN EL PRIMER `Promise.all` a propósito: así solo
+  // la paga quien la va a ver. Va dentro del viaje que ya se hacía, de modo
+  // que para él tampoco añade espera.
+  const recienLlegado = (misLibros ?? 0) < 10 && (misContactos ?? 0) < 10;
   const workIdsFeed = circulo.map((ev) => ev.work_id);
-  const [portadasFeed, autoresFeed, slugsFeed, yaTengo] = await Promise.all([
+  const [portadasFeed, autoresFeed, slugsFeed, yaTengo, masLeidos] = await Promise.all([
     buscarPortadas(supabase, workIdsFeed),
     buscarAutores(supabase, workIdsFeed),
     buscarSlugs(supabase, workIdsFeed),
@@ -231,7 +257,25 @@ async function Contenido() {
       [...workIdsFeed, ...semana.map((l) => l.workId)],
       user.id
     ),
+    recienLlegado ? librosMasLeidos(supabase, MAS_LEIDOS) : Promise.resolve([]),
   ]);
+
+  // Lo que ya salió en "Libros de la semana" no se repite abajo: son dos
+  // recuentos de lo mismo y el de la semana es un subconjunto del acumulado.
+  const descubrir = masLeidos.filter(
+    (l) => !semana.some((s) => s.workId === l.workId)
+  );
+  // Y de esas obras hay que saber cuáles ya son suyas, que el `obrasEnMiBiblioteca`
+  // de arriba no podía saber todavía. Solo si tiene algún libro: con la
+  // biblioteca vacía no hay nada que preguntar.
+  const yaTengoDescubrir =
+    descubrir.length > 0 && (misLibros ?? 0) > 0
+      ? await obrasEnMiBiblioteca(
+          supabase,
+          descubrir.map((l) => l.workId),
+          user.id
+        )
+      : new Set<string>();
 
   return (
     // La cara y la marca las pinta el marco, que monta Home() FUERA del
@@ -284,70 +328,75 @@ async function Contenido() {
               {porRevisar ? "Fichas por revisar" : "Tus reseñas de Instagram"}
             </h2>
             {porRevisar ? (
-              <>
-                <p className="text-[13px] leading-[19px] text-[#555064]">
-                  Tienes {porRevisar} ficha{porRevisar === 1 ? "" : "s"} esperando a
-                  que decidas si entra{porRevisar === 1 ? "" : "n"} en tu biblioteca.
-                </p>
+              <p className="text-[13px] leading-[19px] text-[#555064]">
+                Tienes {porRevisar} ficha{porRevisar === 1 ? "" : "s"} esperando a
+                que decidas si entra{porRevisar === 1 ? "" : "n"} en tu biblioteca.
+              </p>
+            ) : (
+              <p className="text-[13px] leading-[19px] text-[#555064]">
+                Trae a Libbook lo que ya escribiste en{" "}
+                <strong className="font-semibold text-[#2B2440]">
+                  @{profile!.instagram_username}
+                </strong>
+                . Nada entra en tu biblioteca sin que lo confirmes.
+              </p>
+            )}
+            {/* LAS DOS COSAS A LA VEZ, no una u otra (31-12-2026). Estaban en
+                ramas excluyentes, así que en cuanto quedaba una ficha sin
+                revisar DESAPARECÍA el botón de buscar reseñas nuevas, y la
+                única forma de recuperarlo era vaciar la cola. Son dos tareas
+                distintas: revisar lo que ya está y traerse lo que falta. */}
+            <div className="flex flex-wrap items-center gap-2">
+              {porRevisar ? (
                 <EnlaceAccion
                   href="/revisar"
-                  className={`${PULSABLE} self-start rounded-full bg-[#5B3FE0] px-5 py-2 text-[13px] font-semibold text-white hover:bg-[#4B32C4]`}
+                  className={`${PULSABLE} rounded-full bg-[#5B3FE0] px-5 py-2 text-[13px] font-semibold text-white hover:bg-[#4B32C4]`}
                 >
                   Revisarlas
                 </EnlaceAccion>
-              </>
-            ) : (
-              <>
-                <p className="text-[13px] leading-[19px] text-[#555064]">
-                  Trae a Libbook lo que ya escribiste en{" "}
-                  <strong className="font-semibold text-[#2B2440]">
-                    @{profile!.instagram_username}
-                  </strong>
-                  . Nada entra en tu biblioteca sin que lo confirmes.
-                </p>
-                {/* Si encuentra algo, lleva a revisarlo; si no, se queda y lo
-                    dice aquí mismo. */}
-                <BotonSincronizar irA="/revisar" />
-              </>
-            )}
+              ) : null}
+              {/* Si encuentra algo, lleva a revisarlo; si no, se queda y lo
+                  dice aquí mismo. Solo a quien lo tenga conectado: sin cuenta
+                  no hay dónde buscar. */}
+              {profile?.instagram_username && (
+                <BotonSincronizar irA="/revisar" secundario={Boolean(porRevisar)} />
+              )}
+            </div>
           </section>
         )}
 
+        {/* CON LA BIBLIOTECA VACÍA, "Estás leyendo" deja su sitio a las tres
+            puertas de alta (31-12-2026). Es la misma lista que ve quien acaba
+            de registrarse en /bienvenida, y con el mismo componente: hasta hoy
+            estaban escritas dos veces y distintas —tres filas allí, dos
+            píldoras aquí—, así que al llegar a Inicio la app cambiaba de
+            discurso. Un titular sobre un hueco no es un estado vacío: es una
+            tarea sin decir cuál. */}
+        {(misLibros ?? 0) === 0 ? (
+          <section className="flex flex-col gap-[11px]">
+            <Titulo texto="Añade tu primer libro" />
+            <p className="text-[13px] leading-[18px] text-[#6B7280]">
+              Se tarda menos de lo que parece, y puedes hacerlo de tres formas.
+            </p>
+            <CaminosDeAlta
+              instagram={process.env.NEXT_PUBLIC_INSTAGRAM_LOGIN === "1"}
+              dictado={Boolean(process.env.ANTHROPIC_API_KEY)}
+            />
+          </section>
+        ) : (
         <section className="flex flex-col gap-[11px]">
           <Titulo texto="Estás leyendo" href="/biblioteca" enlace="Ver biblioteca" />
           {libros.length === 0 ? (
-            // Dos situaciones distintas y dos textos (31-12-2026). Con la
-            // biblioteca vacía lo que falta es el PRIMER libro, que es donde
-            // se cae el embudo (§8): se ofrecen las dos puertas de alta, no
-            // una. Con libros, lo único que pasa es que ninguno está
-            // empezado, y ahí basta la frase de siempre.
-            (misLibros ?? 0) === 0 ? (
-              <div className="flex flex-col gap-[8px]">
-                <p className="text-[13px] leading-[18px] text-[#6B7280]">
-                  Tu biblioteca está vacía. Añade el primero: se tarda menos de
-                  lo que parece.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <Link href="/buscar" className={BOTON_MODAL}>
-                    Buscar un libro
-                  </Link>
-                  <Link href="/buscar#contar" className={BOTON_MODAL}>
-                    Contármelo con mis palabras
-                  </Link>
-                </div>
-              </div>
-            ) : (
-              <p className="text-[13px] leading-[18px] text-[#6B7280]">
-                No tienes ningún libro empezado.{" "}
-                <Link
-                  href="/buscar"
-                  className="font-semibold text-[#5B3FE0] hover:underline"
-                >
-                  Busca uno para empezar
-                </Link>
-                .
-              </p>
-            )
+            <p className="text-[13px] leading-[18px] text-[#6B7280]">
+              No tienes ningún libro empezado.{" "}
+              <Link
+                href="/buscar"
+                className="font-semibold text-[#5B3FE0] hover:underline"
+              >
+                Busca uno para empezar
+              </Link>
+              .
+            </p>
           ) : (
             <ul className="flex flex-col gap-[10px]">
               {libros.map((libro) => (
@@ -385,6 +434,7 @@ async function Contenido() {
             </ul>
           )}
         </section>
+        )}
 
         {/* Las cuatro secciones de abajo son CARRUSELES horizontales
             (27-12-2026), no listas verticales: la portada es un escaparate de
@@ -571,21 +621,62 @@ async function Contenido() {
             </Carrusel>
           </section>
         )}
+
+        {/* LO MÁS LEÍDO EN LIBBOOK (31-12-2026), solo para quien acaba de
+            llegar: menos de 10 libros y menos de 10 contactos. Es lo único
+            de la portada que no necesita que tengas nada ni conozcas a
+            nadie, y por eso es lo que llena una portada vacía.
+
+            Va AL FINAL, que es donde manda el orden de Inicio —de lo tuyo a
+            lo ajeno (§12)—, y en la práctica queda justo debajo de las
+            puertas de alta, porque a quien acaba de llegar las secciones de
+            en medio no le salen: están todas vacías. */}
+        {recienLlegado && descubrir.length > 0 && (
+          <section className="flex flex-col gap-[11px]">
+            <h2 className="text-[21px] font-bold leading-[26px] text-[#2B2440]">
+              Lo más leído en Libbook
+            </h2>
+            <p className="text-[13px] leading-[18px] text-[#6B7280]">
+              Lo que más gente ha terminado por aquí. Si te suena alguno,
+              puedes guardarlo de un toque.
+            </p>
+            <MasLeidos
+              libros={descubrir}
+              volver="/"
+              yaTengo={yaTengoDescubrir}
+              formato="carrusel"
+            />
+          </section>
+        )}
       </div>
     </>
   );
 }
 
-function Titulo({ texto, href, enlace }: { texto: string; href: string; enlace: string }) {
+// El enlace es opcional: hay secciones que no llevan a ninguna pantalla
+// completa porque no hay ninguna detrás ("Recomendado para ti", "Libros de la
+// semana") y, desde el 31-12-2026, tampoco la de añadir el primer libro —
+// mandar a una biblioteca vacía no es llevar a ninguna parte.
+function Titulo({
+  texto,
+  href,
+  enlace,
+}: {
+  texto: string;
+  href?: string;
+  enlace?: string;
+}) {
   return (
     <div className="flex items-center justify-between gap-2">
       <h2 className="text-[21px] font-bold leading-[26px] text-[#2B2440]">{texto}</h2>
-      <Link
-        href={href}
-        className="flex-none text-xs font-semibold leading-[15px] text-[#5B3FE0] hover:underline"
-      >
-        {enlace}
-      </Link>
+      {href && enlace && (
+        <Link
+          href={href}
+          className="flex-none text-xs font-semibold leading-[15px] text-[#5B3FE0] hover:underline"
+        >
+          {enlace}
+        </Link>
+      )}
     </div>
   );
 }

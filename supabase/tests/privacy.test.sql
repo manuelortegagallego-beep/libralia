@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(173);
+select plan(177);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -2413,6 +2413,99 @@ do $$ begin
 end $$;
 reset role;
 select is(current_setting('test.err'), '23514', '173. un reporte senala a un solo comentario');
+
+
+-- ---------------------------------------------------------------------------
+-- 174-177. public.libros_mas_leidos (31-12-2026)
+-- ---------------------------------------------------------------------------
+-- Hermana de libros_de_la_semana (casos 98-102) y con los mismos limites, mas
+-- uno propio: descuenta las cuentas de prueba (§9), que es lo que el 29-12-2026
+-- enseño «Patria» como leido por 12 personas cuando 11 eran robots.
+
+-- Dos fixtures: una obra que solo se lee en privado y otra que solo lee una
+-- cuenta de prueba. Ninguna de las dos debe salir.
+-- Fixtures propios, y NO se reusan los del principio: el caso 234 pone
+-- b0000000-...-0001 en privado y el recorte en cascada se lleva por delante
+-- sus lecturas, asi que para cuando llega este bloque aquella obra ya no
+-- cuenta. Salio rojo al primer intento.
+insert into public.works (id, original_title, data_source, verified) values
+  ('10000000-0000-0000-0000-000000000059', 'Lo lee todo el mundo', 'catalog', true),
+  ('10000000-0000-0000-0000-000000000060', 'Solo en privado', 'catalog', true),
+  ('10000000-0000-0000-0000-000000000061', 'Solo lo leen robots', 'catalog', true);
+
+insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility) values
+  ('b0000000-0000-0000-0000-000000000059', '00000000-0000-0000-0000-00000000000a',
+   '10000000-0000-0000-0000-000000000059', 'read', 'owned', 'contacts'),
+  ('b0000000-0000-0000-0000-000000000060', '00000000-0000-0000-0000-00000000000a',
+   '10000000-0000-0000-0000-000000000060', 'read', 'owned', 'private'),
+  ('b0000000-0000-0000-0000-000000000061', '00000000-0000-0000-0000-00000000000c',
+   '10000000-0000-0000-0000-000000000061', 'read', 'owned', 'contacts');
+
+insert into public.reading_sessions (id, user_book_id, user_id, finished_on, outcome, visibility) values
+  ('c0000000-0000-0000-0000-000000000059', 'b0000000-0000-0000-0000-000000000059',
+   '00000000-0000-0000-0000-00000000000a', '2026-05-01', 'finished', 'contacts'),
+  ('c0000000-0000-0000-0000-000000000060', 'b0000000-0000-0000-0000-000000000060',
+   '00000000-0000-0000-0000-00000000000a', '2026-05-01', 'finished', 'private'),
+  ('c0000000-0000-0000-0000-000000000061', 'b0000000-0000-0000-0000-000000000061',
+   '00000000-0000-0000-0000-00000000000c', '2026-05-01', 'finished', 'contacts');
+
+-- Carol pasa a ser cuenta de prueba. El trigger de inmutabilidad repone el
+-- valor cuando auth.uid() no es nulo, y las claims de un caso anterior siguen
+-- puestas (set_config local dura toda la transaccion): hay que vaciarlas
+-- antes o la marca no se escribe. Tambien salio rojo al primer intento.
+do $$ begin perform set_config('request.jwt.claims', '', true); end $$;
+update public.profiles set is_test = true
+ where id = '00000000-0000-0000-0000-00000000000c';
+
+-- 174. Sin sesion no se puede ni ejecutar: el grant es solo para authenticated.
+set local role anon;
+do $$ begin
+  begin
+    perform public.libros_mas_leidos(20);
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '42501',
+  '174. libros_mas_leidos no se sirve sin sesion');
+
+-- 175. Con sesion devuelve el recuento del libro que si se comparte.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin
+  perform set_config('test.cuenta',
+    coalesce((select lecturas::text from public.libros_mas_leidos(50)
+               where work_id = '10000000-0000-0000-0000-000000000059'), '0'), true);
+end $$;
+reset role;
+select is(current_setting('test.cuenta'), '1',
+  '175. libros_mas_leidos cuenta la lectura compartida');
+
+-- 176. Lo privado no alimenta un numero publico, aunque sea anonimo.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin
+  perform set_config('test.cuenta',
+    (select count(*)::text from public.libros_mas_leidos(50)
+      where work_id = '10000000-0000-0000-0000-000000000060'), true);
+end $$;
+reset role;
+select is(current_setting('test.cuenta'), '0',
+  '176. libros_mas_leidos no cuenta una lectura privada');
+
+-- 177. Y las cuentas de la bateria no inflan el recuento.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin
+  perform set_config('test.cuenta',
+    (select count(*)::text from public.libros_mas_leidos(50)
+      where work_id = '10000000-0000-0000-0000-000000000061'), true);
+end $$;
+reset role;
+select is(current_setting('test.cuenta'), '0',
+  '177. libros_mas_leidos no cuenta las cuentas de prueba');
 
 
 select * from finish();

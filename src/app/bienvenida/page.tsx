@@ -46,7 +46,12 @@ export default async function BienvenidaPage({
     if (nuevo !== '1') {
       redirect('/')
     }
-    return <PrimerosPasos instagram={process.env.NEXT_PUBLIC_INSTAGRAM_LOGIN === '1'} />
+    return (
+      <PrimerosPasos
+        instagram={process.env.NEXT_PUBLIC_INSTAGRAM_LOGIN === '1'}
+        dictado={Boolean(process.env.ANTHROPIC_API_KEY)}
+      />
+    )
   }
 
   // Quien entra con Instagram no tiene correo de verdad —el suyo es

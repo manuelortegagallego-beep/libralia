@@ -1,6 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buscarAutores, buscarPortadas } from "./actividad";
 
+// Los DOS recuentos públicos de Libbook viven aquí juntos a propósito: los
+// dos salen de una función `security definer` acotada en la base, los dos
+// devuelven solo `work_id` y un entero, y los dos piden después el título, la
+// portada y el autor al catálogo. El fichero se llamaba `semana.ts` y se
+// renombró el 31-12-2026, al entrar el segundo.
+
 // Libros de la semana (18-12-2026): las 5 obras que más gente terminó la
 // semana natural anterior, con su recuento.
 //
@@ -12,7 +18,7 @@ import { buscarAutores, buscarPortadas } from "./actividad";
 // los lee cualquiera. Así la excepción a RLS se queda en lo mínimo: el
 // recuento, y nada más.
 
-export type LibroDeLaSemana = {
+export type LibroContado = {
   workId: string;
   slug: string | null;
   titulo: string;
@@ -23,13 +29,39 @@ export type LibroDeLaSemana = {
 
 type Fila = { work_id: string; lecturas: number };
 
+// Lo más leído en Libbook (31-12-2026): el acumulado, sin ventana de tiempo.
+//
+// POR QUÉ NO VALE "Libros de la semana" para esto: con una beta de 20
+// personas, una semana suelta da recuentos de uno o dos, y lo que necesita
+// quien acaba de llegar —y no tiene ni libros ni contactos— es una estantería
+// que mirar. Además `libros_mas_leidos` descuenta las cuentas de prueba
+// (§9), que es lo que el 29-12-2026 enseñó «Patria» como leído por doce
+// personas cuando once eran robots de la batería.
+export async function librosMasLeidos(
+  supabase: SupabaseClient,
+  limite = 20
+): Promise<LibroContado[]> {
+  const { data } = await supabase.rpc("libros_mas_leidos", { p_limite: limite });
+  return ponerleCatalogo(supabase, (data ?? []) as Fila[]);
+}
+
 export async function librosDeLaSemana(
   supabase: SupabaseClient
-): Promise<LibroDeLaSemana[]> {
+): Promise<LibroContado[]> {
   // `rpc` no está tipado contra el esquema, así que el tipo lo pone aquí
   // quien sabe lo que devuelve la función.
   const { data } = await supabase.rpc("libros_de_la_semana");
-  const filas = (data ?? []) as Fila[];
+  return ponerleCatalogo(supabase, (data ?? []) as Fila[]);
+}
+
+// La función de la base no devuelve ni un título: solo el id de la obra y el
+// recuento. El resto se pide aquí a `works`/`editions`/`work_contributors`,
+// que son catálogo y los lee cualquiera, así que la excepción a RLS se queda
+// en lo mínimo. Lo comparten los dos recuentos.
+async function ponerleCatalogo(
+  supabase: SupabaseClient,
+  filas: Fila[]
+): Promise<LibroContado[]> {
   if (filas.length === 0) return [];
 
   const ids = filas.map((f) => f.work_id);

@@ -6,7 +6,9 @@ import { createClient } from "@/lib/supabase/server";
 import { describeEstado, clasesEstado } from "@/lib/estado-lectura";
 import { BotonPrincipal, EstadoVacio, Pantalla, type Tab } from "@/components/pantalla";
 import { PieTarjeta, RejillaLibros, TarjetaLibro } from "@/components/tarjeta-libro";
-import { Estrellas, IconoMas } from "@/components/iconos";
+import { Estrellas } from "@/components/iconos";
+import { MasLeidos } from "@/components/mas-leidos";
+import { librosMasLeidos } from "@/lib/recuentos";
 
 import { rutaDeObra } from "@/lib/obra-url";
 // La biblioteca es siempre la del usuario que la ve: nunca es estática.
@@ -52,7 +54,6 @@ function tabActual(estado: string | undefined): ValorTab {
 export default async function BibliotecaPage({ searchParams }: Props) {
   const { estado, categoria } = await searchParams;
   const actual = tabActual(estado);
-  const estadoAlta = TABS.find((t) => t.valor === actual)!.estadoAlta;
 
   // El filtro por categoría viaja entre pestañas: si llegas desde "Mis
   // categorías favoritas" y cambias de pestaña, sigue filtrando.
@@ -67,15 +68,13 @@ export default async function BibliotecaPage({ searchParams }: Props) {
     <Pantalla
       titulo="Mi biblioteca"
       tabs={tabs}
-      accion={
-        <Link
-          href={`/buscar?estado=${estadoAlta}`}
-          className="flex flex-none items-center justify-center gap-[5px] rounded-full bg-[#5B3FE0] px-3 py-[9px] text-xs font-semibold leading-[15px] text-white transition hover:bg-[#4B32C4]"
-        >
-          <IconoMas />
-          Añadir
-        </Link>
-      }
+      // SIN botón de "+ Añadir" arriba a la derecha desde el 31-12-2026.
+      // Con la biblioteca vacía había dos botones de añadir en la misma
+      // pantalla —ése y el del estado vacío— diciendo lo mismo, y el de
+      // arriba se llevaba el morado sólido, que es el que marca la acción
+      // principal. Añadir se hace desde Buscar, que está en la barra inferior
+      // y sale en todas las pantallas; repetirlo aquí era el mismo ruido que
+      // retiró "Accesos rápidos" de Inicio (§12, 18-12-2026).
     >
       {categoria && (
         <div className="flex flex-wrap items-center gap-[7px]">
@@ -156,7 +155,17 @@ async function Lista({ searchParams }: Props) {
     query = query.eq("reading_status", "to_read").eq("ownership", "not_owned");
   }
 
-  const { data: todos } = await query.returns<Fila[]>();
+  // El recuento de TODA la biblioteca, no solo el de esta pestaña: es lo que
+  // distingue "aquí no tienes nada" de "no tienes nada en ninguna parte", y
+  // solo lo segundo justifica ofrecer lo más leído de la casa. Es un `head`
+  // dentro del mismo viaje, así que no añade espera.
+  const [{ data: todos }, { count: enTodaLaBiblioteca }] = await Promise.all([
+    query.returns<Fila[]>(),
+    supabase
+      .from("user_books")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id),
+  ]);
 
   // El filtro por categoría se aplica en memoria sobre lo que ya ha vuelto:
   // las categorías llegan anidadas en el mismo select, así que filtrarlas en
@@ -182,7 +191,16 @@ async function Lista({ searchParams }: Props) {
         />
       );
     }
+    // LO MÁS LEÍDO EN LIBBOOK (31-12-2026), y solo con la biblioteca entera
+    // vacía. Quien acaba de llegar no se queda con dos botones y un hueco:
+    // debajo tiene veinte libros que mirar, con sus botones de un toque. Con
+    // una pestaña vacía pero libros en otra NO se pinta: ahí no falta qué
+    // leer, falta un libro en esa lista.
+    const descubrir =
+      (enTodaLaBiblioteca ?? 0) === 0 ? await librosMasLeidos(supabase, 20) : [];
+
     return (
+      <>
       <EstadoVacio
         titulo={pestana.vacioTitulo}
         texto={pestana.vacio}
@@ -207,6 +225,26 @@ async function Lista({ searchParams }: Props) {
           </div>
         }
       />
+      {descubrir.length > 0 && (
+        <section className="mt-6 flex flex-col gap-[11px]">
+          <h2 className="text-[21px] font-bold leading-[26px] text-[#2B2440]">
+            Lo más leído en Libbook
+          </h2>
+          <p className="text-[13px] leading-[18px] text-[#6B7280]">
+            Lo que más gente ha terminado por aquí. Si te suena alguno, puedes
+            guardarlo de un toque.
+          </p>
+          {/* REJILLA y no carrusel: esto es una lista que se recorre entera,
+              no un escaparate de cinco (§12). Sin `yaTengo`: la biblioteca
+              está vacía, así que no hay ninguno que ya sea suyo. */}
+          <MasLeidos
+            libros={descubrir}
+            volver={`/biblioteca?estado=${actual}`}
+            formato="rejilla"
+          />
+        </section>
+      )}
+      </>
     );
   }
 

@@ -19,7 +19,13 @@ import { PULSABLE } from "@/components/botones";
 // La navegación va DENTRO de la acción y no en un efecto: así ocurre con el
 // resultado en la mano, sin un render intermedio que pintaría el mensaje un
 // instante antes de irse.
-export function BotonSincronizar({ irA }: { irA?: string } = {}) {
+// `secundario` lo usa Inicio cuando al lado hay ya un "Revisarlas" en morado
+// sólido: dos botones sólidos juntos no dicen cuál es el principal, y el
+// principal ahí es revisar lo que ya está esperando.
+export function BotonSincronizar({
+  irA,
+  secundario = false,
+}: { irA?: string; secundario?: boolean } = {}) {
   const router = useRouter();
   const [estado, accion, pendiente] = useActionState<EstadoSync>(async () => {
     const r = await sincronizarAhora();
@@ -32,7 +38,11 @@ export function BotonSincronizar({ irA }: { irA?: string } = {}) {
       <button
         type="submit"
         disabled={pendiente}
-        className={`${PULSABLE} self-start rounded-full bg-[#5B3FE0] px-5 py-2 text-[13px] font-semibold text-white hover:bg-[#4B32C4] disabled:opacity-60`}
+        className={`${PULSABLE} self-start rounded-full px-5 py-2 text-[13px] font-semibold disabled:opacity-60 ${
+          secundario
+            ? "border border-[#DAD2F8] bg-white text-[#5B3FE0] hover:bg-[#EDE7FB]"
+            : "bg-[#5B3FE0] text-white hover:bg-[#4B32C4]"
+        }`}
       >
         {pendiente ? "Buscando…" : "Buscar reseñas nuevas"}
       </button>

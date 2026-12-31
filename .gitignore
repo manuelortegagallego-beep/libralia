@@ -46,3 +46,7 @@ next-env.d.ts
 
 # Bloc de notas local: ha llegado a tener dentro el client secret de Google.
 doc.txt
+
+# Nunca: un fichero con una clave suelto en la raiz (31-12-2026).
+anthropic api key.txt
+*api key*.txt
