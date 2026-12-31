@@ -96,7 +96,10 @@ async function Lista() {
             &quot;compartir actividad&quot; en su perfil.
           </>
         }
-        accion={<BotonPrincipal href="/contactos">Buscar contactos</BotonPrincipal>}
+        // Al directorio y no a /contactos (31-12-2026): quien ve esta
+        // pantalla vacía no tiene a quién seguir, y la lista de contactos
+        // está igual de vacía. Lo que necesita es encontrar a alguien.
+        accion={<BotonPrincipal href="/buscar?tipo=personas">Buscar lectores</BotonPrincipal>}
       />
     );
   }

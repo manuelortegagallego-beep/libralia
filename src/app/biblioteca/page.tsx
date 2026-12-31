@@ -187,9 +187,24 @@ async function Lista({ searchParams }: Props) {
         titulo={pestana.vacioTitulo}
         texto={pestana.vacio}
         accion={
-          <BotonPrincipal href={`/buscar?estado=${pestana.estadoAlta}`} icono>
-            Añadir un libro
-          </BotonPrincipal>
+          // Dos puertas y no una (31-12-2026): quien no encuentra su libro
+          // por el título se queda sin salida con un solo botón, y contarlo
+          // con sus palabras es justo la que se inventó para eso (§4.22).
+          // La segunda solo cuando el extractor está configurado, por lo
+          // mismo que la caja no se pinta sin clave.
+          <div className="flex flex-col items-center gap-2">
+            <BotonPrincipal href={`/buscar?estado=${pestana.estadoAlta}`} icono>
+              Añadir un libro
+            </BotonPrincipal>
+            {process.env.ANTHROPIC_API_KEY && (
+              <Link
+                href="/buscar#contar"
+                className="text-xs font-semibold text-[#5B3FE0] hover:underline"
+              >
+                O cuéntamelo con tus palabras
+              </Link>
+            )}
+          </div>
         }
       />
     );

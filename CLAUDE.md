@@ -654,6 +654,17 @@ un libro*, *contármelo con mis palabras* y *traer mis reseñas de Instagram*.
   y ninguno empezado, la frase de siempre. Sale del recuento de `user_books`
   que la portada **ya hacía** dentro de su `Promise.all`, así que no añade ni
   un viaje.
+- **Y Biblioteca ofrece también las dos**: con un solo botón, quien no
+  encuentra su libro por el título se queda sin salida, y contarlo con sus
+  palabras es justo la puerta que se inventó para eso (§4.22). La segunda
+  solo cuando el extractor está configurado, por lo mismo que la caja no se
+  pinta sin clave.
+- **El estado vacío de Actividad lleva al directorio**, no a `/contactos`:
+  quien ve esa pantalla vacía no tiene a quién seguir, y su lista de contactos
+  está igual de vacía. Lo que necesita es encontrar a alguien.
+- **El caso "con libros y sin contactos" no necesitó nada nuevo**: el banner
+  de invitar a un amigo (25-12-2026) ya se pinta hasta los 10 contactos y hace
+  justo eso.
 
 ### Reportar un comentario
 
@@ -714,9 +725,19 @@ con ella), aplicada con `supabase db push --remote` y leída con `resumir.sed`
 (§3), nunca por la última línea del CLI. `npx tsc --noEmit`,
 `npx eslint src --max-warnings=0` y **`npm run build`**, que es el único que
 caza `force-dynamic` con `cacheComponents` y las exportaciones no-async en un
-fichero `"use server"`. Y dos scripts nuevos, **`smoke59` y `smoke60`**, los
-dos en verde contra local; se lanzan de uno en uno, que es lo que se puede
-hacer mientras la batería entera siga parada (§9).
+fichero `"use server"`. Y **cuatro scripts nuevos** —`smoke59` (el
+directorio), `smoke60` (añadir de un toque), `smoke61` (aceptar, rechazar y
+cancelar una solicitud) y `smoke62` (reportar un comentario)—, los cuatro en
+verde contra local; se lanzan de uno en uno, que es lo que se puede hacer
+mientras la batería entera siga parada (§9).
+
+- **Un tropiezo que se repitió en los tres primeros y conviene no repetir**:
+  `page.waitForURL(/tab=solicitudes/)` —o `/\/buscar/`— **resuelve al
+  instante** cuando ya estás en esa URL, así que la prueba seguía antes de que
+  la acción hubiera guardado nada y daba rojos que no existían. La señal buena
+  es la que de verdad cambia: el ancla que pone el servidor al volver
+  (`#r-<workId>`) o que la fila desaparezca (`waitFor({state:'detached'})`),
+  que además **es** lo que se quiere afirmar.
 
 ## 5. Flujo principal de usuario
 
