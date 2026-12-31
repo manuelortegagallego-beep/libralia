@@ -111,10 +111,15 @@ export async function enviarSolicitud(
   await supabase
     .from('contacts')
     .insert({ requester_id: myId, addressee_id: targetId, status: 'pending' })
-  // La lista de solicitudes vuelve sobre sí misma, así que sin revalidar
-  // seguiría enseñando la fila que se acaba de despachar.
+  // Hay que revalidar LA RUTA DE DESTINO, no solo /contactos, y no es
+  // decorativo: al volver a la misma lista de la que se salió, el `redirect`
+  // solo mueve el scroll, así que seguiría ofreciendo "Conectar" sobre
+  // alguien a quien acabas de escribir. Es el mismo aviso de §12 que ya
+  // mordió con "Me lo apunto" el 17-12-2026, y lo cazó smoke59.
+  const aDonde = rutaDeVuelta(volverA, `/perfil/${targetUsername}`)
+  revalidatePath(aDonde.split('#')[0].split('?')[0])
   revalidatePath('/contactos')
-  redirect(rutaDeVuelta(volverA, `/perfil/${targetUsername}`))
+  redirect(aDonde)
 }
 
 // Como `enviarSolicitud`, con la ruta de vuelta obligatoria por lo mismo: un
@@ -132,10 +137,15 @@ export async function aceptarSolicitud(
     .update({ status: 'accepted' })
     .eq('requester_id', requesterId)
     .eq('addressee_id', myId)
-  // La lista de solicitudes vuelve sobre sí misma, así que sin revalidar
-  // seguiría enseñando la fila que se acaba de despachar.
+  // Hay que revalidar LA RUTA DE DESTINO, no solo /contactos, y no es
+  // decorativo: al volver a la misma lista de la que se salió, el `redirect`
+  // solo mueve el scroll, así que seguiría ofreciendo "Conectar" sobre
+  // alguien a quien acabas de escribir. Es el mismo aviso de §12 que ya
+  // mordió con "Me lo apunto" el 17-12-2026, y lo cazó smoke59.
+  const aDonde = rutaDeVuelta(volverA, `/perfil/${requesterUsername}`)
+  revalidatePath(aDonde.split('#')[0].split('?')[0])
   revalidatePath('/contactos')
-  redirect(rutaDeVuelta(volverA, `/perfil/${requesterUsername}`))
+  redirect(aDonde)
 }
 
 // Sirve tanto para rechazar una solicitud pendiente como para eliminar un
@@ -153,10 +163,15 @@ export async function eliminarContacto(
     .or(
       `and(requester_id.eq.${myId},addressee_id.eq.${otherId}),and(requester_id.eq.${otherId},addressee_id.eq.${myId})`
     )
-  // La lista de solicitudes vuelve sobre sí misma, así que sin revalidar
-  // seguiría enseñando la fila que se acaba de despachar.
+  // Hay que revalidar LA RUTA DE DESTINO, no solo /contactos, y no es
+  // decorativo: al volver a la misma lista de la que se salió, el `redirect`
+  // solo mueve el scroll, así que seguiría ofreciendo "Conectar" sobre
+  // alguien a quien acabas de escribir. Es el mismo aviso de §12 que ya
+  // mordió con "Me lo apunto" el 17-12-2026, y lo cazó smoke59.
+  const aDonde = rutaDeVuelta(volverA, `/perfil/${otherUsername}`)
+  revalidatePath(aDonde.split('#')[0].split('?')[0])
   revalidatePath('/contactos')
-  redirect(rutaDeVuelta(volverA, `/perfil/${otherUsername}`))
+  redirect(aDonde)
 }
 
 export async function bloquearUsuario(otherId: string, otherUsername: string) {

@@ -95,6 +95,10 @@ export function TarjetaResultado({
             estado={estadoInicial}
           />
         ) : (
+          // LOS CUATRO, igual que un resultado de casa (31-12-2026). Hasta
+          // hoy aquí solo había dos y "Lo he leído" llevaba al formulario,
+          // y es justo donde más se nota: un libro que todavía no está en
+          // nuestro catálogo es el caso corriente de quien añade su primero.
           <>
             <form action={accionDesdeCatalogo.bind(null, "leido")}>
               {campos}
@@ -104,6 +108,20 @@ export function TarjetaResultado({
               )}
               <BotonEnvio className={BOTON_MODAL} aria-label={`He leído «${titulo}»`}>
                 Lo he leído
+              </BotonEnvio>
+            </form>
+            <form action={accionDesdeCatalogo.bind(null, "leyendo")}>
+              {campos}
+              <input type="hidden" name="volver" value={ancla} />
+              <BotonEnvio className={BOTON_MODAL} aria-label={`Estoy leyendo «${titulo}»`}>
+                Lo estoy leyendo
+              </BotonEnvio>
+            </form>
+            <form action={accionDesdeCatalogo.bind(null, "pendiente")}>
+              {campos}
+              <input type="hidden" name="volver" value={ancla} />
+              <BotonEnvio className={BOTON_MODAL} aria-label={`Tengo pendiente «${titulo}»`}>
+                Lo tengo pendiente
               </BotonEnvio>
             </form>
             <form action={accionDesdeCatalogo.bind(null, "lo_quiero")}>

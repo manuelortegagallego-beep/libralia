@@ -67,10 +67,7 @@ export async function login(
   // Quien llega por un enlace de invitación pero ya tenía cuenta acaba
   // iniciando sesión, no registrándose: la invitación vale igual.
   await cumplirInvitacionPendiente()
-  // Al segundo paso de la bienvenida, no a Inicio: elegir nombre es la mitad
-  // del alta, y lo que de verdad falta es el primer libro (§8, el embudo
-  // medido el 29-12-2026).
-  redirect('/bienvenida?nuevo=1')
+  redirect('/')
 }
 
 

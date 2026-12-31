@@ -5,7 +5,7 @@ const { readFileSync } = require('fs');
 
 const env = Object.fromEntries(
   readFileSync('c:/Repositorios/Libralia/.env.local', 'utf8')
-    .split('\n').map((l) => l.match(/^([A-Z0-9_]+)=(.*)$/)).filter(Boolean)
+    .split(/\r?\n/).map((l) => l.match(/^([A-Z0-9_]+)=(.*)$/)).filter(Boolean)
     .map((m) => [m[1], m[2].trim()])
 );
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {

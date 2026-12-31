@@ -680,6 +680,33 @@ un libro*, *contármelo con mis palabras* y *traer mis reseñas de Instagram*.
 - `reports` sigue **sin política de `select`**: lo propio se ve con
   `mis_reportes()` (§12).
 
+### Lo que cazaron los dos scripts nuevos, que es a lo que van
+
+`smoke59` (el directorio) y `smoke60` (añadir de un toque) encontraron **dos
+fallos de verdad**, y conviene que estén escritos porque ninguno de los dos
+lo veían `tsc`, `eslint` ni `npm run build`:
+
+- **`login` mandaba a la bienvenida.** Al encadenar el segundo paso se
+  sustituyó `redirect('/')` por `redirect('/bienvenida?nuevo=1')` en los
+  **tres** sitios donde aparecía esa línea, y uno era entrar con correo y
+  contraseña. **Entrar no es llegar por primera vez**: quien entra todos los
+  días habría visto "¿por dónde empiezas?" cada vez.
+- **En `/buscar`, los resultados de Google seguían con DOS botones**, y "Lo he
+  leído" llevaba al formulario. Es la mitad que más importa: un libro que
+  todavía no está en nuestro catálogo es el caso corriente de quien añade su
+  primero. Un resultado de casa pasa por `AccionesTarjeta`, pero uno de Google
+  pasa por `accionDesdeCatalogo`, que es otra rama — y se había quedado atrás.
+  Ahora acepta los cuatro destinos y, tras resolver la obra, llama a las
+  mismas acciones.
+
+Y uno de intendencia que tenía **la batería entera parada sin que se notara**:
+`.env.local` pasó a finales de línea **CRLF**, y los cinco scripts que lo leen
+lo parseaban con `split('\n')` + `/^([A-Z0-9_]+)=(.*)$/`. En JavaScript **`.`
+no casa `\r`**, que es un terminador de línea, así que el regex no casaba ni
+una sola variable: `createClient` recibía `undefined` y el fallo que se veía
+era *"supabaseUrl is required"*, que no apunta a la causa ni de lejos. Ahora
+parten con `split(/\r?\n/)`.
+
 ### Verificación
 
 Suite pgTAP de 164 a **173 casos** (y el número del plan, en `resumir.sed`,
@@ -687,7 +714,9 @@ con ella), aplicada con `supabase db push --remote` y leída con `resumir.sed`
 (§3), nunca por la última línea del CLI. `npx tsc --noEmit`,
 `npx eslint src --max-warnings=0` y **`npm run build`**, que es el único que
 caza `force-dynamic` con `cacheComponents` y las exportaciones no-async en un
-fichero `"use server"`.
+fichero `"use server"`. Y dos scripts nuevos, **`smoke59` y `smoke60`**, los
+dos en verde contra local; se lanzan de uno en uno, que es lo que se puede
+hacer mientras la batería entera siga parada (§9).
 
 ## 5. Flujo principal de usuario
 

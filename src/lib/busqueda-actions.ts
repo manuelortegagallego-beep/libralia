@@ -2,7 +2,12 @@
 
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { actualizarEstado, registrarLectura, type LibroState } from '@/lib/libros-actions'
+import {
+  actualizarEstado,
+  marcarLeidoRapido,
+  registrarLectura,
+  type LibroState,
+} from '@/lib/libros-actions'
 import type { LibroCatalogo } from '@/lib/catalogo'
 import {
   buscarObraExistente,
@@ -102,8 +107,12 @@ async function resolverObra(formData: FormData, userId: string): Promise<string 
 // "Lo he leído" va al formulario de siempre y "Me lo apunto" llama a
 // `actualizarEstado`, con sus validaciones y su `volver`. Aquí no se decide
 // nada de privacidad.
+// Los CUATRO estados, desde el 31-12-2026 (§4.23). Antes eran dos, y "Lo he
+// leído" llevaba al formulario: justo en los resultados de Google, que es
+// donde más se nota, porque un libro que todavía no está en el catálogo es el
+// caso corriente de alguien que añade su primero. Lo cazó smoke60.
 export async function accionDesdeCatalogo(
-  destino: 'leido' | 'lo_quiero',
+  destino: 'leido' | 'leyendo' | 'pendiente' | 'lo_quiero',
   formData: FormData
 ) {
   const supabase = await createClient()
@@ -126,17 +135,22 @@ export async function accionDesdeCatalogo(
   // al volver y se aterrizaría arriba del todo.
   const volver = `${volverLimpio(formData)}#r-${workId}`
 
+  formData.set('volver', volver)
+
   if (destino === 'leido') {
-    const query = new URLSearchParams({ volver })
+    // Un "+ Añadir" que llegó desde Biblioteca con `?estado=` manda a qué
+    // pestaña va el libro, y eso gana sobre el botón que se pulse: es lo que
+    // el usuario pidió antes de llegar aquí (§5.2).
     const estado = String(formData.get('estado_inicial') ?? '')
-    if (estado === 'leido' || estado === 'pendiente' || estado === 'lo_quiero') {
-      query.set('estado', estado)
+    if (estado === 'pendiente' || estado === 'lo_quiero') {
+      formData.set('estado', estado)
+      return actualizarEstado(workId, formData)
     }
-    redirect(`/libros/${workId}/leido?${query}`)
+    formData.set('estado', 'leido')
+    return marcarLeidoRapido(workId, formData)
   }
 
-  formData.set('estado', 'lo_quiero')
-  formData.set('volver', volver)
+  formData.set('estado', destino)
   return actualizarEstado(workId, formData)
 }
 
