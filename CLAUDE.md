@@ -485,6 +485,210 @@ estrellas, habla de cómo los tiempos cambian, lo leí en el 2024»*. Migración
   urgente que con Instagram, porque lo dictado puede llevar lo que a uno se le
   ocurra.
 
+## 4.23 Activación y descubrimiento social (31-12-2026)
+
+Rama `instagram`, en preview, **sin tocar producción**. Migración
+`20270107000000_descubrimiento_y_reportes.sql`. **Ninguna política existente
+cambia**; lo único que se amplía es `private.can_view_avatar`, que es una
+función, no una política.
+
+- **El problema está medido y es el mismo de §4.21 y §4.22** (§8, 29-12-2026):
+  de 20 cuentas reales, **10 no han escrito nunca nada** y casi todas **sí
+  tienen un contacto aceptado**. El alta y la invitación funcionan; lo que no
+  llega a pasar es **añadir el primer libro**. Esto ataca las dos mitades:
+  que añadir el primero cueste un toque, y que haya a quién seguir.
+
+- **Lo que NO se hace, y por qué.** Nada de **métricas ni tabla de eventos**
+  (decisión del titular, 31-12-2026): se mide cuando haya algo nuevo que
+  medir, y así `/cookies` puede seguir diciendo que no hay analítica, que hoy
+  es verdad. Nada de **libros destacados ni géneros favoritos en el perfil de
+  un desconocido**: hoy **no es posible**, porque la interfaz solo ofrece
+  *Privado* y *Contactos* (§4.6) y por tanto nadie tiene libros visibles para
+  quien no es contacto suyo; enseñarlos pediría un tercer nivel de
+  visibilidad, con su migración y su matriz pgTAP. Queda como decisión
+  pendiente, no como olvido. Y nada de **seguidores**: el vínculo sigue siendo
+  mutuo.
+
+### Buscar personas, y se sale por defecto
+
+`public.buscar_personas(p_texto, p_pagina)` es el **séptimo** caso del patrón
+de §4.13, §4.16, §4.17, §4.19 y las dos de §12: `security definer`, escrita y
+probada en la base, nunca una excepción en el frontend. Devuelve `username`,
+`display_name`, `bio`, la **ruta** del avatar y **el vínculo que ya tienes**
+con esa persona, que es lo que permite pintar el botón correcto sin una
+consulta por fila.
+
+- **Esto DEROGA una decisión expresa de privacidad**, la de §12: *«no hay
+  autocompletado de usuarios, a propósito, para no poder enumerarlos»*. Se
+  hace a sabiendas y esa línea **se ha reescrito, no silenciado**.
+- **`profiles.discoverable`, `default true`**, y ese default es correcto aquí
+  y no inventa un hecho sobre nadie: es una **preferencia**, no el registro de
+  algo ocurrido — al revés que `terms_accepted_at` (§9), que se quedó sin
+  default justo por eso. **Sin trigger de inmutabilidad**, también al revés
+  que `is_test` o `alta_redundante`: es suya y la cambia cuando quiera. Vive
+  en Perfil → Editar, junto a los otros dos ajustes de privacidad, y no en Mi
+  cuenta: los tres juntos o ninguno.
+- **Los tres frenos, y qué frena cada uno.** **Mínimo 3 caracteres**: con una
+  o dos letras se devuelve media base. **20 resultados por página y 3 páginas
+  como tope** (60 en total): sin recorrer el abecedario no se saca el padrón.
+  Y **fuera quien no quiera salir, y fuera los bloqueos en los dos sentidos**
+  (`is_blocked_between`, como todas las demás).
+  - **Conviene ser honesto sobre el segundo**: no es un límite de frecuencia.
+    Uno de verdad necesitaría guardar estado —otra tabla, justo lo que se
+    descartó— o Redis, que §2 prohíbe. Es lo que se puede hacer sin
+    infraestructura nueva.
+- **Qué NO devuelve**: ni correo, ni `profile_visibility`, ni
+  `default_visibility`, ni `share_activity`, ni nada de su biblioteca. Lo
+  mismo que `tarjetas_de_perfil` (§4.17) y por el mismo motivo.
+- **El orden es determinista** (exacto → prefijo → username → id), por lo
+  mismo que el desempate del buscador de libros (§5.2): con un empate el
+  orden que devuelve PostgreSQL es arbitrario y una prueba no puede afirmar
+  nada.
+- **Sin acentos con `translate`, no con la extensión `unaccent`**: una
+  dependencia nueva para esto no sale a cuenta (§2).
+
+**La foto SÍ se ve en el directorio, y es un cambio de exposición.**
+`private.can_view_avatar` aplicaba `can_view` sobre el `profile_visibility`
+del dueño (§4.14), así que a un desconocido le tocaba el monograma — y una
+lista de resultados en monogramas no sirve para reconocer a nadie, que es a lo
+que se va. Ahora firma **además** la de quien está en el directorio.
+
+- **Ninguna de las cuatro políticas de `storage.objects` cambia**: lo que
+  cambia es la función que usan. El bucket sigue privado y la ruta sigue
+  siendo `<uuid>/<azar>.webp`.
+- **El caso 54 afirmaba lo contrario y se reescribió, no se silenció**: decía
+  que un no-contacto no ve la foto, que es exactamente la regla derogada.
+- Quien se quita del directorio **vuelve a salir con monograma sin tocar
+  nada**: la firma simplemente no sale y `Avatar` cae al monograma.
+- **La tarjeta mínima de `/perfil/[username]` gana esa foto**, y nada más: su
+  biblioteca, sus lecturas y sus listas siguen tapadas exactamente igual.
+
+**Dónde vive**: `/buscar` gana **dos chips, *Libros* y *Personas***, con
+`?tipo=personas`. **No una sexta pestaña en la barra inferior**: cinco
+destinos son los que caben a 390 px (§12). Los chips los pinta `Pantalla`, o
+sea que el marco se monta antes del `<Suspense>` y lo que tarda sigue dentro
+(§12).
+
+### Solicitudes y compartir perfil
+
+- **La pestaña de solicitudes no ofrecía NADA hasta hoy**: para aceptar había
+  que entrar en el perfil del otro, y para rechazar o cancelar no había forma
+  desde allí. Ahora lleva **Aceptar**, **Rechazar** y **Cancelar**.
+  **Ninguna acción nueva**: `eliminarContacto` ya borraba la fila en los dos
+  sentidos; lo que faltaba era ofrecerla.
+  - **Sin confirmación**, al revés que eliminar un contacto ya aceptado (§12):
+    una solicitud pendiente no se pierde, se puede volver a mandar.
+  - `enviarSolicitud`, `aceptarSolicitud` y `eliminarContacto` ganan **a dónde
+    volver**, como ya hacía el formulario de "Leído" (§5.8): desde una lista
+    se quiere seguir despachándola, no acabar en el perfil del último. Es
+    **obligatorio y casi siempre `null`**, no opcional, y eso no es capricho:
+    con un parámetro opcional al final, `action={accion.bind(null, a, b)}`
+    queda tipado como `(volverA?: string) => …` y **React no lo acepta como
+    acción de formulario**, porque espera recibir el `FormData`. Lo cazó
+    `tsc`. Y las tres **revalidan `/contactos`**, porque la lista vuelve sobre
+    sí misma y si no seguiría enseñando la fila recién despachada.
+- **Compartir mi perfil** reusa el `<dialog>` de compartir un libro (§12), que
+  gana tres textos parametrizables. **No se escribió un segundo diálogo**, y
+  el motivo está documentado: ya pasó con el de invitar a un amigo —dos copias
+  del mismo `<dialog>` y solo una con el `m-auto` que lo centra—. El enlace lo
+  compone el **servidor** con `origenPublico()`, nunca escrito a mano.
+
+### Añadir un libro de un toque
+
+- **Los cuatro estados se guardan de un toque** desde el modal de un libro:
+  *Lo he leído*, *Lo estoy leyendo*, *Lo tengo pendiente* y *Me lo apunto*.
+  Hasta hoy solo "Me lo apunto" lo era, y "Lo he leído" abría un formulario de
+  seis campos — ese es el paso que la mitad de la beta no daba.
+- **El formulario no se ha ido**: baja a **"Añadir valoración y reseña"**,
+  debajo, que es donde tiene sentido — después de haber guardado el libro, y
+  solo si se quiere.
+- **`marcarLeidoRapido` NO es una acción nueva de verdad, y es deliberado**:
+  por debajo llama a `registrarLectura` con el formulario vacío, que ya sabe
+  cerrar la lectura abierta o crear una terminada sin fecha, heredar la
+  visibilidad del perfil (§4.4), avisar a quien publicó el evento (§4.15) y
+  volver donde estabas. Escribir aquí una copia recortada de todo eso es justo
+  el error que se cometió y se deshizo con `terminarLectura` el 16-12-2026.
+- **LA ÚNICA REGLA PROPIA ES LA RELECTURA**, y no se puede saltar: si el libro
+  ya tiene una lectura terminada y ninguna abierta, guardar en silencio
+  añadiría una relectura por sorpresa, que es **exactamente** el fallo que el
+  aviso de §5.10 vino a corregir. Entonces esto **no guarda**: lleva al
+  formulario, que es donde está el aviso. **La comprobación vive en la acción
+  y no en la pantalla a propósito**: las seis que abren el modal no tienen ese
+  dato, y pasárselo a todas serían seis consultas para una regla que es una.
+- **Y si venía de "Leyendo", la fecha se pone a hoy**, que es la excepción del
+  17-12-2026 a "sin fecha salvo que la enciendas" (§5.7). Hay que repetirla
+  aquí porque el formulario, que es donde vivía, ya no pasa por en medio. Por
+  eso "Lo he terminado" de Inicio también es de un toque desde hoy.
+- **`actualizarEstado` acepta además `leyendo`**, en vez de usar
+  `cambiarEstadoLectura`, que hace lo mismo: esta acción es la que sabe volver
+  a la pantalla desde la que se pulsó y revalidarla; aquella redirige siempre
+  a la ficha.
+- **La visibilidad sigue saliendo del perfil** (§4.4): un alta de un toque no
+  pregunta nada y no por eso queda menos protegida.
+
+### La bienvenida tiene dos pasos, y es para todos
+
+`/bienvenida` existía solo para quien entra con Google o Instagram, y solo
+para elegir nombre de usuario. Ahora tiene **dos pasos**: elegir nombre (solo
+si el suyo es automático, que es la comprobación que ya hacía
+`usuarioAutomatico`) y **"¿por dónde empiezas?"**, con tres caminos — *buscar
+un libro*, *contármelo con mis palabras* y *traer mis reseñas de Instagram*.
+
+- **Los tres llevan a pantallas que ya existen** (`/buscar`, `/buscar#contar`,
+  `/instagram`): no se duplica ningún flujo, solo se nombran las puertas que
+  hasta hoy había que encontrar. El de Instagram **no se pinta sin
+  configuración**, igual que la caja de contar no se pinta sin clave (§4.22).
+- **Se puede saltar**, y el enlace de saltar se lee igual de bien que los
+  caminos: obligar a elegir ahí sería poner una pared justo donde el embudo ya
+  se estrecha.
+- **Sin columna nueva**: se llega con `?nuevo=1`, que ponen el alta por correo
+  (al confirmarla, en `/auth/confirm`), el callback de Google —por la vía del
+  paso 1— y la propia acción de elegir nombre. Quien recargue o vuelva no
+  pierde nada, porque la pantalla no guarda estado.
+- **`#contar` abre la caja sola**, con `useSyncExternalStore` y **no** con un
+  `setState` dentro de un `useEffect` (que el linter de React rechaza) ni
+  leyendo el hash en el estado inicial (que sería un desajuste de
+  hidratación): el snapshot del servidor es `false`.
+- **Inicio distingue dos estados vacíos**: con la biblioteca vacía ofrece las
+  **dos puertas de alta**, porque lo que falta es el primer libro; con libros
+  y ninguno empezado, la frase de siempre. Sale del recuento de `user_books`
+  que la portada **ya hacía** dentro de su `Promise.all`, así que no añade ni
+  un viaje.
+
+### Reportar un comentario
+
+- `reports` gana `comment_alta_id`, `comment_lectura_id` (las dos con
+  `on delete set null`) y `comment_text`, más un `check` que impide que un
+  reporte señale a los dos a la vez — dos columnas y no una por lo mismo que
+  los dos tipos de notificación de comentario (§4.15): cada tabla vive por su
+  cuenta.
+- **`target_user_id` sigue siendo obligatorio y es el AUTOR del comentario**,
+  así que reportar un comentario es reportar a su autor señalando qué
+  escribió. Por eso **no hubo que tocar el `not null`, ni el check que ya
+  había, ni la política `reports_insert`**, que solo exige
+  `reporter_id = auth.uid()`.
+- **ESTO NO AÑADE MODERACIÓN.** §4.16 dejó los comentarios sin ella a
+  propósito —el autor borra los suyos y el dueño del evento borra cualquiera
+  del suyo— y eso sigue igual: esto es una vía para avisar, y se revisa en
+  Studio como el resto.
+- **El texto denunciado se COPIA, y es una excepción consciente a §4.9**: un
+  reporte sin lo denunciado no se puede revisar, y el autor puede borrar su
+  comentario justo después —de hecho es lo que hará—, con lo que el
+  `on delete set null` dejaría el reporte apuntando a nada. Es el mismo
+  razonamiento que en los mensajes directos (§4.20) y **no es precedente para
+  nada más**.
+- `reports` sigue **sin política de `select`**: lo propio se ve con
+  `mis_reportes()` (§12).
+
+### Verificación
+
+Suite pgTAP de 164 a **173 casos** (y el número del plan, en `resumir.sed`,
+con ella), aplicada con `supabase db push --remote` y leída con `resumir.sed`
+(§3), nunca por la última línea del CLI. `npx tsc --noEmit`,
+`npx eslint src --max-warnings=0` y **`npm run build`**, que es el único que
+caza `force-dynamic` con `cacheComponents` y las exportaciones no-async en un
+fichero `"use server"`.
+
 ## 5. Flujo principal de usuario
 
 1. Barra de búsqueda (título, autor o ISBN): buscar y dar de alta son el mismo flujo, no dos pantallas separadas.
@@ -632,7 +836,7 @@ estrellas, habla de cómo los tiempos cambian, lo leí en el 2024»*. Migración
      - **Primera medición real, 29-12-2026, sobre 20 cuentas**: **5 volvieron otro día** (y una es la del titular, así que **4 personas**), **5 usaron la app solo el día del alta** y **10 no han escrito nunca nada**. Las **seis** altas del 20-12 y las **tres** del 25-12 no dejaron ninguna activa.
      - **Dónde se cae el embudo, y es un dato, no una impresión**: casi todos los que no han escrito nada **sí tienen un contacto aceptado**, o sea que se registraron y aceptaron la invitación. Lo que no llegan a hacer es **añadir el primer libro**. El alta y el enlace de invitación funcionan; el paso siguiente no.
    - Importar CSV de Goodreads: **aplazado**, no se construye todavía. Antes de hacerlo, preguntar a la gente de la beta si usa Goodreads y si le serviría; solo se retoma si hay demanda real.
-3. **Social (hecho)**: perfiles públicos, solicitudes de contacto, ver bibliotecas de contactos, bloqueos, reportes (mínimo viable, sin email, se repasan en Supabase Studio) feed (altas + lecturas, con opt-in `share_activity`), reacciones a los eventos del feed (§4.13) notificaciones (§4.15) y comentarios en los eventos de Actividad (§4.16, 15-12-2026; sustituyen al "aplazado" que figuraba aquí), con **respuestas de un nivel** desde el 20-12-2026) **mensajes directos entre contactos** (§4.20, 20-12-2026; estaban en la fase 6 como "solo si la piden") y **avisos push** de mensaje, comentario y solicitud de contacto (§4.15, 21-12-2026). **Instagram** (§4.21, 30-12-2026) está en una rama aparte, en preview: entrar con Instagram e importar las reseñas ya escritas. **"Ha cambiado su foto de perfil" como evento del feed: aplazado** (14-12-2026, decisión expresa). Pedía una tabla de eventos de perfil o una vista nueva sobre `profiles` con su matriz pgTAP, y el feed hoy solo referencia altas y lecturas; se retoma si la beta pide más movimiento en Actividad.
+3. **Social (hecho)**: perfiles públicos, solicitudes de contacto, ver bibliotecas de contactos, bloqueos, reportes (mínimo viable, sin email, se repasan en Supabase Studio) feed (altas + lecturas, con opt-in `share_activity`), reacciones a los eventos del feed (§4.13) notificaciones (§4.15) y comentarios en los eventos de Actividad (§4.16, 15-12-2026; sustituyen al "aplazado" que figuraba aquí), con **respuestas de un nivel** desde el 20-12-2026) **mensajes directos entre contactos** (§4.20, 20-12-2026; estaban en la fase 6 como "solo si la piden") y **avisos push** de mensaje, comentario y solicitud de contacto (§4.15, 21-12-2026). **Instagram** (§4.21, 30-12-2026) está en una rama aparte, en preview: entrar con Instagram e importar las reseñas ya escritas, y en esa misma rama va el **directorio de personas** (§4.23, 31-12-2026), que es lo primero que deroga la decisión de no poder buscar usuarios por coincidencia parcial. **"Ha cambiado su foto de perfil" como evento del feed: aplazado** (14-12-2026, decisión expresa). Pedía una tabla de eventos de perfil o una vista nueva sobre `profiles` con su matriz pgTAP, y el feed hoy solo referencia altas y lecturas; se retoma si la beta pide más movimiento en Actividad.
 4. Estadísticas, escáner de ISBN con cámara, foto con IA, normalización de géneros, reto anual. **El primer trozo de esto ya está, en la rama `instagram`**: dar de alta un libro contándolo con tus palabras (§4.22, 30-12-2026), que es un LLM leyendo lo que escribe el usuario, no inventando datos bibliográficos (§6).
 5. App móvil (Expo).
 6. Crecimiento: recomendaciones y clubes. (La **mensajería** salió de aquí el 20-12-2026: está hecha, en fase 3, §4.20.)
@@ -903,7 +1107,8 @@ Consecuencias de entonces, ya resueltas:
 - Secciones por pestaña: **Biblioteca** → Mis lecturas (`read`/`reading`/`abandoned`) · Pendientes (`to_read`+`owned`) · Los quiero (`to_read`+`not_owned`, se llamaba "Quiero" hasta el 14-12-2026), con `?estado=`; además **`?categoria=`** (15-12-2026) filtra por categoría dentro de la pestaña, con un chip y "Quitar filtro", y el filtro viaja al cambiar de pestaña. Se filtra **en memoria** sobre lo que ya ha vuelto, porque las categorías llegan anidadas en el mismo select. **Perfil** → Mi perfil · Mi cuenta (incluye el email y cerrar sesión) · Estadísticas.
 - **Contactos es pantalla propia desde el 15-12-2026**, ya no una pestaña de Perfil: tiene cuatro secciones y dos filas de pestañas no caben en 390 px. `?tab=lecturas|mensajes|solicitudes` (sin `tab`, **"Contactos"**, que se llamó "Tus contactos" hasta el 21-12-2026: dentro de la pantalla Contactos el "Tus" no distinguía nada y robaba ancho a las otras tres pestañas). Se llega desde la **barra inferior**, desde el **contador "Contactos"** de Mi perfil, que ahora es un enlace (los tres contadores lo son), y desde el estado vacío de Actividad.
   - **La pestaña "Buscar" desapareció el 20-12-2026 y su hueco lo ocupa "Mensajes"** (§4.20). Buscar a alguien y mirar a quién ya tienes eran la misma intención partida en dos sitios, y **había que elegir pestaña antes de escribir nada**: si buscabas a alguien que ya era contacto tuyo acababas en la equivocada, y encima te ofrecía mandarle una solicitud (abajo). `?tab=buscar` **no se rompe**: cae en "Tus contactos", que es donde está ahora el buscador, igual que se conservó `?tab=avisos` en Actividad.
-  - **Un solo campo que hace dos cosas** (`src/app/contactos/lista-contactos.tsx`): filtra **en memoria** los contactos que ya tienes según tecleas y, si no encaja ninguno y lo escrito es un nombre de usuario válido, ofrece **"Buscar @x en Libbook"**. Lo de fuera sigue siendo la búsqueda **exacta** de siempre (`find_user_by_username`): **no hay autocompletado de usuarios, a propósito**, para no poder enumerarlos.
+  - **Un solo campo que hace dos cosas** (`src/app/contactos/lista-contactos.tsx`): filtra **en memoria** los contactos que ya tienes según tecleas y, si no encaja ninguno y lo escrito es un nombre de usuario válido, ofrece **"Buscar @x en Libbook"**, que sigue siendo la búsqueda **exacta** de siempre (`find_user_by_username`).
+    - **La frase "no hay autocompletado de usuarios, a propósito, para no poder enumerarlos" estaba aquí y se DEROGA el 31-12-2026, no se silencia.** Desde ese día hay un directorio de personas que busca por coincidencia parcial (§4.23). La búsqueda exacta **se queda** y no es redundante: encuentra también a quien se ha quitado del directorio, que es lo que hace que ese interruptor signifique "no salgo en las búsquedas por nombre" y no "soy inencontrable para quien ya sabe mi @usuario". Debajo, cuando lo escrito no da con ninguno de los tuyos, se ofrece además el directorio, que es lo único que sirve cuando lo escrito no es un nombre de usuario ("mari paz").
   - **Y lo que se encontró se ofrece según lo que ya tengas con esa persona** (`buscarUsuario` devuelve ahora el vínculo). Hasta hoy ofrecía **"Enviar solicitud" también a un contacto**: la solicitud no llegaba a ninguna parte —la política `contacts_insert` y el `unique` de la tabla la rechazan— y no se entendía por qué. Ahora sale "Enviar solicitud", "Solicitud enviada", "Aceptar" o, si ya es contacto, **solo el icono de mensaje**. El vínculo se lee **con el cliente del usuario**, porque RLS ya le deja ver sus propias filas de `contacts`: **ninguna función nueva**.
   - **"Tus contactos" ya no tiene estado vacío con ilustración**: su sitio lo ocupan el buscador y "Invitar a un amigo", que es lo que de verdad saca a alguien de tener cero contactos. El botón que había llevaba a `?tab=buscar`, que ya no existe.
   - **Cada fila lleva a la derecha el icono de mensaje, y solo el icono**: escribirle sin pasar por su perfil es lo más frecuente, y a 390 px es lo que cabe al lado del nombre. `IconoMensaje` es un bocadillo de línea nuevo en `src/components/iconos.tsx`, con el mismo lenguaje de trazo que el resto y sin librería. No valía ninguno de los que había: `IconoGlobo` es el mundo, de la visibilidad de una lectura.

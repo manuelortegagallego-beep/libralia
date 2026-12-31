@@ -155,16 +155,19 @@ async function Contenido({
       p_ids: [tarjeta.id],
     });
     const bio = presentacion?.[0]?.bio ?? null;
+    // Y la foto, desde el 31-12-2026. Antes aquí iba siempre el monograma,
+    // porque `can_view_avatar` solo miraba el `profile_visibility` del dueño;
+    // ahora firma además la de quien está en el directorio de personas, que
+    // es lo que permite reconocer a alguien antes de pedirle contacto. Quien
+    // se quita del directorio vuelve a salir con monograma, sin tocar nada:
+    // la firma simplemente no sale y `Avatar` cae al monograma.
+    const foto = await firmarAvatar(supabase, presentacion?.[0]?.avatar_url);
 
     return (
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-3">
-          {/* Sin foto a propósito: la firma del objeto la decide
-              can_view_avatar, que sigue mirando el profile_visibility del
-              dueño, así que a un desconocido le toca el monograma. Cambiarlo
-              es tocar las políticas de storage (casos 52-56), decisión aparte. */}
           <Avatar
-            url={null}
+            url={foto}
             displayName={tarjeta.display_name}
             username={tarjeta.username}
             tamano="grande"
@@ -182,7 +185,7 @@ async function Contenido({
         <p className="text-sm text-gray-600">
           No compartís contactos todavía. Envíale una solicitud para ver su biblioteca.
         </p>
-        <form action={enviarSolicitud.bind(null, tarjeta.id, tarjeta.username)}>
+        <form action={enviarSolicitud.bind(null, tarjeta.id, tarjeta.username, null)}>
           <BotonPrimario>Añadir contacto</BotonPrimario>
         </form>
 
@@ -313,14 +316,14 @@ async function Contenido({
                   </Link>
                 )}
                 {!contacto && (
-                  <form action={enviarSolicitud.bind(null, target.id, target.username)}>
+                  <form action={enviarSolicitud.bind(null, target.id, target.username, null)}>
                     <BotonPrimario>Añadir contacto</BotonPrimario>
                   </form>
                 )}
                 {contacto?.status === "pending" && contacto.requester_id === user.id && (
                   <>
                     <span className="text-sm text-gray-500">Solicitud enviada</span>
-                    <form action={eliminarContacto.bind(null, target.id, target.username)}>
+                    <form action={eliminarContacto.bind(null, target.id, target.username, null)}>
                       <BotonSecundario>Cancelar solicitud</BotonSecundario>
                     </form>
                   </>
@@ -328,10 +331,10 @@ async function Contenido({
                 {contacto?.status === "pending" && contacto.addressee_id === user.id && (
                   <>
                     <span className="text-sm text-gray-500">Te ha enviado una solicitud</span>
-                    <form action={aceptarSolicitud.bind(null, target.id, target.username)}>
+                    <form action={aceptarSolicitud.bind(null, target.id, target.username, null)}>
                       <BotonPrimario>Aceptar</BotonPrimario>
                     </form>
-                    <form action={eliminarContacto.bind(null, target.id, target.username)}>
+                    <form action={eliminarContacto.bind(null, target.id, target.username, null)}>
                       <BotonSecundario>Rechazar</BotonSecundario>
                     </form>
                   </>

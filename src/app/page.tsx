@@ -9,7 +9,8 @@ import { usuarioActual } from "@/lib/sesion";
 import { fraunces } from "@/lib/fuentes";
 import { Pantalla } from "@/components/pantalla";
 import { BOTON_MODAL, PULSABLE } from "@/components/botones";
-import { EnlaceAccion } from "@/components/boton-accion";
+import { BotonEnvio, EnlaceAccion } from "@/components/boton-accion";
+import { marcarLeidoRapido } from "@/lib/libros-actions";
 import {
   AccionesTarjeta,
   Carrusel,
@@ -315,13 +316,38 @@ async function Contenido() {
         <section className="flex flex-col gap-[11px]">
           <Titulo texto="Estás leyendo" href="/biblioteca" enlace="Ver biblioteca" />
           {libros.length === 0 ? (
-            <p className="text-[13px] leading-[18px] text-[#6B7280]">
-              No tienes ningún libro empezado.{" "}
-              <Link href="/buscar" className="font-semibold text-[#5B3FE0] hover:underline">
-                Busca uno para empezar
-              </Link>
-              .
-            </p>
+            // Dos situaciones distintas y dos textos (31-12-2026). Con la
+            // biblioteca vacía lo que falta es el PRIMER libro, que es donde
+            // se cae el embudo (§8): se ofrecen las dos puertas de alta, no
+            // una. Con libros, lo único que pasa es que ninguno está
+            // empezado, y ahí basta la frase de siempre.
+            (misLibros ?? 0) === 0 ? (
+              <div className="flex flex-col gap-[8px]">
+                <p className="text-[13px] leading-[18px] text-[#6B7280]">
+                  Tu biblioteca está vacía. Añade el primero: se tarda menos de
+                  lo que parece.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Link href="/buscar" className={BOTON_MODAL}>
+                    Buscar un libro
+                  </Link>
+                  <Link href="/buscar#contar" className={BOTON_MODAL}>
+                    Contármelo con mis palabras
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <p className="text-[13px] leading-[18px] text-[#6B7280]">
+                No tienes ningún libro empezado.{" "}
+                <Link
+                  href="/buscar"
+                  className="font-semibold text-[#5B3FE0] hover:underline"
+                >
+                  Busca uno para empezar
+                </Link>
+                .
+              </p>
+            )
           ) : (
             <ul className="flex flex-col gap-[10px]">
               {libros.map((libro) => (
@@ -334,16 +360,24 @@ async function Contenido() {
                   autor={autorDe(libro.works)}
                   accion={
                     libro.works?.id ? (
-                      <EnlaceAccion
-                        href={`/libros/${libro.works.id}/leido`}
-                        // La sección puede traer dos libros: sin el título,
-                        // quien navega por enlaces oye "Lo he terminado" dos
-                        // veces y no sabe cuál es.
-                        aria-label={`He terminado «${tituloDe(libro.works)}»`}
-                        className={BOTON_MODAL}
-                      >
-                        Lo he terminado
-                      </EnlaceAccion>
+                      // De un toque desde el 31-12-2026, como los cuatro
+                      // estados del modal: cierra la lectura abierta con la
+                      // fecha de hoy, que es la que sí se sabe (§5.7). La
+                      // valoración y la reseña se añaden después, desde la
+                      // ficha, si se quieren.
+                      <form action={marcarLeidoRapido.bind(null, libro.works.id)}>
+                        <input type="hidden" name="estado" value="leido" />
+                        <input type="hidden" name="volver" value="/" />
+                        <BotonEnvio
+                          // La sección puede traer dos libros: sin el título,
+                          // quien navega por enlaces oye "Lo he terminado" dos
+                          // veces y no sabe cuál es.
+                          aria-label={`He terminado «${tituloDe(libro.works)}»`}
+                          className={BOTON_MODAL}
+                        >
+                          Lo he terminado
+                        </BotonEnvio>
+                      </form>
                     ) : undefined
                   }
                 />

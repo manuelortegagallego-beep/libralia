@@ -22,6 +22,11 @@ export async function actualizarPerfil(
   const bio = String(formData.get('bio') ?? '').trim()
   const defaultVisibility = String(formData.get('default_visibility') ?? '')
   const shareActivity = formData.get('share_activity') === 'on'
+  // Salir o no en el directorio de personas (31-12-2026). Es una preferencia
+  // del dueño, no autorización: quien la apaga deja de aparecer al buscar por
+  // nombre, pero su @usuario exacto se sigue encontrando, que es lo que hace
+  // falta para que el enlace de invitación siga sirviendo.
+  const discoverable = formData.get('discoverable') === 'on'
 
   if (!USERNAME_RE.test(username)) {
     return {
@@ -55,6 +60,7 @@ export async function actualizarPerfil(
       bio: bio || null,
       default_visibility: defaultVisibility,
       share_activity: shareActivity,
+      discoverable,
     })
     .eq('id', user.id)
 

@@ -3,6 +3,7 @@ import { connection } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { usuarioAutomatico } from '@/lib/usuario'
 import { ElegirUsuarioForm } from './elegir-usuario-form'
+import { PrimerosPasos } from './primeros-pasos'
 
 // Último paso del registro con Google: siempre la del usuario que la ve.
 export const instant = false
@@ -11,8 +12,19 @@ export const instant = false
 // nosotros a partir de su uuid. Aquí se le obliga a elegir uno antes de
 // seguir: es el nombre con el que le buscan sus contactos y el que lleva su
 // perfil público, así que un "user_3f2a1b9c04" no vale.
-export default async function BienvenidaPage() {
+// Desde el 31-12-2026 tiene DOS pasos y le sirve a los tres caminos de alta,
+// no solo a Google e Instagram: elegir nombre (solo si el suyo es automático)
+// y "¿por dónde empiezas?". A ese segundo paso se llega con `?nuevo=1`, que
+// lo ponen el alta por correo (al confirmarla), el callback de Google y la
+// propia acción de elegir nombre. SIN COLUMNA NUEVA: quien recargue o vuelva
+// no pierde nada, porque esta pantalla no guarda estado.
+export default async function BienvenidaPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ nuevo?: string }>
+}) {
   await connection()
+  const { nuevo } = await searchParams
   const supabase = await createClient()
   const {
     data: { user },
@@ -28,9 +40,13 @@ export default async function BienvenidaPage() {
     .eq('id', user.id)
     .maybeSingle()
 
-  // Si ya tiene un nombre elegido, esta pantalla no pinta nada.
+  // Con el nombre ya elegido, lo que queda es el segundo paso; y solo si se
+  // acaba de llegar, porque si no esta pantalla saldría al volver atrás.
   if (!perfil || !usuarioAutomatico(user.id, perfil.username)) {
-    redirect('/')
+    if (nuevo !== '1') {
+      redirect('/')
+    }
+    return <PrimerosPasos instagram={process.env.NEXT_PUBLIC_INSTAGRAM_LOGIN === '1'} />
   }
 
   // Quien entra con Instagram no tiene correo de verdad —el suyo es

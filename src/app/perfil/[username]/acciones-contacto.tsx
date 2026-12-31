@@ -103,7 +103,7 @@ export function AccionesContacto({
           etiqueta={paso.accion === "eliminar" ? "Sí, eliminar" : "Sí, bloquear"}
           accion={
             paso.accion === "eliminar"
-              ? eliminarContacto.bind(null, targetId, targetUsername)
+              ? eliminarContacto.bind(null, targetId, targetUsername, null)
               : bloquearUsuario.bind(null, targetId, targetUsername)
           }
           onCancelar={() => setPaso({ tipo: "botones" })}

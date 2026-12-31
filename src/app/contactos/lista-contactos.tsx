@@ -18,8 +18,13 @@ import { aceptarSolicitud, buscarUsuario, enviarSolicitud } from "@/lib/contacto
 // lo escrito es un nombre de usuario válido, ofrece buscarlo en Libbook.
 //
 // El filtrado es en memoria sobre lo que el servidor ya ha traído. Buscar
-// fuera sigue siendo la búsqueda EXACTA de siempre (`find_user_by_username`):
-// no hay autocompletado de usuarios, a propósito, para no poder enumerarlos.
+// fuera sigue siendo la búsqueda EXACTA de siempre (`find_user_by_username`),
+// y SE QUEDA aunque desde el 31-12-2026 exista el directorio de personas
+// (/buscar?tipo=personas): la exacta encuentra también a quien se ha quitado
+// del directorio, que es lo que hace que ese interruptor signifique "no salgo
+// en las búsquedas por nombre" y no "soy inencontrable para quien ya sabe mi
+// @usuario". Debajo se ofrece además el directorio, que es lo único que sirve
+// cuando lo escrito no es un nombre de usuario ("mari paz").
 
 export type ContactoVista = {
   id: string;
@@ -115,6 +120,17 @@ export function ListaContactos({ contactos }: { contactos: ContactoVista[] }) {
         </p>
       )}
 
+      {/* Y si lo escrito no da con nadie de los tuyos, el directorio, que
+          busca por coincidencia parcial y por nombre, no solo por @usuario. */}
+      {limpio.length >= 3 && filtrados.length === 0 && (
+        <Link
+          href={`/buscar?tipo=personas&q=${encodeURIComponent(limpio)}`}
+          className="self-center text-xs font-semibold text-[#5B3FE0] hover:underline"
+        >
+          Buscar lectores en Libbook
+        </Link>
+      )}
+
       {state?.resultado && <Encontrado state={state} />}
     </div>
   );
@@ -158,13 +174,13 @@ function Encontrado({
           Solicitud enviada
         </span>
       ) : state.vinculo === "recibida" ? (
-        <form action={aceptarSolicitud.bind(null, r.id, r.username)}>
+        <form action={aceptarSolicitud.bind(null, r.id, r.username, null)}>
           <BotonEnvio className="flex-none rounded-full bg-[#5B3FE0] px-[11px] py-[6px] text-[11px] font-semibold leading-[14px] text-white hover:bg-[#4B32C4]">
             Aceptar
           </BotonEnvio>
         </form>
       ) : (
-        <form action={enviarSolicitud.bind(null, r.id, r.username)}>
+        <form action={enviarSolicitud.bind(null, r.id, r.username, null)}>
           <BotonEnvio className="flex-none rounded-full bg-[#5B3FE0] px-[11px] py-[6px] text-[11px] font-semibold leading-[14px] text-white hover:bg-[#4B32C4]">
             Enviar solicitud
           </BotonEnvio>

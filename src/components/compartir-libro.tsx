@@ -38,14 +38,25 @@ import { BOTON_FICHA_LILA, PULSABLE } from "./botones";
 const sinSuscripcion = () => () => {};
 const hayShare = () => typeof navigator !== "undefined" && typeof navigator.share === "function";
 
+// Desde el 31-12-2026 sirve también para compartir un perfil: lo único que
+// cambia son los tres textos, porque el mecanismo —hoja nativa, WhatsApp,
+// copiar y el enlace a la vista— es el mismo. Se generalizó en vez de
+// escribir un segundo diálogo porque ya pasó con el de invitar a un amigo:
+// dos copias del mismo <dialog> y solo una con el `m-auto` que lo centra.
 export function CompartirLibro({
   titulo,
   enlace,
   mensaje,
+  etiqueta = "Compartir libro",
+  encabezado = "Compartir este libro",
+  explicacion,
   children,
 }: {
   titulo: string;
   enlace: string;
+  etiqueta?: string;
+  encabezado?: string;
+  explicacion?: string;
   // Lo que se manda: título, autor y enlace, compuesto en el servidor.
   mensaje: string;
   // "Enviar a un contacto", que es un componente de servidor porque necesita
@@ -121,7 +132,7 @@ export function CompartirLibro({
         className={`${BOTON_FICHA_LILA} ${PULSABLE}`}
       >
         <IconoCompartirIOS />
-        Compartir libro
+        {etiqueta}
       </button>
 
       <dialog
@@ -143,10 +154,11 @@ export function CompartirLibro({
         <div className="flex flex-col gap-[13px] p-[20px]">
           <div className="flex flex-col gap-[4px]">
             <h2 className="text-[17px] font-bold leading-[22px] text-[#2B2440]">
-              Compartir este libro
+              {encabezado}
             </h2>
             <p className="text-xs leading-4 text-[#6B7280]">
-              Quien reciba el enlace verá la ficha de «{titulo}», tenga cuenta o no.
+              {explicacion ??
+                `Quien reciba el enlace verá la ficha de «${titulo}», tenga cuenta o no.`}
             </p>
           </div>
 

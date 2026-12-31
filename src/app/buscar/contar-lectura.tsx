@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useSyncExternalStore } from "react";
 import { crearFichaDesdeTexto, type EstadoFicha } from "@/lib/fichas-actions";
 import { PULSABLE } from "@/components/botones";
 
@@ -18,8 +18,27 @@ import { PULSABLE } from "@/components/botones";
 // en Android y escribe en cualquier campo, así que basta un <textarea>. Cero
 // dependencias, cero coste, y NO HAY AUDIO EN NINGUNA PARTE — lo transcribe
 // el propio teléfono y aquí llega texto.
+const sinSuscripcion = () => () => {};
+
 export function ContarLectura() {
-  const [abierto, setAbierto] = useState(false);
+  const [abiertoAMano, setAbierto] = useState(false);
+
+  // Y se abre sola si se llega con `#contar`, que es por donde entra el
+  // camino "contármelo con mis palabras" del segundo paso de la bienvenida
+  // (31-12-2026): llevar a alguien hasta un enlace plegado y dejar que lo
+  // encuentre él sería mandarle a la pantalla y no al sitio.
+  //
+  // Con `useSyncExternalStore` y no con un `setState` dentro de un
+  // `useEffect`, que es el patrón de `instalar-app.tsx` y el que el linter
+  // de React exige: el hash es un dato externo que aquí no cambia solo. El
+  // snapshot del servidor es `false`, así que no hay desajuste de hidratación
+  // —que es lo que sí habría leyéndolo en el estado inicial—.
+  const porElAncla = useSyncExternalStore(
+    sinSuscripcion,
+    () => window.location.hash === "#contar",
+    () => false
+  );
+  const abierto = abiertoAMano || porElAncla;
   const [estado, accion, pendiente] = useActionState<EstadoFicha, FormData>(
     crearFichaDesdeTexto,
     undefined
@@ -28,6 +47,7 @@ export function ContarLectura() {
   if (!abierto) {
     return (
       <button
+        id="contar"
         type="button"
         onClick={() => setAbierto(true)}
         className="self-start text-[12px] text-[#5B3FE0] hover:underline"
@@ -38,7 +58,11 @@ export function ContarLectura() {
   }
 
   return (
-    <form action={accion} className="flex flex-col gap-2 rounded-2xl bg-[#EDE7FB] p-[14px]">
+    <form
+      id="contar"
+      action={accion}
+      className="flex flex-col gap-2 rounded-2xl bg-[#EDE7FB] p-[14px]"
+    >
       <label htmlFor="texto" className="text-[13px] font-semibold text-[#2B2440]">
         Cuéntame qué has leído
       </label>

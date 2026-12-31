@@ -10,7 +10,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(164);
+select plan(173);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -690,14 +690,19 @@ do $$ begin perform set_config('test.n', (select count(*) from storage.objects
 reset role;
 select is(current_setting('test.n')::int, 1, '53. Bob (contacto) ve la foto de Alice');
 
--- 54. Carol, desconocida, no la ve
+-- 54. Carol, desconocida, SI ve la foto de Alice (31-12-2026).
+-- DECIA LO CONTRARIO y se reescribe, no se silencia: hasta hoy a un
+-- desconocido se le ensenaba el monograma. Desde que existe el directorio de
+-- personas, quien esta en el ensena su cara a quien tenga sesion, porque una
+-- lista de resultados en monogramas no sirve para reconocer a nadie. El
+-- bloqueo sigue mandando por encima: lo demuestra el 55, que no cambia.
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
 do $$ begin perform set_config('test.n', (select count(*) from storage.objects
   where bucket_id = 'avatars'
     and name = '00000000-0000-0000-0000-00000000000a/foto.webp')::text, true); end $$;
 reset role;
-select is(current_setting('test.n')::int, 0, '54. Carol, desconocida, no ve la foto de Alice');
+select is(current_setting('test.n')::int, 1, '54. Carol ve la foto de Alice, que esta en el directorio');
 
 -- 55. Dave, bloqueado, tampoco (aunque fuera contacto antes)
 set local role authenticated;
@@ -2285,6 +2290,129 @@ select is(
     where id = 'e0000000-0000-0000-0000-000000000004'),
   'pendiente',
   '164. ficha_recuperar devuelve a pendiente lo propio descartado');
+
+-- ------------------------------------ directorio de personas (CLAUDE.md §12)
+-- DEROGA la decision expresa de "no hay autocompletado de usuarios": desde el
+-- 31-12-2026 se busca por una parte del nombre. Lo que la acota es la propia
+-- funcion, que es security definer: minimo 3 caracteres, 3 paginas de 20,
+-- fuera los bloqueos en los dos sentidos y fuera quien se haya quitado.
+
+-- 165. Alice encuentra a Carol escribiendo solo una parte de su nombre.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.buscar_personas('car'))::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '165. buscar_personas encuentra por una parte del nombre');
+
+-- 166. Con dos caracteres no devuelve nada. Es el freno que impide sacar
+-- media base de datos escribiendo una letra.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.buscar_personas('ca'))::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '166. buscar_personas no responde a menos de 3 caracteres');
+
+-- 167. Un bloqueado no sale, aunque se escriba su nombre entero. Alice tiene
+-- bloqueado a Dave desde el caso 11.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.buscar_personas('dave'))::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '167. buscar_personas no devuelve a un bloqueado');
+
+-- 168. Y devuelve el vinculo que ya tienes, que es lo que deja pintar el
+-- boton correcto sin una consulta por fila.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.s', (select vinculo from public.buscar_personas('bob')), true); end $$;
+reset role;
+select is(current_setting('test.s'), 'contacto', '168. buscar_personas dice que Bob ya es contacto');
+
+-- 169. Quien se quita del directorio deja de salir. Es el interruptor de Mi
+-- cuenta, y es lo unico que devuelve a alguien a como estaba antes de hoy.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+update public.profiles set discoverable = false where id = '00000000-0000-0000-0000-00000000000c';
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.buscar_personas('car'))::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '169. quien se quita del directorio no sale en la busqueda');
+
+-- 170. Y entonces su foto vuelve a estar tapada para un desconocido. Es la
+-- otra mitad del interruptor: no sirve de nada salir de la lista si la cara
+-- se sigue viendo.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
+insert into storage.objects (bucket_id, name) values ('avatars', '00000000-0000-0000-0000-00000000000c/foto.webp');
+-- Mira ALICE, no Bob: Bob es contacto de Carol desde el fixture del caso 69,
+-- asi que veria su foto por la via de siempre y esto no probaria nada.
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from storage.objects
+  where bucket_id = 'avatars'
+    and name = '00000000-0000-0000-0000-00000000000c/foto.webp')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '170. la foto de quien no esta en el directorio sigue tapada');
+
+-- 171. Nadie cambia la preferencia de otro. No hace falta trigger: la columna
+-- vive en profiles, cuya politica de update solo deja escribir lo propio.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+update public.profiles set discoverable = true where id = '00000000-0000-0000-0000-00000000000c';
+reset role;
+select is(
+  (select discoverable from public.profiles where id = '00000000-0000-0000-0000-00000000000c'),
+  false,
+  '171. nadie devuelve a otro al directorio');
+
+-- ------------------------------------ reportar un comentario (CLAUDE.md §4.16)
+-- No anade moderacion previa: el autor sigue borrando los suyos y el dueno
+-- del evento los de su muro. Esto solo abre una via para avisar.
+
+-- 172. Bob reporta el comentario que Alice dejo en su evento, y el texto
+-- viaja con el reporte. ESO COPIA CONTENIDO a proposito: un reporte de algo
+-- ya borrado no se puede revisar.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+-- Un comentario PROPIO de esta prueba, y en un alta PROPIA de Alice. El de
+-- los casos 67-74 ya no existe (el 74 lo borra a proposito), y el evento de
+-- Bob ya no esta en el feed de Alice a estas alturas de la suite: comentar en
+-- lo suyo es lo unico que no depende de nada de lo anterior.
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+insert into public.comment_altas (id, event_id, author_id, body, spoiler)
+values ('e0000000-0000-0000-0000-000000000201',
+        'b0000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-00000000000a', 'Que ganas de leerlo', false);
+-- El texto va LITERAL, no leido de la tabla, que es lo que hara la aplicacion:
+-- quien reporta tiene el comentario delante en la pantalla. Asi la prueba no
+-- depende de que el reportante pueda volver a leerlo.
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+insert into public.reports (reporter_id, target_user_id, reason, comment_alta_id, comment_text)
+values ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000a',
+        'Spam', 'e0000000-0000-0000-0000-000000000201', 'Que ganas de leerlo');
+reset role;
+select is(
+  (select comment_text from public.reports
+    where comment_alta_id = 'e0000000-0000-0000-0000-000000000201'),
+  'Que ganas de leerlo',
+  '172. un reporte de comentario guarda el texto denunciado');
+
+-- 173. Un reporte no puede senalar a la vez a un comentario de un alta y a
+-- uno de una lectura: son dos tablas y cada comentario vive en una.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.reports (reporter_id, target_user_id, reason, comment_alta_id, comment_lectura_id)
+    values ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000a',
+            'Dos a la vez', 'e0000000-0000-0000-0000-000000000201',
+            'e0000000-0000-0000-0000-000000000201');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '23514', '173. un reporte senala a un solo comentario');
 
 
 select * from finish();

@@ -67,7 +67,10 @@ export async function login(
   // Quien llega por un enlace de invitación pero ya tenía cuenta acaba
   // iniciando sesión, no registrándose: la invitación vale igual.
   await cumplirInvitacionPendiente()
-  redirect('/')
+  // Al segundo paso de la bienvenida, no a Inicio: elegir nombre es la mitad
+  // del alta, y lo que de verdad falta es el primer libro (§8, el embudo
+  // medido el 29-12-2026).
+  redirect('/bienvenida?nuevo=1')
 }
 
 
@@ -148,7 +151,10 @@ export async function signup(
   }
 
   await cumplirInvitacionPendiente()
-  redirect('/')
+  // Al segundo paso de la bienvenida, no a Inicio: elegir nombre es la mitad
+  // del alta, y lo que de verdad falta es el primer libro (§8, el embudo
+  // medido el 29-12-2026).
+  redirect('/bienvenida?nuevo=1')
 }
 
 // Quien entra con Google no ha elegido nombre de usuario: el trigger le pone
@@ -213,7 +219,10 @@ export async function elegirUsuario(
   // La invitación pendiente se cumple ahora: hasta aquí el usuario no tenía
   // un nombre de verdad con el que aparecer en los contactos de nadie.
   await cumplirInvitacionPendiente()
-  redirect('/')
+  // Al segundo paso de la bienvenida, no a Inicio: elegir nombre es la mitad
+  // del alta, y lo que de verdad falta es el primer libro (§8, el embudo
+  // medido el 29-12-2026).
+  redirect('/bienvenida?nuevo=1')
 }
 
 export async function logout() {

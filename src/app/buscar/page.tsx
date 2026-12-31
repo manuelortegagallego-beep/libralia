@@ -21,10 +21,19 @@ import { IconoBuscar } from "@/components/iconos";
 import { IrAlAncla } from "@/components/ir-al-ancla";
 import { RejillaLibros } from "@/components/tarjeta-libro";
 import { TarjetaResultado } from "./resultado";
+import { Personas } from "./personas";
 
 export const instant = false;
 
-type Params = { q?: string; estado?: string; mas?: string };
+type Params = {
+  q?: string;
+  estado?: string;
+  mas?: string;
+  // Buscar personas vive aquí dentro y no en una pestaña propia de la barra
+  // inferior: cinco destinos son los que caben a 390 px (§12).
+  tipo?: string;
+  p?: string;
+};
 type Props = { searchParams: Promise<Params> };
 
 type Resultado = {
@@ -49,11 +58,49 @@ const ESTADOS: Record<string, string> = {
 
 type EstadoForm = "leido" | "pendiente" | "lo_quiero";
 
-export default function BuscarPage({ searchParams }: Props) {
+export default async function BuscarPage({ searchParams }: Props) {
+  // Solo se lee de qué pestaña se trata, que es lo que decide el marco. Lo
+  // que tarda —las dos fuentes del catálogo, o la consulta de personas— sigue
+  // dentro del `<Suspense>`: el marco va fuera (§12).
+  const { tipo, q: qRaw, estado, p } = await searchParams;
+  const personas = tipo === "personas";
+  const q = (qRaw ?? "").trim();
+
+  const cola = [
+    q ? `q=${encodeURIComponent(q)}` : "",
+    estado && estado in ESTADOS ? `estado=${estado}` : "",
+  ]
+    .filter(Boolean)
+    .join("&");
+  const sufijo = cola ? `&${cola}` : "";
+
   return (
-    <Pantalla titulo="Buscar" subtitulo="Descubre tu próxima lectura.">
+    <Pantalla
+      titulo="Buscar"
+      subtitulo={
+        personas
+          ? "Encuentra a otros lectores."
+          : "Descubre tu próxima lectura."
+      }
+      tabs={[
+        {
+          href: `/buscar?tipo=libros${sufijo}`,
+          etiqueta: "Libros",
+          activa: !personas,
+        },
+        {
+          href: `/buscar?tipo=personas${sufijo}`,
+          etiqueta: "Personas",
+          activa: personas,
+        },
+      ]}
+    >
       <Suspense fallback={<p className="text-gray-500">Buscando…</p>}>
-        <Resultados searchParams={searchParams} />
+        {personas ? (
+          <Personas q={q} pagina={Number(p) || 0} />
+        ) : (
+          <Resultados searchParams={searchParams} />
+        )}
       </Suspense>
     </Pantalla>
   );

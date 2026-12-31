@@ -7,7 +7,12 @@ import { BotonEnvio } from "@/components/boton-accion";
 import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
 import { Avatar } from "@/components/avatar";
 import { firmarAvatares } from "@/lib/avatares";
-import { desbloquearUsuario } from "@/lib/contactos-actions";
+import {
+  aceptarSolicitud,
+  desbloquearUsuario,
+  eliminarContacto,
+} from "@/lib/contactos-actions";
+import { BOTON_ACCION_LIBRO } from "@/components/botones";
 import { BotonInvitar } from "@/components/boton-invitar";
 import { LecturasDeContactos } from "./lecturas-contactos";
 import { ListaMensajes } from "./lista-mensajes";
@@ -82,6 +87,10 @@ type Reporte = {
   display_name: string;
   reason: string;
 };
+
+// Las acciones de esta pestaña vuelven a ella, no al perfil del otro: desde
+// una lista lo que se quiere es seguir despachándola (§12, 17-12-2026).
+const VOLVER_SOLICITUDES = "/contactos?tab=solicitudes";
 
 async function Listas({ seccion }: { seccion: "contactos" | "solicitudes" }) {
   await connection();
@@ -182,6 +191,37 @@ async function Listas({ seccion }: { seccion: "contactos" | "solicitudes" }) {
               nombre={nombrePor(f.requester_id)}
               username={usernamePor(f.requester_id)}
               foto={fotoPor(f.requester_id)}
+              accion={
+                // Hasta el 31-12-2026 esta lista no ofrecía NADA: para
+                // aceptar había que entrar en el perfil, y para rechazar no
+                // había forma desde aquí. Sin confirmación, al revés que
+                // eliminar un contacto ya aceptado (§12): una solicitud
+                // pendiente no se pierde, se puede volver a mandar.
+                <div className="flex flex-none items-center gap-2">
+                  <form
+                    action={aceptarSolicitud.bind(
+                      null,
+                      f.requester_id,
+                      usernamePor(f.requester_id),
+                      VOLVER_SOLICITUDES
+                    )}
+                  >
+                    <BotonEnvio className={BOTON_ACCION_LIBRO}>Aceptar</BotonEnvio>
+                  </form>
+                  <form
+                    action={eliminarContacto.bind(
+                      null,
+                      f.requester_id,
+                      usernamePor(f.requester_id),
+                      VOLVER_SOLICITUDES
+                    )}
+                  >
+                    <BotonEnvio className="rounded-full px-3 py-2 text-xs font-semibold leading-[15px] text-[#6B7280] transition hover:bg-gray-50">
+                      Rechazar
+                    </BotonEnvio>
+                  </form>
+                </div>
+              }
             />
           ))}
         </Grupo>
@@ -193,6 +233,20 @@ async function Listas({ seccion }: { seccion: "contactos" | "solicitudes" }) {
               nombre={nombrePor(f.addressee_id)}
               username={usernamePor(f.addressee_id)}
               foto={fotoPor(f.addressee_id)}
+              accion={
+                <form
+                  action={eliminarContacto.bind(
+                    null,
+                    f.addressee_id,
+                    usernamePor(f.addressee_id),
+                    VOLVER_SOLICITUDES
+                  )}
+                >
+                  <BotonEnvio className="flex-none rounded-full px-3 py-2 text-xs font-semibold leading-[15px] text-[#6B7280] transition hover:bg-gray-50">
+                    Cancelar
+                  </BotonEnvio>
+                </form>
+              }
             />
           ))}
         </Grupo>

@@ -11,6 +11,7 @@ type Profile = {
   bio: string | null
   default_visibility: 'private' | 'contacts' | 'public'
   share_activity: boolean
+  discoverable: boolean
 }
 
 const ETIQUETA = 'text-[13px] font-bold leading-4 text-[#2B2440]'
@@ -101,6 +102,23 @@ export function PerfilForm({ profile }: { profile: Profile }) {
         <p className={AYUDA}>
           Si lo activas, tus contactos verán en su feed lo que añades y terminas
           de leer (respetando siempre la visibilidad de cada libro y lectura).
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-[5px]">
+        <label className="flex items-center gap-2 text-xs text-[#555064]">
+          <input
+            type="checkbox"
+            name="discoverable"
+            defaultChecked={profile.discoverable}
+            className="accent-[#5B3FE0]"
+          />
+          Que otros lectores puedan encontrarme al buscar
+        </label>
+        <p className={AYUDA}>
+          Si lo desactivas no saldrás en la búsqueda de personas. Quien conozca
+          tu @usuario exacto podrá seguir encontrándote, y tus libros se
+          comparten solo con quien tú decidas.
         </p>
       </div>
 

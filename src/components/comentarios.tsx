@@ -2,9 +2,14 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { borrarComentario, comentarEvento } from "@/lib/comentarios-actions";
+import {
+  borrarComentario,
+  comentarEvento,
+  reportarComentario,
+} from "@/lib/comentarios-actions";
 import { MAX_COMENTARIO, type Comentario } from "@/lib/comentarios";
 import { hace } from "@/lib/actividad";
+import { PULSABLE } from "@/components/botones";
 
 // Los comentarios de una tarjeta de Actividad.
 //
@@ -175,6 +180,11 @@ function Fila({
   onBorrar: (c: Comentario) => void;
   onResponder: (c: Comentario) => void;
 }) {
+  const [reportando, setReportando] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+
   return (
     <div className="flex items-start gap-[6px]">
       <div className="min-w-0 flex-1 text-[11px] leading-[15px] text-[#555064]">
@@ -201,16 +211,95 @@ function Fila({
         ) : (
           <p className="mt-[2px] whitespace-pre-wrap break-words">{c.texto}</p>
         )}
-        <button
-          type="button"
-          onClick={() => onResponder(c)}
-          // Con el id provisional de un comentario optimista todavía no se
-          // puede responder: la base no lo conoce.
-          disabled={c.id.startsWith("nuevo-")}
-          className="mt-[2px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] hover:underline disabled:opacity-40"
-        >
-          Responder
-        </button>
+        <div className="mt-[2px] flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => onResponder(c)}
+            // Con el id provisional de un comentario optimista todavía no se
+            // puede responder: la base no lo conoce.
+            disabled={c.id.startsWith("nuevo-")}
+            className="text-[11px] font-semibold leading-[14px] text-[#5B3FE0] hover:underline disabled:opacity-40"
+          >
+            Responder
+          </button>
+          {/* Reportar, solo en los ajenos (31-12-2026). Hasta hoy solo se
+              podía reportar a una PERSONA, desde su perfil, y eso dejaba
+              fuera el caso corriente: un comentario concreto en el evento de
+              otro. Esto NO es moderación (§4.16): es una vía para avisar. */}
+          {c.autorId !== yo.userId && !c.id.startsWith("nuevo-") && (
+            <button
+              type="button"
+              onClick={() => setReportando((v) => !v)}
+              className="text-[11px] leading-[14px] text-[#6B7280] hover:underline"
+            >
+              Reportar
+            </button>
+          )}
+        </div>
+
+        {reportando && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setAviso(null);
+              startTransition(async () => {
+                const r = await reportarComentario(
+                  c.fuente,
+                  c.id,
+                  c.autorId,
+                  c.texto,
+                  motivo
+                );
+                if (r?.error) {
+                  setAviso(r.error);
+                  return;
+                }
+                setReportando(false);
+                setMotivo("");
+                setAviso("Gracias, lo revisaremos.");
+              });
+            }}
+            className="mt-[6px] flex flex-col gap-[6px]"
+          >
+            <label htmlFor={`motivo-${c.id}`} className="text-[11px] text-[#6B7280]">
+              ¿Qué pasa con este comentario?
+            </label>
+            <textarea
+              id={`motivo-${c.id}`}
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+              rows={2}
+              maxLength={1000}
+              required
+              className="w-full rounded-xl border border-[#F3F4F6] bg-[#FAFAFA] p-[10px] text-[11px] leading-[15px] text-[#555064] focus:border-[#C9BDEB] focus:outline-none"
+            />
+            <p className="text-[11px] leading-[14px] text-[#6B7280]">
+              Se envía el texto del comentario junto a tu aviso, para poder
+              revisarlo aunque su autor lo borre.
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className={`rounded-full border border-[#DAD2F8] px-3 py-[6px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] transition hover:bg-[#EDE7FB] ${PULSABLE}`}
+              >
+                Enviar reporte
+              </button>
+              <button
+                type="button"
+                onClick={() => setReportando(false)}
+                className="rounded-full px-3 py-[6px] text-[11px] font-semibold leading-[14px] text-[#6B7280] transition hover:bg-gray-50"
+              >
+                Cancelar
+              </button>
+            </div>
+          </form>
+        )}
+
+        {aviso && (
+          <p role="status" className="mt-[4px] text-[11px] leading-[14px] text-[#6B7280]">
+            {aviso}
+          </p>
+        )}
       </div>
       {(c.autorId === yo.userId || puedoModerar) && (
         <button

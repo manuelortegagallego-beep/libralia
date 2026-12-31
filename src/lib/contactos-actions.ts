@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
+import { volverA as rutaDeVuelta } from '@/lib/volver'
 
 export type ResultadoBusqueda = { id: string; username: string; display_name: string }
 
@@ -90,16 +91,40 @@ async function uidActual() {
   return user.id
 }
 
-export async function enviarSolicitud(targetId: string, targetUsername: string) {
+// `volverA` existe desde el 31-12-2026, para el directorio de personas: desde
+// una lista de resultados lo que se quiere es seguir mirando la lista, no
+// acabar en el perfil del último al que has escrito. Se filtra con
+// `rutaInternaSegura` aunque hoy lo componga el servidor: si mañana llega de
+// la URL, un `?volverA=https://otracosa` sería un open redirect de manual
+// (§5.8, el mismo motivo por el que se filtra `volver`).
+export async function enviarSolicitud(
+  targetId: string,
+  targetUsername: string,
+  // Obligatorio, aunque casi siempre sea `null`: con un parámetro opcional al
+  // final, `action={enviarSolicitud.bind(null, id, usuario)}` queda tipado como
+  // `(volverA?: string) => …`, que React no acepta como acción de formulario
+  // (espera recibir el `FormData`). Bindeando los tres no hay ambigüedad.
+  volverA: string | null
+) {
   const supabase = await createClient()
   const myId = await uidActual()
   await supabase
     .from('contacts')
     .insert({ requester_id: myId, addressee_id: targetId, status: 'pending' })
-  redirect(`/perfil/${targetUsername}`)
+  // La lista de solicitudes vuelve sobre sí misma, así que sin revalidar
+  // seguiría enseñando la fila que se acaba de despachar.
+  revalidatePath('/contactos')
+  redirect(rutaDeVuelta(volverA, `/perfil/${targetUsername}`))
 }
 
-export async function aceptarSolicitud(requesterId: string, requesterUsername: string) {
+// Como `enviarSolicitud`, con la ruta de vuelta obligatoria por lo mismo: un
+// parámetro opcional al final deja el `.bind` tipado de forma que React no lo
+// acepta como acción de formulario.
+export async function aceptarSolicitud(
+  requesterId: string,
+  requesterUsername: string,
+  volverA: string | null
+) {
   const supabase = await createClient()
   const myId = await uidActual()
   await supabase
@@ -107,12 +132,19 @@ export async function aceptarSolicitud(requesterId: string, requesterUsername: s
     .update({ status: 'accepted' })
     .eq('requester_id', requesterId)
     .eq('addressee_id', myId)
-  redirect(`/perfil/${requesterUsername}`)
+  // La lista de solicitudes vuelve sobre sí misma, así que sin revalidar
+  // seguiría enseñando la fila que se acaba de despachar.
+  revalidatePath('/contactos')
+  redirect(rutaDeVuelta(volverA, `/perfil/${requesterUsername}`))
 }
 
 // Sirve tanto para rechazar una solicitud pendiente como para eliminar un
 // contacto ya aceptado: cualquiera de las dos partes puede borrar el vínculo.
-export async function eliminarContacto(otherId: string, otherUsername: string) {
+export async function eliminarContacto(
+  otherId: string,
+  otherUsername: string,
+  volverA: string | null
+) {
   const supabase = await createClient()
   const myId = await uidActual()
   await supabase
@@ -121,7 +153,10 @@ export async function eliminarContacto(otherId: string, otherUsername: string) {
     .or(
       `and(requester_id.eq.${myId},addressee_id.eq.${otherId}),and(requester_id.eq.${otherId},addressee_id.eq.${myId})`
     )
-  redirect(`/perfil/${otherUsername}`)
+  // La lista de solicitudes vuelve sobre sí misma, así que sin revalidar
+  // seguiría enseñando la fila que se acaba de despachar.
+  revalidatePath('/contactos')
+  redirect(rutaDeVuelta(volverA, `/perfil/${otherUsername}`))
 }
 
 export async function bloquearUsuario(otherId: string, otherUsername: string) {

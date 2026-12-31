@@ -64,5 +64,9 @@ export async function GET(request: Request) {
   // en el formulario; quien entra con Google pasa por /auth/callback y por
   // /bienvenida.
   await cumplirInvitacionPendiente()
-  return NextResponse.redirect(`${origin}/`)
+  // Al segundo paso de la bienvenida (31-12-2026): quien se registra con
+  // correo ya eligió nombre en el formulario, así que se salta el primero,
+  // pero el paso que de verdad falta —añadir el primer libro— es el mismo
+  // para los tres caminos de alta (§8).
+  return NextResponse.redirect(`${origin}/bienvenida?nuevo=1`)
 }

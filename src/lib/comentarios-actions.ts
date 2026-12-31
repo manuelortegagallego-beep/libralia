@@ -103,3 +103,58 @@ export async function borrarComentario(
   if (count === 0) return { error: 'Ese comentario ya no se puede borrar.' }
   return undefined
 }
+
+// Reportar un comentario (31-12-2026). Esto NO añade moderación: §4.16 dejó
+// los comentarios sin ella a propósito y sigue siendo así. Lo que había hasta
+// hoy era reportar a una PERSONA, y eso dejaba fuera el caso que importa —un
+// comentario concreto en el evento de alguien— porque quien lo revisa no
+// tenía forma de saber de qué se hablaba.
+//
+// El texto denunciado VIAJA Y SE GUARDA, excepción consciente a §4.9: el
+// autor puede borrar su comentario justo después, y un reporte que apunta a
+// una fila que ya no existe no se puede revisar. Va en la migración
+// 20270107000000 y no es precedente para nada más.
+//
+// La autorización sigue en la base: `reports_insert` solo exige que el
+// reportante sea `auth.uid()`, y el texto se recorta aquí al mismo tope de
+// 240 que tiene la tabla, porque el check no da un mensaje legible.
+export async function reportarComentario(
+  fuente: string,
+  comentarioId: string,
+  autorId: string,
+  texto: string,
+  motivo: string
+): Promise<ComentarioState> {
+  if (
+    (fuente !== 'alta' && fuente !== 'lectura') ||
+    !ES_UUID.test(comentarioId) ||
+    !ES_UUID.test(autorId)
+  ) {
+    return { error: 'No se ha podido enviar el reporte.' }
+  }
+  const razon = motivo.trim()
+  if (razon.length < 1 || razon.length > 1000) {
+    return { error: 'Explica brevemente el motivo (máximo 1000 caracteres).' }
+  }
+
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { error: 'Inicia sesión para reportar el comentario.' }
+  if (user.id === autorId) return { error: 'No puedes reportar tu propio comentario.' }
+
+  const { error } = await supabase.from('reports').insert({
+    reporter_id: user.id,
+    // Reportar un comentario es reportar a su autor señalando qué escribió:
+    // por eso `target_user_id` sigue siendo obligatorio y no hubo que tocar
+    // el not null ni la política.
+    target_user_id: autorId,
+    reason: razon,
+    comment_alta_id: fuente === 'alta' ? comentarioId : null,
+    comment_lectura_id: fuente === 'lectura' ? comentarioId : null,
+    comment_text: texto.slice(0, MAX_COMENTARIO),
+  })
+  if (error) return { error: 'No se ha podido enviar el reporte. Inténtalo de nuevo.' }
+  return undefined
+}

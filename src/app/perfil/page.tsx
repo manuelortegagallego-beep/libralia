@@ -7,6 +7,8 @@ import { createClient } from '@/lib/supabase/server'
 import { PerfilForm } from './perfil-form'
 import { FotoPerfil } from '@/components/foto-perfil'
 import { Avatar } from '@/components/avatar'
+import { CompartirLibro } from '@/components/compartir-libro'
+import { origenPublico } from '@/lib/origen'
 import { firmarAvatar } from '@/lib/avatares'
 import { Pantalla, tabsPerfil } from '@/components/pantalla'
 import { Estrellas, IconoAtras, IconoLapiz } from '@/components/iconos'
@@ -98,7 +100,7 @@ async function Contenido({ editando }: { editando: boolean }) {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('username, display_name, bio, default_visibility, share_activity, avatar_url')
+    .select('username, display_name, bio, default_visibility, share_activity, discoverable, avatar_url')
     .eq('id', user.id)
     .single()
 
@@ -249,6 +251,13 @@ async function Contenido({ editando }: { editando: boolean }) {
 
   const nombre = profile.display_name || `@${profile.username}`
 
+  // Compartir mi perfil: el enlace lo compone el SERVIDOR con el origen real
+  // de la petición (§12), nunca escrito a mano. Reusa el <dialog> de
+  // compartir un libro cambiándole los textos; no hace falta ninguna ruta
+  // nueva, porque /perfil/<usuario> ya decide qué enseña según quién mire.
+  const origen = await origenPublico()
+  const enlacePerfil = `${origen}/perfil/${profile.username}`
+
   return (
     <>
       <section className="flex flex-col gap-3 rounded-2xl border border-[#F3F4F6] p-[17px]">
@@ -275,6 +284,15 @@ async function Contenido({ editando }: { editando: boolean }) {
             Editar
           </Link>
         </div>
+
+        <CompartirLibro
+          titulo={nombre}
+          enlace={enlacePerfil}
+          mensaje={`Estoy en Libbook como @${profile.username}. Mira lo que estoy leyendo: ${enlacePerfil}`}
+          etiqueta="Compartir mi perfil"
+          encabezado="Compartir mi perfil"
+          explicacion="Quien reciba el enlace verá tu perfil. Tus libros y tus lecturas se siguen compartiendo solo con quien tú decidas."
+        />
 
         {profile.bio && (
           <p className="whitespace-pre-wrap text-[13px] leading-4 text-[#555064]">

@@ -184,7 +184,11 @@ async function aplicarEstadoBiblioteca(
 
 export async function actualizarEstado(workId: string, formData: FormData) {
   const estado = String(formData.get('estado') ?? '')
-  if (!esEstadoBiblioteca(estado)) {
+  // 'leyendo' entró el 31-12-2026, con los cuatro estados de un toque en el
+  // modal de un libro. Va por aquí y no por `cambiarEstadoLectura` —que hace
+  // lo mismo— porque esta acción es la que sabe volver a la pantalla desde la
+  // que se pulsó y revalidarla; aquella redirige siempre a la ficha.
+  if (!esEstadoBiblioteca(estado) && estado !== 'leyendo') {
     return
   }
   const supabase = await createClient()
@@ -194,7 +198,22 @@ export async function actualizarEstado(workId: string, formData: FormData) {
   if (!user) {
     redirect('/login')
   }
-  await aplicarEstadoBiblioteca(workId, user.id, estado)
+  if (estado === 'leyendo') {
+    const userBook = await obtenerOCrearUserBook(workId, user.id)
+    // Si ya hay una lectura abierta no se abre otra: estar leyendo dos veces
+    // el mismo libro a la vez no significa nada, y la relectura se registra
+    // al terminarla, no al empezarla.
+    if (userBook && !(await sesionAbierta(userBook.id))) {
+      await supabase.from('reading_sessions').insert({
+        user_book_id: userBook.id,
+        user_id: user.id,
+        outcome: 'reading',
+        started_on: hoyISO(),
+      })
+    }
+  } else {
+    await aplicarEstadoBiblioteca(workId, user.id, estado)
+  }
 
   // "Me lo apunto" desde una tarjeta del feed: avisa a quien lo publicó. La
   // fila de user_books no dice de dónde ha salido la idea, así que el evento
@@ -485,6 +504,82 @@ export async function registrarLectura(
   // `revalidatePath` espera una ruta, no una URL con fragmento.
   revalidatePath(destino.split('#')[0].split('?')[0])
   redirect(destino)
+}
+
+// Marcar un libro como leído DE UN TOQUE (31-12-2026), desde el modal de un
+// libro. Es el paso que la mitad de la beta no daba: "Me lo apunto" costaba
+// un toque y "Lo he leído" abría un formulario de seis campos (§8, el embudo
+// medido el 29-12-2026).
+//
+// NO ES UNA ACCIÓN NUEVA DE VERDAD, y eso es deliberado: por debajo llama a
+// `registrarLectura` con el formulario vacío, que ya sabe cerrar la lectura
+// abierta o crear una terminada sin fecha, heredar la visibilidad del perfil,
+// avisar a quien publicó el evento y volver donde estabas. Escribir aquí una
+// copia recortada de todo eso es justo el error que se cometió y se deshizo
+// con `terminarLectura` el 16-12-2026 (§12).
+//
+// LA ÚNICA REGLA PROPIA ES LA RELECTURA, y es la que no se puede saltar: si
+// el libro ya tiene una lectura terminada y ninguna abierta, guardar en
+// silencio añadiría una relectura por sorpresa, que es exactamente el fallo
+// que el aviso de §5.10 vino a corregir. Entonces esto NO guarda: lleva al
+// formulario, que es donde está el aviso. La comprobación vive aquí y no en
+// la pantalla a propósito: las seis que abren el modal no tienen ese dato, y
+// pasárselo a todas sería seis consultas para una regla que es una.
+export async function marcarLeidoRapido(workId: string, formData: FormData) {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    redirect('/login')
+  }
+
+  const volver = String(formData.get('volver') ?? '')
+  const avisarFuente = String(formData.get('avisar_fuente') ?? '')
+  const avisarEvento = String(formData.get('avisar_evento') ?? '')
+  const alFormulario = () => {
+    const query = new URLSearchParams()
+    if (avisarFuente && avisarEvento) {
+      query.set('de', avisarFuente)
+      query.set('ev', avisarEvento)
+    }
+    if (volver) query.set('volver', volver)
+    redirect(`/libros/${workId}/leido?${query}`)
+  }
+
+  const { data: userBook } = await supabase
+    .from('user_books')
+    .select('id')
+    .eq('user_id', user.id)
+    .eq('work_id', workId)
+    .maybeSingle()
+
+  if (userBook) {
+    const [{ count: terminadas }, abiertaId] = await Promise.all([
+      supabase
+        .from('reading_sessions')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_book_id', userBook.id)
+        .eq('outcome', 'finished'),
+      sesionAbierta(userBook.id),
+    ])
+    if ((terminadas ?? 0) > 0 && !abiertaId) {
+      alFormulario()
+    }
+    // Si venía de "Leyendo", la fecha SÍ se sabe: acabas de decir que lo has
+    // terminado. Es la excepción del 17-12-2026 a "sin fecha salvo que la
+    // enciendas" (§5.7), y hay que repetirla aquí porque el formulario, que
+    // es donde vivía, ya no pasa por en medio.
+    if (abiertaId) {
+      formData.set('finished_on', hoyISO())
+    }
+  }
+
+  const r = await registrarLectura(workId, undefined, formData)
+  // `registrarLectura` termina en `redirect`, así que solo se llega aquí si
+  // ha devuelto un error. Sin formulario delante no hay dónde pintarlo: se
+  // lleva al usuario al de siempre, que sí sabe enseñarlo.
+  if (r?.error) alFormulario()
 }
 
 // --- Editar la última lectura desde la ficha ---------------------------------

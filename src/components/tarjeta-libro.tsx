@@ -6,7 +6,7 @@ import { ModalLibro } from "./modal-libro";
 import { PortadaGrande } from "./portada-grande";
 
 export { PortadaGrande };
-import { actualizarEstado } from "@/lib/libros-actions";
+import { actualizarEstado, marcarLeidoRapido } from "@/lib/libros-actions";
 
 // La tarjeta de un libro dentro de un carrusel horizontal (27-12-2026).
 //
@@ -221,26 +221,63 @@ export function AccionesTarjeta({
   query.set("volver", volver);
   if (estado) query.set("estado", estado);
 
+  // Los campos que comparten los cuatro botones: a dónde volver y, si lo
+  // hay, el evento al que avisar (§4.15).
+  const ocultos = (
+    <>
+      {aviso && (
+        <>
+          <input type="hidden" name="avisar_fuente" value={aviso.fuente} />
+          <input type="hidden" name="avisar_evento" value={aviso.evento} />
+        </>
+      )}
+      <input type="hidden" name="volver" value={volver} />
+    </>
+  );
+
+  // LOS CUATRO ESTADOS SE GUARDAN DE UN TOQUE (31-12-2026). Hasta hoy "Me lo
+  // apunto" era de un toque y "Lo he leído" abría un formulario de seis
+  // campos, y ese era el paso que la mitad de las cuentas de la beta no daba
+  // (§8). El formulario no se ha ido: baja a "Añadir valoración y reseña",
+  // debajo, que es donde tiene sentido —después de haber guardado el libro,
+  // y solo si se quiere—.
+  //
+  // "Lo he leído" puede acabar llevando igualmente al formulario, y es a
+  // propósito: si el libro ya tiene una lectura terminada, lo que se estaría
+  // guardando es una RELECTURA, y eso se avisa (§5.10). Lo decide la acción,
+  // porque es la única que tiene ese dato.
   return (
     <>
-      <EnlaceAccion
-        href={`/libros/${workId}/leido?${query}`}
-        aria-label={`He leído «${titulo}»`}
-        className={estilo}
-      >
-        Lo he leído
-      </EnlaceAccion>
+      <form action={marcarLeidoRapido.bind(null, workId)}>
+        {ocultos}
+        <input type="hidden" name="estado" value="leido" />
+        <BotonEnvio className={estilo} aria-label={`He leído «${titulo}»`}>
+          Lo he leído
+        </BotonEnvio>
+      </form>
       <form action={actualizarEstado.bind(null, workId)}>
+        {ocultos}
+        <input type="hidden" name="estado" value="leyendo" />
+        <BotonEnvio className={estilo}>Lo estoy leyendo</BotonEnvio>
+      </form>
+      <form action={actualizarEstado.bind(null, workId)}>
+        {ocultos}
+        <input type="hidden" name="estado" value="pendiente" />
+        <BotonEnvio className={estilo}>Lo tengo pendiente</BotonEnvio>
+      </form>
+      <form action={actualizarEstado.bind(null, workId)}>
+        {ocultos}
         <input type="hidden" name="estado" value="lo_quiero" />
-        {aviso && (
-          <>
-            <input type="hidden" name="avisar_fuente" value={aviso.fuente} />
-            <input type="hidden" name="avisar_evento" value={aviso.evento} />
-          </>
-        )}
-        <input type="hidden" name="volver" value={volver} />
         <BotonEnvio className={estilo}>Me lo apunto</BotonEnvio>
       </form>
+      {variante === "modal" && (
+        <EnlaceAccion
+          href={`/libros/${workId}/leido?${query}`}
+          className="text-center text-[11px] font-semibold leading-[14px] text-[#6B7280] transition hover:text-[#2B2440]"
+        >
+          Añadir valoración y reseña
+        </EnlaceAccion>
+      )}
     </>
   );
 }
