@@ -9,6 +9,8 @@ require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 
 const { registrar: altaDeCuenta } = require('./registrar');
+const { seguirA } = require('./seguir-a');
+const { pulsarEnLibro } = require('./accion-de-libro');
 const BASE = process.env.BASE || 'http://localhost:3000';
 const rand = Math.random().toString(36).slice(2, 8);
 const aliceUser = `vola_${rand}`;
@@ -92,31 +94,37 @@ const titulo = `Libro del regreso ${rand}`;
 
     await logout();
     await registrar(aliceUser, aliceEmail);
-    // Se hacen contactos para que Alice vea el evento.
-    await page.goto(`${BASE}/perfil/${bobUser}`, { waitUntil: 'networkidle' });
-    await page.click('button:has-text("Añadir contacto")');
-    await page.waitForSelector('text=Solicitud enviada', { timeout: 30000 });
-    await logout();
-    await login(bobEmail);
-    await page.goto(`${BASE}/perfil/${aliceUser}`, { waitUntil: 'networkidle' });
-    await page.click('button:has-text("Aceptar")');
-    await page.waitForSelector('button:has-text("Eliminar contacto")', { timeout: 30000 });
-    await logout();
-    await login(aliceEmail);
+    // Alice sigue a Bob para ver su evento. Desde el 01-01-2027 esto es UN
+    // paso y UNA sesion: el perfil de Bob nace publico, asi que el trigger
+    // acepta el seguimiento al insertarlo y no hay nada que aceptar (§4.24).
+    // Antes habia que cerrar sesion, entrar como Bob y pulsar "Aceptar".
+    await seguirA(page, BASE, bobUser, { timeout: 30000 });
 
-    // 1. Desde Actividad, "Lo he leído" lleva al formulario y vuelve AQUÍ.
+    // 1. Desde Actividad, "Lo he leído" guarda y vuelve AQUÍ, a la fila.
+    //
+    // DOS CAMBIOS desde que se escribió esto, y los dos se reescriben en vez
+    // de silenciarse. El botón vive DENTRO DEL MODAL del libro desde el
+    // 28-12-2026 (§12), y desde el 31-12-2026 guarda DE UN TOQUE en vez de
+    // abrir el formulario de seis campos (§4.23) — salvo si fuera relectura,
+    // que no es el caso: Alice no ha leído este libro. Lo que esta prueba
+    // mide sigue siendo lo mismo: a dónde se vuelve.
     await page.goto(`${BASE}/actividad`, { waitUntil: 'networkidle' });
     await page.waitForSelector(`text=${titulo}`, { timeout: 30000 });
     if ((await page.locator('a:has-text("También lo leí")').count()) > 0) {
       throw new Error('Sigue existiendo el botón "También lo leí"');
     }
-    await page.click('a:has-text("Lo he leído")');
+    const tarjeta = page.locator('li', { hasText: titulo }).first();
+    await shot('45-1-actividad-antes-de-guardar');
+    // Se pulsa "Añadir valoración y reseña", que es el enlace del modal al
+    // formulario de siempre, y NO "Lo he leído": desde el 31-12-2026 ese
+    // guarda de un toque, sin pasar por pantalla, y entonces el `redirect`
+    // es a la MISMA ruta en la que ya estás, así que no demuestra nada sobre
+    // a dónde vuelve. El formulario sigue siendo donde se ve.
+    await pulsarEnLibro(page, tarjeta, 'Añadir valoración y reseña');
     await page.waitForSelector('input[name="rating_estrellas"]', { timeout: 30000 });
-    await shot('45-1-formulario-desde-actividad');
     // El boton dice "Guardar relectura" cuando el libro ya tiene una lectura
     // terminada (aviso de relectura, 18-12-2026). A esta prueba le da igual
-    // cual de los dos sea: lo suyo es a donde se vuelve. El rotulo lo vigila
-    // smoke49.
+    // cual de los dos sea: lo suyo es a donde se vuelve.
     await page.click('button:has-text("Guardar lectura"), button:has-text("Guardar relectura")');
     await page.waitForURL(/\/actividad(#|$)/, { timeout: 30000 });
     if (!page.url().includes('#ev-')) {

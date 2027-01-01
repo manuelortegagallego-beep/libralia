@@ -82,7 +82,11 @@ const LIBROS = [1, 2, 3, 4, 5].map((n) => `Ancla libro ${n} ${rand}`);
     const scrollAntes = await page.evaluate(() => window.scrollY);
     if (scrollAntes < 100) throw new Error(`la lista no tiene scroll suficiente (${scrollAntes})`);
 
-    await pulsarEnLibro(page, ultimo, 'Lo he leído');
+    // "Añadir valoración y reseña" y NO "Lo he leído": desde el 31-12-2026
+    // ese guarda de un toque (§4.23) y no te saca de /actividad, asi que no
+    // hay vuelta que medir. El camino que sale de la pantalla y tiene que
+    // volver a la misma fila es el del formulario, que sigue ahi.
+    await pulsarEnLibro(page, ultimo, 'Añadir valoración y reseña');
     await page.waitForURL(/\/libros\/[0-9a-f-]+\/leido/);
     await page.waitForSelector('textarea[name="review"]');
     await page.click('button:has-text("Guardar lectura")');

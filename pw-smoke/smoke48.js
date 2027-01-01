@@ -71,8 +71,18 @@ const TITULO = `Boton ocupado ${rand}`;
     await page.goto(`${BASE}/actividad`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector(`text=${TITULO}`);
 
+    // EL BOTON VIVE DENTRO DEL MODAL DEL LIBRO desde el 28-12-2026 (§12), asi
+    // que hay que abrirlo: suelto en la tarjeta ya no existe, y buscarlo a
+    // secas encuentra el del <dialog> cerrado, que nunca llega a ser visible.
+    const tarjeta = page.locator('li', { hasText: TITULO }).first();
+    await tarjeta.locator('button').first().click();
+    const modal = page.locator('dialog[open]');
+    await modal.waitFor({ state: 'visible' });
+
     // La accion de servidor va por POST a la propia ruta: se retrasa para
-    // poder mirar el boton mientras trabaja.
+    // poder mirar el boton mientras trabaja. El retraso se instala DESPUES de
+    // abrir el modal, porque al abrirse dispara `obtenerSinopsis`, que es
+    // otro POST a la misma URL y se quedaria esperando igual.
     await page.route('**/actividad**', async (route) => {
       if (route.request().method() === 'POST') {
         await new Promise((r) => setTimeout(r, 2500));
@@ -80,7 +90,7 @@ const TITULO = `Boton ocupado ${rand}`;
       await route.continue();
     });
 
-    const boton = page.locator('button:has-text("Me lo apunto")').first();
+    const boton = modal.locator('button:has-text("Me lo apunto")').first();
     if ((await boton.getAttribute('aria-busy')) === 'true') {
       throw new Error('el boton ya nace marcado como ocupado');
     }
