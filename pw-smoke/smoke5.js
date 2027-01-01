@@ -36,6 +36,10 @@ const titulo = `Libro con generos ${rand}`;
     await page.goto(`${BASE}/libros/nuevo`, { waitUntil: 'networkidle' });
     await page.fill('#original_title', titulo);
     await page.check('input[name="estado"][value="lo_quiero"]');
+    // Cuantas categorias hay EN TOTAL, contadas del propio formulario de
+    // alta. No se escribe el numero: paso de 18 a 36 el 27-12-2026 (§6) y
+    // volvera a cambiar.
+    const totalCategorias = await page.locator('input[name="generos"]').count();
     await page.check('input[name="generos"][value="1"]'); // Novela
     await page.check('input[name="generos"][value="9"]'); // Fantasía
     await shot('18-alta-con-generos');
@@ -77,14 +81,27 @@ const titulo = `Libro con generos ${rand}`;
     }
     // El formulario de "añadir géneros" ya no debe ofrecer los tres que
     // ahora están asignados (Novela, Fantasía, Clásicos).
-    const generosRestantes = await page
+    // CUANTAS HAY NO SE ESCRIBE A MANO. La lista paso de 18 a 36 categorias
+    // el 27-12-2026 (§6), y esta prueba seguia afirmando 18: daba "encontre
+    // 33" sin que nada estuviera roto. Lo que de verdad prueba esto es que
+    // las tres ya asignadas DEJAN de ofrecerse, asi que se cuenta antes y
+    // despues y se compara la diferencia.
+    const formulario = page
       .locator('form', { has: page.locator('h2:has-text("Añadir categorías")') })
-      .locator('visible=true')
-      .locator('input[name="generos"]')
-      .count();
-    if (generosRestantes !== 15) {
+      .locator('visible=true');
+    const generosRestantes = await formulario.locator('input[name="generos"]').count();
+    const etiquetas = await formulario.locator('label').allInnerTexts();
+    const yaPuestas = ['Novela', 'Fantasía', 'Clásicos'].filter((g) =>
+      etiquetas.some((t) => t.trim() === g)
+    );
+    if (yaPuestas.length) {
       throw new Error(
-        `Esperaba 15 géneros pendientes tras asignar 3 de 18, encontré ${generosRestantes}`
+        `El formulario sigue ofreciendo categorías ya asignadas: ${yaPuestas.join(', ')}`
+      );
+    }
+    if (generosRestantes !== totalCategorias - 3) {
+      throw new Error(
+        `Esperaba ${totalCategorias - 3} categorías pendientes tras asignar 3 de ${totalCategorias}, encontré ${generosRestantes}`
       );
     }
     await shot('20-ficha-tras-anadir-genero');

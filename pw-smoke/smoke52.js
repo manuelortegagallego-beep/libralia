@@ -10,6 +10,7 @@
 
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
+const { pulsarEnLibro } = require('./accion-de-libro');
 const anadirDesdeBuscar = require('./anadir-desde-buscar');
 
 const { registrar } = require('./registrar');
@@ -78,7 +79,12 @@ function clave(t) {
     const mioClave = clave(mio);
     const claves = [];
     for (let i = 0; i < n; i++) {
-      const titulo = (await filas.nth(i).locator('p').first().innerText()).trim();
+      // El titulo es el primer `span` en negrita de la tarjeta. Era un `p`
+      // hasta que estas secciones pasaron a rejilla (28-12-2026): dentro de
+      // un <button> no cabe un <p>, seria HTML invalido (§12). Con el
+      // selector viejo se leia OTRO texto —el autor— y la prueba cantaba
+      // "sugerencia repetida" sobre dos libros distintos del mismo autor.
+      const titulo = (await filas.nth(i).locator('span.font-bold').first().innerText()).trim();
       const k = clave(titulo);
       // El título puede venir recortado con "…" en pantalla: se compara por
       // prefijo, que para esto basta.
@@ -96,15 +102,17 @@ function clave(t) {
     if (!texto.includes('Más de ')) {
       throw new Error('6. Las sugerencias no dicen por qué se sugieren');
     }
-    if (!texto.includes('Me lo apunto')) {
-      throw new Error('7. No se puede apuntar una sugerencia');
-    }
+    // "Me lo apunto" ya no esta en el texto de la seccion: vive DENTRO del
+    // modal del libro (§12, 28-12-2026). Asi que no se busca la palabra, se
+    // pulsa, que ademas prueba mas.
+    const primera = filas.first();
+    const tituloApuntado = (await primera.locator('span.font-bold').first().innerText()).trim();
+    await pulsarEnLibro(page, primera, 'Me lo apunto');
 
-    // Y que apuntarse una la saque de la lista.
-    await seccion.locator('button:has-text("Me lo apunto")').first().click();
-    await page.waitForTimeout(3500);
     await page.goto(`${BASE}/biblioteca?estado=quiero`, { waitUntil: 'networkidle' });
-    if ((await page.innerText('body')).includes('Todavía no')) {
+    const guardada = page.locator('main').getByText(tituloApuntado).first();
+    await guardada.waitFor({ timeout: 20000 }).catch(() => {});
+    if (!(await guardada.isVisible())) {
       throw new Error('8. "Me lo apunto" desde una sugerencia no guardó nada');
     }
     console.log('5. "Me lo apunto" desde una sugerencia funciona');
