@@ -1,0 +1,27 @@
+-- ---------------------------------------------------------------------------
+-- Un valor más en notification_kind: 'seguidor' (31-12-2026)
+-- ---------------------------------------------------------------------------
+--
+-- VA EN SU PROPIO FICHERO, Y NO ES MANÍA: PostgreSQL no deja USAR un valor de
+-- enum recién añadido dentro de la misma transacción en que se añade
+-- ("unsafe use of new value"). El CLI de Supabase aplica cada migración en su
+-- propia transacción, así que separarlo es lo que permite que la siguiente lo
+-- use sin rodeos.
+--
+-- QUÉ SIGNIFICA: «X te sigue». Es el caso nuevo del modelo abierto, donde
+-- seguir a alguien NO es pedirle permiso.
+--
+-- LOS DOS DE ANTES SE QUEDAN Y CAMBIAN DE SENTIDO, no se renombran:
+--   * `contact_request`  -> «te ha pedido seguirte»  (solo con perfil privado)
+--   * `contact_accepted` -> «ha aceptado tu solicitud» (solo con perfil privado)
+-- Renombrar un valor de enum obligaría a repasar las migraciones que lo
+-- nombran y cada comparación de la aplicación, para que el usuario no notara
+-- nada: lo que lee es la frase que compone `describeNotificacion`, no el valor.
+--
+-- Y OJO CON LAS PUSH (§4.15): la lista de las que suenan sigue siendo de tres
+-- —'mensaje', 'comment_alta', 'comment_lectura', 'contact_request'— y
+-- 'seguidor' NO entra. Un seguidor nuevo es de lo que uno encuentra al abrir,
+-- no de lo que merece vibrar un bolsillo. El caso 142 de la suite lee el
+-- código de esa función y salta si alguien amplía la lista sin pensarlo; aquí
+-- no se toca, así que sigue en verde.
+alter type public.notification_kind add value if not exists 'seguidor';

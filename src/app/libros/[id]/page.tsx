@@ -127,6 +127,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     // El canónico es el slug, porque la misma ficha responde además por uuid
     // y no conviene que cuenten como dos páginas distintas.
     alternates: { canonical: `/libros/${datos.work.slug || datos.work.id}` },
+    // Se sale del noindex por defecto del layout raíz: esto es catálogo
+    // (`works_select using (true)`), es igual para todo el mundo y ya se
+    // servía sin sesión desde el 26-12-2026.
+    robots: { index: true, follow: true },
     openGraph: {
       title: datos.titulo,
       description: descripcion,

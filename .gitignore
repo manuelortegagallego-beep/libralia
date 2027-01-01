@@ -50,3 +50,7 @@ doc.txt
 # Nunca: un fichero con una clave suelto en la raiz (31-12-2026).
 anthropic api key.txt
 *api key*.txt
+
+# Ajustes personales de Claude Code: rutas y permisos de esta maquina,
+# no del proyecto. El .claude/settings.json compartido si se versionaria.
+.claude/settings.local.json

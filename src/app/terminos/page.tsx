@@ -5,7 +5,9 @@ import { Lista, PaginaLegal, Seccion } from "@/components/pagina-legal";
 export const metadata: Metadata = {
   title: "Términos y condiciones · Libbook",
   description:
-    "Condiciones de uso de Libbook: cuenta, contenido, conducta y bajas.",
+    "Condiciones de uso de Libbook: cuenta, contenido, conducta y bajas.",  // Pública y pensada para leerse sin cuenta: se sale del noindex
+  // por defecto del layout raíz.
+  robots: { index: true, follow: true },
 };
 
 export default function TerminosPage() {
@@ -84,6 +86,21 @@ export default function TerminosPage() {
           de visibilidad, durante el tiempo que los mantengas publicados. Esa
           licencia es gratuita, no exclusiva y termina cuando borras el
           contenido o la cuenta.
+        </p>
+        <p>
+          <strong>
+            Conviene saber qué significa publicar algo en abierto.
+          </strong>{" "}
+          Desde el 31 de diciembre de 2026 tu perfil y lo que registras nacen{" "}
+          <strong>públicos</strong>: una reseña pública la puede leer
+          cualquiera, también quien no tiene cuenta en Libbook, puede aparecer
+          en buscadores y puede ser copiada o citada fuera de aquí, cosa que
+          nosotros no podemos impedir. Si la cambias a{" "}
+          <strong>Seguidores</strong> o a <strong>Privado</strong>, o la
+          borras, deja de mostrarse desde ese momento, pero no podemos
+          deshacer lo que alguien ya haya visto o guardado. Lo que no se
+          publica nunca, en ningún caso, son tus{" "}
+          <strong>notas personales</strong>.
         </p>
         <p>
           Eres responsable de lo que publicas. Garantizas que tienes derecho a

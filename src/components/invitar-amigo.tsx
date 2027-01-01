@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { IconoCopiar, IconoInvitar, IconoWhatsapp } from "./iconos";
 import { BannerPromo, BOTON_BANNER, TextoBanner } from "./banner-promo";
+import { useBannerAperturaVisible } from "./banner-apertura";
 import { useBannerInstalarVisible } from "./instalar-app";
 import { PULSABLE } from "./botones";
 
@@ -25,6 +26,10 @@ export function InvitarAmigo({
   // Solo importa en la variante `banner`, pero el hook no puede ir dentro de
   // un `if`: se llama siempre y se usa abajo donde hace falta.
   const hayBannerInstalar = useBannerInstalarVisible();
+  // Y cede también ante el aviso de la apertura (31-12-2026), que va
+  // delante de los dos: tres banners seguidos bajo el saludo son una
+  // pared de avisos.
+  const hayBannerApertura = useBannerAperturaVisible();
 
   // <dialog> en modo modal: trae gratis el foco atrapado, el cierre con Esc y
   // el fondo inerte, que a mano habría que escribir y mantener.
@@ -69,7 +74,10 @@ export function InvitarAmigo({
       ? "flex w-full items-center justify-center gap-2 rounded-full bg-[#5B3FE0] px-4 py-[10px] text-[13px] font-semibold leading-4 text-white transition hover:bg-[#4B32C4]"
       : "flex w-fit items-center gap-2 rounded-full border border-[#DAD2F8] px-[13px] py-[9px] text-xs font-semibold leading-[15px] text-[#5B3FE0] transition hover:bg-[#EDE7FB]";
 
-  if (variante === "banner" && (oculto || estaOculto() || hayBannerInstalar)) {
+  if (
+    variante === "banner" &&
+    (oculto || estaOculto() || hayBannerInstalar || hayBannerApertura)
+  ) {
     return null;
   }
 

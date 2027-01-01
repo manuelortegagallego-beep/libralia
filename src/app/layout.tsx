@@ -18,6 +18,15 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Libbook",
   description: "Tu biblioteca personal de lecturas",
+  // NOINDEX POR DEFECTO, y las pocas pantallas públicas se salen a mano.
+  // Es al revés de lo que parece natural, y a propósito: casi toda la app
+  // está detrás de sesión, así que si el valor por defecto fuese indexar
+  // bastaría olvidarse de una pantalla para publicarla. Olvidarse por el
+  // otro lado solo cuesta visitas. Se salen la portada, la ficha de un
+  // libro, las cuatro páginas legales y el perfil público (ese, según lo
+  // que haya elegido su dueño). `robots.ts` además impide entrar; esto
+  // impide indexar la URL si el robot llega por un enlace.
+  robots: { index: false, follow: false },
   manifest: "/manifest.webmanifest",
   // iOS mira esto, no solo el manifest: sin `capable` el icono de la pantalla
   // de inicio abriría Safari con su barra en lugar de la app a pantalla

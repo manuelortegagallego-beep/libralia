@@ -1,8 +1,14 @@
 -- Matriz de privacidad con cuatro usuarios ficticios.
 --   Alice (A): dueña de los libros
---   Bob   (B): contacto aceptado de Alice
+--   Bob   (B): se siguen Alice y el (seguimiento aceptado en los dos sentidos)
 --   Carol (C): desconocida
---   Dave  (D): contacto de Alice que luego es bloqueado
+--   Dave  (D): se seguian, y luego es bloqueado
+--
+-- 31-12-2026: `contacts` dejo de existir como vinculo y su sitio lo ocupa
+-- `follows`, que es UNILATERAL. Un contacto aceptado de antes son DOS filas,
+-- una por sentido, que es justo lo que hace la migracion con los datos reales
+-- y lo que deja la matriz diciendo lo mismo que decia. El enum de visibilidad
+-- NO cambia: 'contacts' se queda en la base y se lee «Seguidores».
 --
 -- Truco: las aserciones de pgTAP se ejecutan siempre como superusuario. Dentro de cada rol solo se
 -- ejecuta la consulta y su resultado se guarda en un parámetro (test.*), así evitamos problemas de
@@ -10,7 +16,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(177);
+select plan(195);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -74,8 +80,13 @@ insert into public.reading_sessions (id, user_book_id, user_id, finished_on, out
   ('c0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000001',
    '00000000-0000-0000-0000-00000000000a', '2026-03-01', 'finished', 5, 'private');
 
-insert into public.contacts (requester_id, addressee_id, status) values
+-- Dos filas por pareja: Bob ve lo de Alice porque BOB SIGUE A ALICE, y Alice
+-- ve la actividad de Bob porque ALICE SIGUE A BOB. Con una sola no bastaria,
+-- y esa es toda la diferencia con el modelo de antes.
+insert into public.follows (follower_id, followee_id, status) values
+  ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000a', 'accepted'),
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b', 'accepted'),
+  ('00000000-0000-0000-0000-00000000000d', '00000000-0000-0000-0000-00000000000a', 'accepted'),
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000d', 'accepted');
 
 -- ---------------------------------------------------------------- visibilidad de libros
@@ -86,12 +97,12 @@ do $$ begin perform set_config('test.n', (select count(*) from public.user_books
 reset role;
 select is(current_setting('test.n')::int, 3, '1. Alice ve sus 3 libros');
 
--- 2. Bob (contacto) ve público + contactos
+-- 2. Bob, que sigue a Alice, ve el publico y el de seguidores
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
 do $$ begin perform set_config('test.n', (select count(*) from public.user_books where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
 reset role;
-select is(current_setting('test.n')::int, 2, '2. Bob (contacto) ve 2 libros: público y contactos');
+select is(current_setting('test.n')::int, 2, '2. Bob, que sigue a Alice, ve 2 libros: publico y de seguidores');
 
 -- 3. Carol (desconocida) solo ve el público
 set local role authenticated;
@@ -110,15 +121,15 @@ do $$ begin perform set_config('test.n', (select count(*) from public.user_books
 reset role;
 select is(current_setting('test.n')::int, 1, '4. Un anónimo solo ve el libro público');
 
--- 5. Dave, mientras es contacto, ve 2
+-- 5. Dave, mientras la sigue, ve 2
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d","role":"authenticated"}', true); end $$;
 do $$ begin perform set_config('test.n', (select count(*) from public.user_books where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
 reset role;
-select is(current_setting('test.n')::int, 2, '5. Dave, siendo contacto, ve 2 libros');
+select is(current_setting('test.n')::int, 2, '5. Dave, mientras sigue a Alice, ve 2 libros');
 
 -- ---------------------------------------------------------------- detalle de lecturas
--- 6. Bob ve las lecturas pública y de contactos, NO la privada de un libro público
+-- 6. Bob ve las lecturas publica y de seguidores, NO la privada de un libro publico
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
 do $$ begin perform set_config('test.n', (select count(*) from public.reading_sessions where user_id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
@@ -195,16 +206,16 @@ insert into public.blocks (blocker_id, blocked_id)
 values ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000d');
 reset role;
 
--- 12. El bloqueo NO elimina el vinculo de contacto (19-12-2026).
--- DECIA LO CONTRARIO y se reescribe, no se silencia: hasta hoy un trigger
--- borraba la fila, y desbloquear no la devolvia. Lo que protege es can_view,
--- que mira el bloqueo ANTES que el contacto; borrar la fila era redundante y
--- destructivo. Que siga protegiendo con el vinculo en pie lo demuestran los
--- casos 13, 14, 32, 55 y 81, no este.
-select is((select count(*)::int from public.contacts
-           where requester_id = '00000000-0000-0000-0000-00000000000a'
-             and addressee_id = '00000000-0000-0000-0000-00000000000d'),
-          1, '12. Bloquear deja el contacto en pie (lo tapa can_view, no se borra)');
+-- 12. El bloqueo NO elimina el seguimiento (19-12-2026, y sigue igual con el
+-- modelo de seguir del 31-12-2026). Decia «contacto» y ahora dice
+-- «seguimiento»: la regla es la misma y lo que ha cambiado es la tabla.
+-- Lo que protege es can_view, que mira el bloqueo ANTES que el seguimiento;
+-- borrar la fila era redundante y destructivo. Que siga protegiendo con el
+-- vinculo en pie lo demuestran los casos 13, 14, 32, 55 y 81, no este.
+select is((select count(*)::int from public.follows
+           where follower_id = '00000000-0000-0000-0000-00000000000d'
+             and followee_id = '00000000-0000-0000-0000-00000000000a'),
+          1, '12. Bloquear deja el seguimiento en pie (lo tapa can_view, no se borra)');
 
 -- 13. Dave bloqueado no ve nada de Alice, ni siquiera lo público
 set local role authenticated;
@@ -475,18 +486,21 @@ reset role;
 select is(current_setting('test.n')::int, 1, '37. Alice sí ve su propia alta manual sin verificar en el buscador');
 
 -- ------------------------------------------- visibilidad por defecto (CLAUDE.md §4.4)
--- Desde el 13-12-2026 un perfil nuevo nace en 'contacts' y de ahí lo copian
--- los triggers de user_books y lists. Estas tres pruebas son el candado: si
--- alguien vuelve a cambiar el valor por defecto, saltan.
+-- Desde el 31-12-2026 un perfil nuevo nace en 'public' y de ahi lo copian los
+-- triggers de user_books y lists. ESTOS DOS CASOS DECIAN 'contacts' y se
+-- reescriben, no se silencian: era el valor del 13-12-2026, derogado al pasar
+-- al modelo abierto. La regla de §4.4 no cambia —lo nuevo hereda del perfil,
+-- nunca del codigo de la interfaz—; lo que cambia es con que nace el perfil.
+-- Siguen siendo el candado: si alguien toca el valor por defecto, saltan.
 
--- 38. Un perfil nuevo nace visible para los contactos
+-- 38. Un perfil nuevo nace publico
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000e', 'eve@test.local', '{"username":"eve"}');
 select is(
   (select default_visibility::text from public.profiles
    where id = '00000000-0000-0000-0000-00000000000e'),
-  'contacts',
-  '38. Un perfil nuevo nace con la visibilidad por defecto en contactos'
+  'public',
+  '38. Un perfil nuevo nace con la visibilidad por defecto en publico'
 );
 
 -- 39. Un libro nuevo sin visibilidad explícita hereda la del perfil
@@ -496,7 +510,7 @@ insert into public.user_books (id, user_id, work_id, reading_status, ownership) 
 select is(
   (select visibility::text from public.user_books
    where id = 'b0000000-0000-0000-0000-000000000009'),
-  'contacts',
+  'public',
   '39. Un libro nuevo hereda la visibilidad por defecto del perfil'
 );
 
@@ -668,7 +682,7 @@ select is(current_setting('test.s'), '', '51. Carol no saca nombres de un evento
 -- El bucket "avatars" es privado: la foto se sirve con una URL firmada que
 -- solo se consigue si las políticas de storage.objects dejan leer el objeto,
 -- y esas usan la misma regla que el perfil (private.can_view sobre
--- profile_visibility, que nace en 'contacts').
+-- profile_visibility, que desde el 31-12-2026 nace en 'public').
 insert into storage.objects (bucket_id, name) values
   ('avatars', '00000000-0000-0000-0000-00000000000a/foto.webp');
 
@@ -681,14 +695,14 @@ do $$ begin perform set_config('test.n', (select count(*) from storage.objects
 reset role;
 select is(current_setting('test.n')::int, 1, '52. Alice ve su propia foto de perfil');
 
--- 53. Bob, contacto de Alice, ve su foto (perfil en 'contacts')
+-- 53. Bob, que sigue a Alice, ve su foto
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true); end $$;
 do $$ begin perform set_config('test.n', (select count(*) from storage.objects
   where bucket_id = 'avatars'
     and name = '00000000-0000-0000-0000-00000000000a/foto.webp')::text, true); end $$;
 reset role;
-select is(current_setting('test.n')::int, 1, '53. Bob (contacto) ve la foto de Alice');
+select is(current_setting('test.n')::int, 1, '53. Bob, que sigue a Alice, ve su foto');
 
 -- 54. Carol, desconocida, SI ve la foto de Alice (31-12-2026).
 -- DECIA LO CONTRARIO y se reescribe, no se silencia: hasta hoy a un
@@ -733,11 +747,17 @@ select is(current_setting('test.err'), '42501', '56. Carol no puede subir una fo
 -- Solo las ve su destinatario. Se usan Eve y Frank, que no arrastran
 -- contactos de las pruebas anteriores.
 
--- 57. Al mandar una solicitud, le llega una notificación a quien la recibe
+-- 57. Al pedir seguir a un perfil PRIVADO, le llega una notificacion.
+-- Frank se cierra primero: con el perfil publico, que es el valor por defecto
+-- desde el 31-12-2026, el trigger acepta el seguimiento al momento y lo que
+-- llega es 'seguidor', no 'contact_request'. Esa es la rama nueva y la prueba
+-- el caso 178.
+update public.profiles set profile_visibility = 'contacts'
+ where id = '00000000-0000-0000-0000-00000000000f';
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000e","role":"authenticated"}', true); end $$;
-insert into public.contacts (requester_id, addressee_id, status)
-values ('00000000-0000-0000-0000-00000000000e', '00000000-0000-0000-0000-00000000000f', 'pending');
+insert into public.follows (follower_id, followee_id)
+values ('00000000-0000-0000-0000-00000000000e', '00000000-0000-0000-0000-00000000000f');
 reset role;
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000f","role":"authenticated"}', true); end $$;
@@ -745,7 +765,7 @@ do $$ begin perform set_config('test.n', (select count(*) from public.notificati
   where kind = 'contact_request'
     and actor_id = '00000000-0000-0000-0000-00000000000e')::text, true); end $$;
 reset role;
-select is(current_setting('test.n')::int, 1, '57. La solicitud de contacto avisa a quien la recibe');
+select is(current_setting('test.n')::int, 1, '57. La solicitud de seguimiento avisa a quien la recibe');
 
 -- 58. Quien la manda no ve la notificación del otro
 set local role authenticated;
@@ -799,9 +819,9 @@ select is(
 -- 62. Aceptar la solicitud avisa a quien la mandó
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000f","role":"authenticated"}', true); end $$;
-update public.contacts set status = 'accepted'
-  where requester_id = '00000000-0000-0000-0000-00000000000e'
-    and addressee_id = '00000000-0000-0000-0000-00000000000f';
+update public.follows set status = 'accepted'
+  where follower_id = '00000000-0000-0000-0000-00000000000e'
+    and followee_id = '00000000-0000-0000-0000-00000000000f';
 reset role;
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000e","role":"authenticated"}', true); end $$;
@@ -861,10 +881,11 @@ reset role;
 select is(current_setting('test.n')::int, 0, '66. Quitar la reacción retira el aviso');
 
 -- ------------------------------------ comentarios en Actividad (§4.16)
--- Carol se hace contacto de Bob, pero NO de Alice: es la pieza que hace
+-- Carol y Bob se siguen, pero Carol NO sigue a Alice: es la pieza que hace
 -- falta para probar la decisión del 15-12-2026, que quien ve un evento ve
 -- todos sus comentarios aunque no conozca a quien los escribió.
-insert into public.contacts (requester_id, addressee_id, status) values
+insert into public.follows (follower_id, followee_id, status) values
+  ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000b', 'accepted'),
   ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c', 'accepted');
 
 -- 67. Alice, que ve el alta de Bob en su feed, puede comentarla
@@ -1369,7 +1390,8 @@ insert into public.user_books (id, user_id, work_id, reading_status, ownership, 
   ('b0000000-0000-0000-0000-000000000103', '00000000-0000-0000-0000-000000000021',
    '10000000-0000-0000-0000-000000000030', 'read', 'owned', 'contacts');
 
-insert into public.contacts (requester_id, addressee_id, status) values
+insert into public.follows (follower_id, followee_id, status) values
+  ('00000000-0000-0000-0000-000000000022', '00000000-0000-0000-0000-000000000021', 'accepted'),
   ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000022', 'accepted');
 
 -- Eva bloquea a Fran.
@@ -1379,21 +1401,21 @@ insert into public.blocks (blocker_id, blocked_id)
 values ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000022');
 reset role;
 
--- 103. El vinculo sigue, pero Fran no ve nada: lo tapa can_view.
+-- 103. El seguimiento sigue, pero Fran no ve nada: lo tapa can_view.
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000022","role":"authenticated"}', true); end $$;
 do $$ begin perform set_config('test.n', (select count(*) from public.user_books where user_id = '00000000-0000-0000-0000-000000000021')::text, true); end $$;
 reset role;
 select is(
-  (select count(*)::int from public.contacts
-     where requester_id = '00000000-0000-0000-0000-000000000021'
-       and addressee_id = '00000000-0000-0000-0000-000000000022'
+  (select count(*)::int from public.follows
+     where follower_id = '00000000-0000-0000-0000-000000000022'
+       and followee_id = '00000000-0000-0000-0000-000000000021'
        and status = 'accepted') = 1
   and current_setting('test.n')::int = 0,
   true,
-  '103. Con el bloqueo puesto el contacto sigue, pero el bloqueado no ve nada');
+  '103. Con el bloqueo puesto el seguimiento sigue, pero el bloqueado no ve nada');
 
--- 104. Eva desbloquea: el vinculo estaba ahi y vuelve a funcionar solo.
+-- 104. Eva desbloquea: el seguimiento estaba ahi y vuelve a funcionar solo.
 delete from public.blocks
  where blocker_id = '00000000-0000-0000-0000-000000000021'
    and blocked_id = '00000000-0000-0000-0000-000000000022';
@@ -1402,7 +1424,7 @@ do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000
 do $$ begin perform set_config('test.n', (select count(*) from public.user_books where user_id = '00000000-0000-0000-0000-000000000021')::text, true); end $$;
 reset role;
 select is(current_setting('test.n')::int, 1,
-  '104. Desbloquear devuelve el contacto sin volver a pedirlo');
+  '104. Desbloquear devuelve el seguimiento sin volver a pedirlo');
 
 -- 105. "A MENOS QUE EL TAMBIEN TE HAYA BLOQUEADO". Se bloquean los dos y
 -- solo Eva deshace el suyo: el de Fran sigue, y can_view mira los dos
@@ -1421,7 +1443,7 @@ reset role;
 select is(current_setting('test.n')::int, 0,
   '105. Quitar tu bloqueo no basta si el otro sigue bloqueandote');
 
--- 106. Cuando cae el segundo bloqueo, el contacto vuelve a funcionar.
+-- 106. Cuando cae el segundo bloqueo, el seguimiento vuelve a funcionar.
 delete from public.blocks
  where blocker_id = '00000000-0000-0000-0000-000000000022'
    and blocked_id = '00000000-0000-0000-0000-000000000021';
@@ -1430,7 +1452,7 @@ do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000
 do $$ begin perform set_config('test.n', (select count(*) from public.user_books where user_id = '00000000-0000-0000-0000-000000000021')::text, true); end $$;
 reset role;
 select is(current_setting('test.n')::int, 1,
-  '106. Con los dos bloqueos deshechos, el contacto sigue siendo contacto');
+  '106. Con los dos bloqueos deshechos, el seguimiento sigue en pie');
 
 
 -- ---------------------------------------------------------------------
@@ -1448,7 +1470,7 @@ select is(current_setting('test.n')::int, 1,
 -- "on delete set null" de la notificacion. Reusarla aqui daba 42501 al
 -- comentar, porque el evento ya no existe.
 --
--- Iris publica. Jon y Kira son contactos SUYOS, pero NO entre ellos: esa es
+-- Iris publica. Jon y Kira la siguen, pero NO se siguen entre ellos: esa es
 -- la situacion que importa, la de responderle a un desconocido.
 -- ---------------------------------------------------------------------
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -1456,8 +1478,10 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000000026', 'jon@test.local',  '{"username":"jon"}'),
   ('00000000-0000-0000-0000-000000000027', 'kira@test.local', '{"username":"kira"}');
 
-insert into public.contacts (requester_id, addressee_id, status) values
+insert into public.follows (follower_id, followee_id, status) values
+  ('00000000-0000-0000-0000-000000000026', '00000000-0000-0000-0000-000000000025', 'accepted'),
   ('00000000-0000-0000-0000-000000000025', '00000000-0000-0000-0000-000000000026', 'accepted'),
+  ('00000000-0000-0000-0000-000000000027', '00000000-0000-0000-0000-000000000025', 'accepted'),
   ('00000000-0000-0000-0000-000000000025', '00000000-0000-0000-0000-000000000027', 'accepted');
 
 insert into public.works (id, original_title) values
@@ -1558,7 +1582,7 @@ select is(
 --
 -- SOLO ENTRE CONTACTOS ACEPTADOS. Lo que se comprueba aqui, por este orden:
 -- quien abre una conversacion, quien escribe, quien lee, que pasa al dejar
--- de ser contactos (se lee, no se escribe), que pasa con un bloqueo (tapa en
+-- de seguirse (se lee, no se escribe), que pasa con un bloqueo (tapa en
 -- los dos sentidos y desbloquear devuelve), que no se edita y que cada uno
 -- borra lo suyo.
 --
@@ -1569,10 +1593,14 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000000023', 'gina@test.local', '{"username":"gina"}'),
   ('00000000-0000-0000-0000-000000000024', 'hugo@test.local', '{"username":"hugo"}');
 
-insert into public.contacts (requester_id, addressee_id, status) values
-  ('00000000-0000-0000-0000-000000000023', '00000000-0000-0000-0000-000000000024', 'accepted');
+-- SEGUIMIENTO MUTUO, que es lo que los mensajes exigen desde el 31-12-2026
+-- (§4.20): con una sola direccion no se podria escribir. Abrir el perfil no
+-- abre la bandeja.
+insert into public.follows (follower_id, followee_id, status) values
+  ('00000000-0000-0000-0000-000000000023', '00000000-0000-0000-0000-000000000024', 'accepted'),
+  ('00000000-0000-0000-0000-000000000024', '00000000-0000-0000-0000-000000000023', 'accepted');
 
--- 111. Gina abre la conversacion con Hugo, que es contacto suyo.
+-- 111. Gina abre la conversacion con Hugo, al que sigue y que la sigue.
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000023","role":"authenticated"}', true); end $$;
 do $$ begin
@@ -1586,9 +1614,9 @@ do $$ begin
   end;
 end $$;
 reset role;
-select is(current_setting('test.err'), 'none', '111. Dos contactos pueden abrir una conversacion');
+select is(current_setting('test.err'), 'none', '111. Dos personas que se siguen pueden abrir una conversacion');
 
--- 112. Carol no es contacto de Gina: no puede abrir ninguna con ella.
+-- 112. Carol no sigue a Gina ni Gina a ella: no puede abrir ninguna.
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
 do $$ begin
@@ -1601,7 +1629,7 @@ do $$ begin
   end;
 end $$;
 reset role;
-select is(current_setting('test.err'), '42501', '112. Un no-contacto no puede abrir una conversacion');
+select is(current_setting('test.err'), '42501', '112. Quien no se sigue con alguien no puede abrir una conversacion');
 
 -- 113. Los dos escriben y los dos leen.
 set local role authenticated;
@@ -1701,17 +1729,19 @@ select set_config('test.n', (select count(*) from borradas)::text, true);
 reset role;
 select is(current_setting('test.n')::int, 1, '120. Cada uno borra sus propios mensajes');
 
--- 121. DEJAR DE SER CONTACTOS NO BORRA EL HISTORIAL: se sigue leyendo.
+-- 121. DEJAR DE SEGUIRSE NO BORRA EL HISTORIAL: se sigue leyendo.
 -- Borrarlo seria el mismo error destructivo que corrigio 4.7 el 19-12-2026.
-delete from public.contacts
- where requester_id = '00000000-0000-0000-0000-000000000023'
-   and addressee_id = '00000000-0000-0000-0000-000000000024';
+delete from public.follows
+ where (follower_id = '00000000-0000-0000-0000-000000000023'
+        and followee_id = '00000000-0000-0000-0000-000000000024')
+    or (follower_id = '00000000-0000-0000-0000-000000000024'
+        and followee_id = '00000000-0000-0000-0000-000000000023');
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000024","role":"authenticated"}', true); end $$;
 do $$ begin perform set_config('test.n', (select count(*) from public.messages
   where conversation_id = 'd0000000-0000-0000-0000-000000000001')::text, true); end $$;
 reset role;
-select is(current_setting('test.n')::int, 1, '121. Dejar de ser contactos no borra el historial');
+select is(current_setting('test.n')::int, 1, '121. Dejar de seguirse no borra el historial');
 
 -- 122. Pero ya no se escribe.
 set local role authenticated;
@@ -1728,12 +1758,13 @@ do $$ begin
 end $$;
 reset role;
 select is(current_setting('test.err'), '42501',
-  '122. Sin contacto ya no se puede escribir, aunque se lea lo de antes');
+  '122. Sin seguirse ya no se puede escribir, aunque se lea lo de antes');
 
 -- 123. Un bloqueo tapa la conversacion ENTERA, en los dos sentidos: la tapa
 -- tambien para quien bloquea. Patron de 4.7: tapado, no borrado.
-insert into public.contacts (requester_id, addressee_id, status) values
-  ('00000000-0000-0000-0000-000000000023', '00000000-0000-0000-0000-000000000024', 'accepted');
+insert into public.follows (follower_id, followee_id, status) values
+  ('00000000-0000-0000-0000-000000000023', '00000000-0000-0000-0000-000000000024', 'accepted'),
+  ('00000000-0000-0000-0000-000000000024', '00000000-0000-0000-0000-000000000023', 'accepted');
 insert into public.blocks (blocker_id, blocked_id) values
   ('00000000-0000-0000-0000-000000000024', '00000000-0000-0000-0000-000000000023');
 set local role authenticated;
@@ -2326,7 +2357,10 @@ set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
 do $$ begin perform set_config('test.s', (select vinculo from public.buscar_personas('bob')), true); end $$;
 reset role;
-select is(current_setting('test.s'), 'contacto', '168. buscar_personas dice que Bob ya es contacto');
+-- DECIA 'contacto' y se reescribe, no se silencia: el vinculo paso a ser
+-- direccional el 31-12-2026 y tiene cinco estados, no cuatro. Alice y Bob se
+-- siguen en los dos sentidos, asi que es 'mutuo'.
+select is(current_setting('test.s'), 'mutuo', '168. buscar_personas dice que Alice y Bob se siguen');
 
 -- 169. Quien se quita del directorio deja de salir. Es el interruptor de Mi
 -- cuenta, y es lo unico que devuelve a alguien a como estaba antes de hoy.
@@ -2344,7 +2378,7 @@ select is(current_setting('test.n')::int, 0, '169. quien se quita del directorio
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
 insert into storage.objects (bucket_id, name) values ('avatars', '00000000-0000-0000-0000-00000000000c/foto.webp');
--- Mira ALICE, no Bob: Bob es contacto de Carol desde el fixture del caso 69,
+-- Mira ALICE, no Bob: Bob sigue a Carol desde el fixture del caso 69,
 -- asi que veria su foto por la via de siempre y esto no probaria nada.
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
 do $$ begin perform set_config('test.n', (select count(*) from storage.objects
@@ -2507,6 +2541,264 @@ reset role;
 select is(current_setting('test.cuenta'), '0',
   '177. libros_mas_leidos no cuenta las cuentas de prueba');
 
+
+-- ---------------------------------------------------------------------------
+-- 178-193. Seguir (31-12-2026, CLAUDE.md §4.24)
+-- ---------------------------------------------------------------------------
+--
+-- El cambio entero cabe en el tramo del medio de `can_view`: 'contacts' deja
+-- de preguntar `are_contacts(a, b)` —simetrica— y pasa a preguntar
+-- `me_sigue(owner, viewer)` —direccional—. Lo que sigue prueba las dos mitades
+-- que antes no se podian ni escribir: que seguir a alguien NO le deja ver lo
+-- tuyo, y que un perfil privado tiene que aceptar.
+--
+-- Tres personas nuevas, para no arrastrar el estado de los casos anteriores:
+--   Nora (publica)  Omar (privado)  Pepe (el que bloquea)
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-000000000031', 'nora@test.local', '{"username":"nora"}'),
+  ('00000000-0000-0000-0000-000000000032', 'omar@test.local', '{"username":"omar"}'),
+  ('00000000-0000-0000-0000-000000000033', 'pepe@test.local', '{"username":"pepe"}');
+
+update public.profiles set profile_visibility = 'contacts'
+ where id = '00000000-0000-0000-0000-000000000032';
+
+insert into public.works (id, original_title, data_source, verified) values
+  ('10000000-0000-0000-0000-000000000070', 'Libro de Nora', 'catalog', true),
+  ('10000000-0000-0000-0000-000000000071', 'Libro de Omar', 'catalog', true),
+  ('10000000-0000-0000-0000-000000000072', 'Libro publico de Pepe', 'catalog', true);
+
+-- OJO CON `wishlist_visibility`, que es lo que cazaron los casos 180 y 182 al
+-- primer intento. `user_books_select` no mira `visibility` cuando el estado es
+-- 'to_read': mira `wishlist_visibility`, que es independiente a proposito
+-- (CLAUDE.md §3). Dejandola al default, estos libros nacian PUBLICOS —el
+-- default sale del perfil, y desde el 31-12-2026 un perfil nace publico— y los
+-- dos casos daban 1 en vez de 0 sin probar nada de lo que dicen probar. Se
+-- fijan LAS DOS columnas.
+insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility, wishlist_visibility) values
+  ('b0000000-0000-0000-0000-000000000170', '00000000-0000-0000-0000-000000000031',
+   '10000000-0000-0000-0000-000000000070', 'to_read', 'owned', 'contacts', 'contacts'),
+  ('b0000000-0000-0000-0000-000000000171', '00000000-0000-0000-0000-000000000032',
+   '10000000-0000-0000-0000-000000000071', 'to_read', 'owned', 'contacts', 'contacts'),
+  ('b0000000-0000-0000-0000-000000000172', '00000000-0000-0000-0000-000000000033',
+   '10000000-0000-0000-0000-000000000072', 'to_read', 'owned', 'public', 'public');
+
+-- 178. Perfil PUBLICO: el seguimiento nace aceptado, sin que nadie confirme.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000032","role":"authenticated"}', true); end $$;
+insert into public.follows (follower_id, followee_id)
+values ('00000000-0000-0000-0000-000000000032', '00000000-0000-0000-0000-000000000031');
+reset role;
+select is(
+  (select status::text from public.follows
+    where follower_id = '00000000-0000-0000-0000-000000000032'
+      and followee_id = '00000000-0000-0000-0000-000000000031'),
+  'accepted',
+  '178. Seguir a un perfil publico entra aceptado al momento');
+
+-- 179. Y entonces Omar ve el libro de Nora, que es de seguidores.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000032","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.user_books
+  where user_id = '00000000-0000-0000-0000-000000000031')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '179. Quien sigue a un perfil publico ve lo de sus seguidores');
+
+-- 180. EL SEGUIMIENTO ES DIRECCIONAL, y este es el caso que con el modelo de
+-- contactos no se podia ni plantear: Omar sigue a Nora, pero Nora NO sigue a
+-- Omar, asi que Nora NO ve el libro de seguidores de Omar.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000031","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.user_books
+  where user_id = '00000000-0000-0000-0000-000000000032')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0,
+  '180. Que alguien te siga no te deja ver lo suyo: el seguimiento es direccional');
+
+-- 181. Perfil PRIVADO: el seguimiento nace pendiente.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000031","role":"authenticated"}', true); end $$;
+insert into public.follows (follower_id, followee_id)
+values ('00000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000032');
+reset role;
+select is(
+  (select status::text from public.follows
+    where follower_id = '00000000-0000-0000-0000-000000000031'
+      and followee_id = '00000000-0000-0000-0000-000000000032'),
+  'pending',
+  '181. Seguir a un perfil privado queda pendiente');
+
+-- 182. Y pendiente no es seguir: sigue sin ver nada.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000031","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.user_books
+  where user_id = '00000000-0000-0000-0000-000000000032')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '182. Un seguimiento pendiente no deja ver nada');
+
+-- 183. NADIE SE AUTO-ACEPTA. La politica de update solo deja escribir al
+-- SEGUIDO, asi que el update de Nora no toca ni una fila y sigue pendiente.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000031","role":"authenticated"}', true); end $$;
+update public.follows set status = 'accepted'
+ where follower_id = '00000000-0000-0000-0000-000000000031'
+   and followee_id = '00000000-0000-0000-0000-000000000032';
+reset role;
+select is(
+  (select status::text from public.follows
+    where follower_id = '00000000-0000-0000-0000-000000000031'
+      and followee_id = '00000000-0000-0000-0000-000000000032'),
+  'pending',
+  '183. Quien sigue no puede aceptarse a si mismo');
+
+-- 184. Lo acepta el seguido, y entonces si ve.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000032","role":"authenticated"}', true); end $$;
+update public.follows set status = 'accepted'
+ where follower_id = '00000000-0000-0000-0000-000000000031'
+   and followee_id = '00000000-0000-0000-0000-000000000032';
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000031","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.user_books
+  where user_id = '00000000-0000-0000-0000-000000000032')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '184. Aceptada la solicitud, el seguidor ve lo de seguidores');
+
+-- 185. Nadie sigue en nombre de otro.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000031","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.follows (follower_id, followee_id)
+    values ('00000000-0000-0000-0000-000000000033', '00000000-0000-0000-0000-000000000031');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '42501', '185. No se puede seguir a alguien en nombre de otro');
+
+-- 186. Ni seguir con un bloqueo de por medio.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000033","role":"authenticated"}', true); end $$;
+insert into public.blocks (blocker_id, blocked_id)
+values ('00000000-0000-0000-0000-000000000033', '00000000-0000-0000-0000-000000000031');
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000031","role":"authenticated"}', true); end $$;
+do $$ begin
+  begin
+    insert into public.follows (follower_id, followee_id)
+    values ('00000000-0000-0000-0000-000000000031', '00000000-0000-0000-0000-000000000033');
+    perform set_config('test.err', 'none', true);
+  exception when others then
+    perform set_config('test.err', sqlstate, true);
+  end;
+end $$;
+reset role;
+select is(current_setting('test.err'), '42501', '186. Un bloqueo impide seguir');
+
+-- 187. QUITARSE UN SEGUIDOR, que con el modelo de contactos no existia:
+-- borra cualquiera de los dos.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000031","role":"authenticated"}', true); end $$;
+delete from public.follows
+ where follower_id = '00000000-0000-0000-0000-000000000032'
+   and followee_id = '00000000-0000-0000-0000-000000000031';
+reset role;
+select is(
+  (select count(*)::int from public.follows
+    where follower_id = '00000000-0000-0000-0000-000000000032'
+      and followee_id = '00000000-0000-0000-0000-000000000031'),
+  0,
+  '187. El seguido puede quitarse un seguidor');
+
+-- 188. Al ABRIR el perfil, los pendientes se aceptan solos: quedarian
+-- colgando de una puerta que ya no existe.
+insert into public.follows (follower_id, followee_id)
+values ('00000000-0000-0000-0000-000000000032', '00000000-0000-0000-0000-000000000031');
+update public.profiles set profile_visibility = 'contacts'
+ where id = '00000000-0000-0000-0000-000000000031';
+delete from public.follows
+ where follower_id = '00000000-0000-0000-0000-000000000032'
+   and followee_id = '00000000-0000-0000-0000-000000000031';
+insert into public.follows (follower_id, followee_id)
+values ('00000000-0000-0000-0000-000000000032', '00000000-0000-0000-0000-000000000031');
+update public.profiles set profile_visibility = 'public'
+ where id = '00000000-0000-0000-0000-000000000031';
+select is(
+  (select status::text from public.follows
+    where follower_id = '00000000-0000-0000-0000-000000000032'
+      and followee_id = '00000000-0000-0000-0000-000000000031'),
+  'accepted',
+  '188. Abrir el perfil acepta los seguimientos pendientes');
+
+-- 189. contadores_de_perfil: numeros y ni un nombre.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000032","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select seguidores::text from public.contadores_de_perfil(
+  array['00000000-0000-0000-0000-000000000031']::uuid[])), true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1, '189. contadores_de_perfil cuenta los seguidores de cualquiera');
+
+-- 190. Pero no con un bloqueo de por medio.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000033","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.contadores_de_perfil(
+  array['00000000-0000-0000-0000-000000000031']::uuid[]))::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '190. contadores_de_perfil no contesta con un bloqueo de por medio');
+
+-- 191. La lista de seguidores de un perfil PUBLICO se puede mirar.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000032","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.s', coalesce((select string_agg(username, ',' order by username)
+  from public.lista_seguimientos('00000000-0000-0000-0000-000000000031', 'seguidores')), ''), true); end $$;
+reset role;
+select is(current_setting('test.s'), 'omar', '191. La lista de seguidores de un perfil publico se ve');
+
+-- 192. La de un perfil PRIVADO ajeno, no: es suya, como su biblioteca.
+update public.profiles set profile_visibility = 'contacts'
+ where id = '00000000-0000-0000-0000-000000000031';
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000032","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*)
+  from public.lista_seguimientos('00000000-0000-0000-0000-000000000031', 'seguidores'))::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0, '192. La lista de seguidores de un perfil privado ajeno esta tapada');
+
+-- 193. DESCUBRIR: lo publico de quien NO sigues. Pepe no sigue a nadie de
+-- aqui, asi que su alta publica le sale a Omar, que tampoco le sigue; y lo de
+-- Nora, a quien si sigue, NO sale: eso esta en la otra pestana.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000032","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.descubrir_altas
+  where actor_id in ('00000000-0000-0000-0000-000000000033',
+                     '00000000-0000-0000-0000-000000000031'))::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1,
+  '193. Descubrir trae lo publico de quien no sigues, y no lo de quien si');
+
+-- 194-195. Salir (o no) en los buscadores (31-12-2026).
+-- `indexable` NO es autorizacion (§4.1): no decide quien ve que, decide si se
+-- le pide a un robot que no guarde la pagina. Quien lo tape de verdad sigue
+-- siendo can_view. Aqui se comprueban las dos unicas cosas que importan: que
+-- nace a true —es una preferencia, no el registro de un hecho, al reves que
+-- terms_accepted_at— y que nadie la cambia por otro.
+
+-- 194. Nace permitido.
+select is(
+  (select indexable from public.profiles where id = '00000000-0000-0000-0000-000000000031'),
+  true,
+  '194. Un perfil nuevo nace indexable');
+
+-- 195. Y nadie cambia la preferencia de otro: no hace falta trigger, porque
+-- profiles_update solo deja escribir lo propio.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000032","role":"authenticated"}', true); end $$;
+update public.profiles set indexable = false where id = '00000000-0000-0000-0000-000000000031';
+reset role;
+select is(
+  (select indexable from public.profiles where id = '00000000-0000-0000-0000-000000000031'),
+  true,
+  '195. Nadie saca a otro de los buscadores');
 
 select * from finish();
 rollback;

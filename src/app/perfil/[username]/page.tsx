@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { rutaDeObra } from "@/lib/obra-url";
 import Link from "next/link";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { origenPublico } from "@/lib/origen";
 import { BarraInferior } from "@/components/barra-inferior";
 import { Tabs } from "@/components/pantalla";
 import { describeEstado, clasesEstado } from "@/lib/estado-lectura";
@@ -34,6 +36,58 @@ type Props = {
   params: Promise<{ username: string }>;
   searchParams: Promise<{ estado?: string }>;
 };
+
+// Un perfil es la única pantalla de la app cuya indexación la decide su
+// dueño, así que esto no es una constante: es una consulta. Hacen falta las
+// dos condiciones. Que el perfil sea **público**, porque uno privado no se
+// puede ni leer sin sesión y un buscador nunca la tiene; y que no se haya
+// quitado de los buscadores (`profiles.indexable`, §4.24), que es cosa suya
+// y distinta de salir o no del directorio (`discoverable`).
+//
+// Quien decide qué vuelve de aquí sigue siendo RLS, no este código: la
+// consulta va con el cliente del usuario, así que a un robot `can_view` solo
+// le devuelve fila si el perfil es público. Por eso basta con mirar lo que
+// llega: sin fila, no se indexa y el nombre ni se nombra.
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { username } = await params;
+  await connection();
+  const supabase = await createClient();
+
+  const { data } = await supabase
+    .from("profiles")
+    .select("display_name, bio, profile_visibility, indexable")
+    .eq("username", username)
+    .maybeSingle();
+
+  const indexable =
+    data?.profile_visibility === "public" && data?.indexable === true;
+  const nombre = data?.display_name?.trim() || `@${username}`;
+  const descripcion =
+    data?.bio?.trim() || `Las lecturas de @${username} en Libbook.`;
+
+  return {
+    title: `${nombre} · Libbook`,
+    description: descripcion,
+    alternates: { canonical: `/perfil/${username}` },
+    robots: indexable
+      ? { index: true, follow: true }
+      : { index: false, follow: false },
+    // Sin tarjeta cuando no se indexa: un perfil que no sale en buscadores
+    // tampoco tiene por qué desplegarse al pegar el enlace en un chat.
+    ...(indexable
+      ? {
+          openGraph: {
+            title: nombre,
+            description: descripcion,
+            url: `${await origenPublico()}/perfil/${username}`,
+            siteName: "Libbook",
+            type: "profile",
+            locale: "es_ES",
+          },
+        }
+      : {}),
+  };
+}
 
 // Las mismas tres secciones que tu propia biblioteca, con los mismos
 // criterios, para que una biblioteca ajena se lea igual que la tuya.

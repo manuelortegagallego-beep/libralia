@@ -10,6 +10,7 @@ import {
   BOTON_BANNER_SECUNDARIO,
   TextoBanner,
 } from "@/components/banner-promo";
+import { useBannerAperturaVisible } from "@/components/banner-apertura";
 
 // Instalar Libbook en la pantalla de inicio.
 //
@@ -254,6 +255,10 @@ export function InstalarApp({ modo }: { modo: "banner" | "ajustes" }) {
     leerEnElServidor
   );
   const [copiado, setCopiado] = useState(false);
+  // Cede el paso al aviso de la apertura (31-12-2026): es una noticia sobre
+  // la privacidad de quien mira, va delante y caduca sola. Igual que el de
+  // invitar cede ante este.
+  const hayApertura = useBannerAperturaVisible();
 
   const { estado, puedeDeUnToque, saleEnInicio } = decidir({
     evento,
@@ -263,7 +268,7 @@ export function InstalarApp({ modo }: { modo: "banner" | "ajustes" }) {
   });
 
   if (estado === "cargando") return null;
-  if (modo === "banner" && !saleEnInicio) return null;
+  if (modo === "banner" && (hayApertura || !saleEnInicio)) return null;
 
   async function instalar() {
     if (!evento) return;

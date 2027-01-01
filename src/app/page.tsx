@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -19,6 +20,7 @@ import {
   PieTarjeta,
   TarjetaLibro,
 } from "@/components/tarjeta-libro";
+import { BannerApertura } from "@/components/banner-apertura";
 import { InstalarApp } from "@/components/instalar-app";
 import { BotonInvitar } from "@/components/boton-invitar";
 import { BotonSincronizar } from "@/app/instagram/botones";
@@ -49,6 +51,13 @@ import {
 // Esta portada depende siempre de la sesión del usuario: nunca puede ser una
 // navegación "instantánea" ni estática. Ver guía de Cache Components de Next.js.
 export const instant = false;
+
+// Se sale del noindex por defecto del layout raíz. La misma ruta sirve dos
+// cosas —la bienvenida sin sesión y el inicio con ella—, y lo que ve un
+// robot, que nunca tiene sesión, es siempre la bienvenida.
+export const metadata: Metadata = {
+  robots: { index: true, follow: true },
+};
 
 export default async function Home() {
   // Supabase comprueba la caducidad del token con el reloj: hay que forzar
@@ -300,11 +309,15 @@ async function Contenido() {
           />
         </section>
 
-        {/* Dos banners: el de instalar y el de invitar. Nunca salen los dos
-            a la vez — el de invitar cede el paso, ver `useBannerInstalarVisible`
-            — y los dos se descartan por separado, 30 días cada uno.
+        {/* Tres banners, y nunca sale más de uno. Mandan por este orden: el
+            aviso de la apertura (31-12-2026) va delante de los dos, porque es
+            una noticia sobre la privacidad de quien mira y caduca sola; el de
+            instalar cede ante él, y el de invitar cede ante los dos. Cada uno
+            se descarta por separado: el de la apertura para siempre, los otros
+            dos durante 30 días.
             El de invitar deja de ofrecerse al llegar a 10 contactos, el mismo
             tope que ya usaba el botón de Actividad. */}
+        <BannerApertura />
         {tieneAlgo && <InstalarApp modo="banner" />}
         {tieneAlgo && (
           <Suspense fallback={null}>

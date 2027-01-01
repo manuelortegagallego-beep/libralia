@@ -40,10 +40,10 @@ export function ToggleVisibilidad({
       !maximo ||
       ORDEN_VISIBILIDAD.indexOf(v) <= ORDEN_VISIBILIDAD.indexOf(maximo)
   );
-  // Si la fila ya era pública se enseña también ese chip, para no mentir sobre
-  // quién la ve; desaparece en cuanto se elige otro nivel.
-  const opciones: Visibilidad[] =
-    nivel === "public" ? [...permitidos, "public"] : permitidos;
+  // Desde el 31-12-2026 «Público» es uno de los tres niveles ofrecidos, así
+  // que ya no hay que añadirlo a mano: el apaño de enseñarlo solo cuando la
+  // fila ya lo era —para no mentir sobre quién la ve— sobra.
+  const opciones: Visibilidad[] = permitidos;
 
   return (
     // El margen va aquí y no en cada formulario: así los chips respiran

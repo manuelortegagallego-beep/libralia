@@ -4,7 +4,9 @@ import { Lista, PaginaLegal, Seccion } from "@/components/pagina-legal";
 
 export const metadata: Metadata = {
   title: "Aviso legal · Libbook",
-  description: "Información del titular de Libbook, conforme a la LSSI-CE.",
+  description: "Información del titular de Libbook, conforme a la LSSI-CE.",  // Pública y pensada para leerse sin cuenta: se sale del noindex
+  // por defecto del layout raíz.
+  robots: { index: true, follow: true },
 };
 
 export default function AvisoLegalPage() {

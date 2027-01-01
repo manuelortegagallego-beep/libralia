@@ -5,7 +5,9 @@ import { Lista, PaginaLegal, Seccion, Tabla } from "@/components/pagina-legal";
 export const metadata: Metadata = {
   title: "Política de cookies · Libbook",
   description:
-    "Qué cookies y almacenamiento local usa Libbook. Todas son técnicas: no hay analítica ni publicidad.",
+    "Qué cookies y almacenamiento local usa Libbook. Todas son técnicas: no hay analítica ni publicidad.",  // Pública y pensada para leerse sin cuenta: se sale del noindex
+  // por defecto del layout raíz.
+  robots: { index: true, follow: true },
 };
 
 export default function CookiesPage() {

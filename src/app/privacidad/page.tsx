@@ -10,7 +10,9 @@ import {
 export const metadata: Metadata = {
   title: "Política de privacidad · Libbook",
   description:
-    "Qué datos trata Libbook, con qué base jurídica, quién los recibe y cómo ejercer tus derechos.",
+    "Qué datos trata Libbook, con qué base jurídica, quién los recibe y cómo ejercer tus derechos.",  // Pública y pensada para leerse sin cuenta: se sale del noindex
+  // por defecto del layout raíz.
+  robots: { index: true, follow: true },
 };
 
 export default function PrivacidadPage() {
@@ -98,7 +100,10 @@ export default function PrivacidadPage() {
 
         <p className="pt-1 font-medium text-[#2B2440]">Relaciones y contenido social</p>
         <Lista>
-          <li>Tus contactos, y las solicitudes enviadas y recibidas.</li>
+          <li>
+            A quién sigues y quién te sigue, y las solicitudes de seguimiento
+            enviadas y recibidas si tu perfil es privado.
+          </li>
           <li>
             A quién has bloqueado, y los reportes que envías, incluido el motivo
             que escribes.
@@ -190,7 +195,15 @@ export default function PrivacidadPage() {
 
       <Seccion titulo="3. Datos que pueden revelar información sensible">
         <p>
-          Esto merece un apartado propio y conviene leerlo. Lo que lees, lo que
+          Esto merece un apartado propio y conviene leerlo, y desde el{" "}
+          <strong>31 de diciembre de 2026</strong> más que antes: hasta esa
+          fecha lo que compartías lo veían únicamente tus contactos aceptados,
+          y desde entonces un perfil nace <strong>público</strong>, de modo que
+          lo que publiques puede leerlo cualquiera —también quien no tiene
+          cuenta— y aparecer en buscadores.
+        </p>
+        <p>
+          Lo que lees, lo que
           puntúas y lo que escribes en una reseña{" "}
           <strong>puede revelar datos de categorías especiales</strong> del
           artículo 9 del RGPD: convicciones religiosas o filosóficas, opiniones
@@ -209,7 +222,10 @@ export default function PrivacidadPage() {
           cada libro y cada lectura tienen su propio control de visibilidad,
           existe el nivel &laquo;Privado&raquo;, y las notas personales no se
           comparten nunca. Si no quieres que algo pueda deducirse de tu
-          biblioteca, guárdalo como privado o no lo registres.
+          biblioteca, guárdalo como privado o no lo registres. Y si prefieres
+          que nada de lo tuyo sea público, puedes marcar tu perfil como
+          privado en <strong>Perfil &rarr; Editar</strong>: ahí se explica cómo
+          en el apartado 5.
         </p>
       </Seccion>
 
@@ -228,12 +244,12 @@ export default function PrivacidadPage() {
               "Mientras tengas la cuenta activa",
             ],
             [
-              "Mostrar tu actividad a los contactos que tú decidas",
+              "Mostrar tu perfil, tu biblioteca y tu actividad a quien tú decidas: a cualquiera, a tus seguidores o a nadie",
               "Tu consentimiento, expresado con los controles de visibilidad (art. 6.1.a)",
               "Hasta que cambies la visibilidad o borres el contenido",
             ],
             [
-              "Contactos, comentarios, reacciones y mensajes directos",
+              "Seguimientos, comentarios, reacciones y mensajes directos",
               "Ejecución del contrato (art. 6.1.b)",
               "Hasta que borres el contenido o la cuenta",
             ],
@@ -283,17 +299,61 @@ export default function PrivacidadPage() {
         <p>
           Lo que ven depende exclusivamente de la visibilidad que tú elijas. La
           aplicación decide los permisos en la base de datos, no en la pantalla:
-          nadie puede ver un libro, una lectura o una lista marcados como
-          privados, y una persona bloqueada no ve nada tuyo, ni siquiera lo que
-          esté marcado como público.
+          nadie puede ver un libro o una lectura marcados como privados, y una
+          persona bloqueada no ve nada tuyo, ni siquiera lo que esté marcado
+          como público.
+        </p>
+        <p>
+          <strong>
+            Desde el 31 de diciembre de 2026 Libbook es una red abierta.
+          </strong>{" "}
+          Seguir a alguien es unilateral y no necesita su aprobación, y tanto tu
+          perfil como los libros y lecturas que registras nacen{" "}
+          <strong>públicos</strong>. Cada cosa tiene tres niveles y los eliges
+          tú:
+        </p>
+        <Lista>
+          <li>
+            <strong>Público</strong>: lo ve cualquiera, también quien no tiene
+            cuenta en Libbook, y puede aparecer en buscadores.
+          </li>
+          <li>
+            <strong>Seguidores</strong>: solo quienes te siguen.
+          </li>
+          <li>
+            <strong>Privado</strong>: solo tú.
+          </li>
+        </Lista>
+        <p>
+          Si prefieres lo contrario, en <strong>Perfil &rarr; Editar</strong>{" "}
+          tienes tres ajustes independientes que puedes cambiar cuando quieras:
+          marcar tu perfil como <strong>privado</strong> —y entonces seguirte
+          pasa a necesitar tu aprobación—, <strong>no aparecer</strong> en el
+          directorio de personas de Libbook y{" "}
+          <strong>no aparecer en buscadores</strong>. También puedes cambiar la
+          visibilidad de cada libro y de cada lectura por separado, y la que se
+          aplicará a los nuevos. Lo que cambies rige desde ese momento: lo que
+          alguien ya haya visto, visto está.
+        </p>
+        <p>
+          <strong>Las cuentas que existían antes de esa fecha se abrieron con
+          el cambio</strong>: lo que estaba compartido con los contactos pasó a
+          ser público, porque ese era el valor por defecto que nadie había
+          elegido. Lo que estuviera marcado como <strong>privado</strong> siguió
+          siendo privado, y las notas personales no se tocaron.
+        </p>
+        <p>
+          <strong>Tus notas personales no se publican nunca</strong>, ni con el
+          perfil público ni en un libro público: no tienen control de
+          visibilidad porque son siempre privadas.
         </p>
         <p>
           Dos efectos que conviene conocer: quien reacciona o comenta en la
           actividad de alguien{" "}
-          <strong>se muestra a todo el círculo de esa persona</strong>, que
-          puede incluir a gente que no es contacto tuyo; y los recuentos
-          agregados (como &laquo;libros de la semana&raquo;) se calculan sin
-          mostrar ningún nombre y excluyen lo que está marcado como privado.
+          <strong>se muestra a todo el que vea esa publicación</strong>, que si
+          es pública puede ser cualquiera; y los recuentos agregados (como
+          &laquo;lo más leído&raquo;) se calculan sin mostrar ningún nombre y
+          excluyen lo que está marcado como privado.
         </p>
 
         <p className="pt-1 font-medium text-[#2B2440]">Proveedores (encargados del tratamiento)</p>
