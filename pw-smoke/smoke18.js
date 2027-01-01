@@ -93,7 +93,14 @@ const password = 'ClaveSegura123';
     for (const esperado of ['Quiere leer', 'Lo tiene pendiente', 'Terminó de leer']) {
       if (!body.includes(esperado)) throw new Error(`Falta el evento "${esperado}" en la actividad`);
     }
-    if (!body.includes('4,0 / 5')) throw new Error('No se ve la valoración en la actividad');
+    // LA TARJETA DE ACTIVIDAD YA NO PINTA EL CHIP "4,0 / 5". Al pasar a la
+    // portada de 104x146 (§12, 27-12-2026) la columna de texto se estrecho y
+    // ese chip se comia el ancho: quedan las estrellas, y el valor sigue
+    // leyendose en voz alta porque `Estrellas` lo deja en un `sr-only`. Se
+    // comprueba ahi, que es donde de verdad consta.
+    if (!(await page.locator('text=4,0 de 5').count())) {
+      throw new Error('No se ve la valoración en la actividad');
+    }
     if (!body.includes('España rural')) throw new Error('No se ve la reseña en la actividad');
     if (!/ahora|hace \d+ min|hace \d+ h/.test(body)) {
       throw new Error('No se ve la fecha relativa de los eventos');

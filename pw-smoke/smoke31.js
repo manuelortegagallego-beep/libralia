@@ -6,6 +6,7 @@ const { chromium } = require('playwright');
 const anadirDesdeBuscar = require('./anadir-desde-buscar');
 
 const { seguirA } = require('./seguir-a');
+const { perfilPrivado } = require('./seguir-a');
 const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
@@ -105,8 +106,14 @@ const errores = [];
     // 6. Y sigue pudiéndose añadir desde la biblioteca ajena. Desde el
     //    17-12-2026 son dos: "Lo he leído" (al formulario) y "Me lo apunto"
     //    (de un toque), en lugar del antiguo "+ Añadir".
-    const anadirDesdeAjena = await pa.locator('button:has-text("Me lo apunto")').count();
-    const leidoDesdeAjena = await pa.locator('a:has-text("Lo he leído")').count();
+    // Los dos botones viven DENTRO del modal del libro desde el 28-12-2026
+    // (§12): una rejilla de nueve libros con dos botones cada uno son
+    // dieciocho pildoras en pantalla. Antes colgaban de la tarjeta.
+    await pa.locator('main li button').first().click();
+    const modalAjena = pa.locator('dialog[open]');
+    await modalAjena.waitFor({ state: 'visible', timeout: 20000 });
+    const anadirDesdeAjena = await modalAjena.locator('button:has-text("Me lo apunto")').count();
+    const leidoDesdeAjena = await modalAjena.locator('button:has-text("Lo he leído")').count();
     console.log(
       `6. sigue pudiendo llevárselo: apuntar=${anadirDesdeAjena > 0}, leído=${leidoDesdeAjena > 0}`
     );
@@ -114,16 +121,30 @@ const errores = [];
       throw new Error('Faltan los botones de llevarse el libro en la biblioteca ajena');
     }
 
-    // 7. Una desconocida no ve nada de esto.
+    // 7. QUE VE UNA DESCONOCIDA, que es justo lo que cambio el 01-01-2027.
+    // Esta prueba decia "no ve nada de esto", y era la regla de cuando todo
+    // vinculo era mutuo (§4.6). Desde la apertura (§4.24) un perfil nace
+    // PUBLICO y su biblioteca se ve sin seguir a nadie: eso es lo buscado,
+    // no una fuga. Lo que hay que probar ahora son las dos caras.
     const pc = await ctx();
     await registrar(pc, `tab_c_${rand}`);
     await pc.goto(`${BASE}/perfil/${bob}`, { waitUntil: 'networkidle' });
     await pc.waitForTimeout(2000);
-    const ajeno = await pc.locator('main').first().innerText();
-    const filtra = !/Rayuela|Patria|sombra del viento/i.test(ajeno);
-    console.log(`7. una desconocida no ve su biblioteca: ${filtra}`);
-    if (!filtra) throw new Error('Una desconocida está viendo la biblioteca');
-    await shot(pc, 's31-04-desconocida');
+    const publico = await pc.locator('main').first().innerText();
+    const loVe = /Rayuela|Patria|sombra del viento/i.test(publico);
+    console.log(`7. con el perfil público, una desconocida SÍ ve su biblioteca: ${loVe}`);
+    if (!loVe) throw new Error('Un perfil público no enseña su biblioteca a un desconocido');
+    await shot(pc, 's31-04-desconocida-publico');
+
+    // 8. Y en privado deja de verla: el interruptor tiene que significar algo.
+    await perfilPrivado(pb, BASE);
+    await pc.goto(`${BASE}/perfil/${bob}`, { waitUntil: 'networkidle' });
+    await pc.waitForTimeout(2000);
+    const privado = await pc.locator('main').first().innerText();
+    const filtra = !/Rayuela|Patria|sombra del viento/i.test(privado);
+    console.log(`8. con el perfil privado, deja de verla: ${filtra}`);
+    if (!filtra) throw new Error('Una desconocida está viendo la biblioteca de un perfil PRIVADO');
+    await shot(pc, 's31-05-desconocida-privado');
 
     console.log('\nOK: la biblioteca de un contacto va en tres pestañas y cada libro cae en la suya.');
     console.log('screenshots:', shots.join(', '));

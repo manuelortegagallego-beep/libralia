@@ -68,40 +68,61 @@ const RUIDO_DE_DESARROLLO = /Failed to execute 'measure' on 'Performance'/;
     await page.waitForSelector('h2:has-text("Estás leyendo")', { timeout: 25000 });
     let texto = await page.locator('main').first().innerText();
     const enLeyendo = texto.includes('Estás leyendo') && texto.includes('Patria');
-    const atajo = page.locator('a:has-text("Lo he terminado")').locator('visible=true');
+    // "Lo he terminado" dejo de colgar de la fila el 28-12-2026: vive DENTRO
+    // del modal del libro (§12). Se acepto a sabiendas que pasara de costar
+    // un toque a dos, porque era el ultimo boton suelto de la portada y
+    // dejarlo habria mantenido dos lenguajes en la misma pantalla.
+    const fila = page.locator('li:has-text("Patria")').first();
+    await fila.locator('button').first().click();
+    const modal = page.locator('dialog[open]');
+    await modal.waitFor({ state: 'visible', timeout: 20000 });
+    const atajo = modal.locator('a:has-text("Lo he terminado"), button:has-text("Lo he terminado")');
     const hayAtajo = await atajo.count();
     console.log(`3. sale en "Estás leyendo" con el atajo: ${enLeyendo && hayAtajo > 0}`);
     if (!enLeyendo || hayAtajo === 0) throw new Error(`No está: ${texto.slice(0, 400)}`);
     await shot('s41-01-estas-leyendo');
 
-    // 4. Lleva al formulario de siempre, con valoración y reseña.
+    // 4. El formulario de siempre NO se ha perdido: baja a "Añadir
+    // valoracion y resena" (§4.23). "Lo he terminado" pasa a guardar de un
+    // toque, con la fecha a hoy, que es la excepcion del 17-12-2026 a "sin
+    // fecha salvo que la enciendas" (§5.7): ahi si se sabe cuando.
+    // EN "ESTAS LEYENDO" EL MODAL SOLO OFRECE "Lo he terminado", porque esa
+    // fila pinta sus propias acciones: ahi no hay "Añadir valoracion y
+    // resena". Y desde §4.23 ese boton guarda DE UN TOQUE, con la fecha a
+    // hoy —la excepcion del 17-12-2026 a "sin fecha salvo que la enciendas"
+    // (§5.7): ahi si se sabe cuando—. O sea que ya no pasa por el
+    // formulario, y la valoracion se pone despues, en la ficha.
     await atajo.first().click();
-    await page.waitForURL(/\/libros\/[^/]+\/leido/, { timeout: 25000 });
-    // Se espera al campo, no un rato fijo: la pantalla llega con "Cargando…"
-    // y el formulario entra después, por el Suspense (CLAUDE.md §4.10).
+    await page.waitForFunction(
+      () => !document.querySelector('dialog[open]'),
+      null,
+      { timeout: 25000 },
+    ).catch(() => {});
+    await page.waitForTimeout(2500);
+    console.log('4. "Lo he terminado" cierra la lectura de un toque');
+
+    // La valoracion y la resena, en la ficha, sobre la lectura recien
+    // cerrada. NO se vuelve al formulario de "leido": alli una segunda
+    // visita crearia una RELECTURA (§5.10).
+    await page.goto(ficha, { waitUntil: 'networkidle' });
     await page.waitForSelector('input[name="rating_estrellas"]', { timeout: 25000 });
-    const formulario = await page.locator('main').first().innerText();
     const hayCampos =
       (await page.locator('input[name="rating_estrellas"]').count()) > 0 &&
       (await page.locator('textarea[name="review"]').count()) > 0 &&
       (await page.locator('textarea[name="personal_note"]').count()) > 0;
-    console.log(`4. lleva al formulario con valoración, reseña y nota: ${hayCampos}`);
-    if (!hayCampos) throw new Error(`Formulario incompleto: ${formulario.slice(0, 400)}`);
+    console.log(`   la ficha trae valoración, reseña y nota: ${hayCampos}`);
+    if (!hayCampos) throw new Error('La ficha no ofrece valorar la lectura cerrada');
     await shot('s41-02-formulario');
-
-    // Se valora y se guarda: el camino que antes no existía.
     await page.locator('input[name="rating_estrellas"][value="4"]').first().check({ force: true });
     await page.fill('textarea[name="review"]', 'Me ha durado dos semanas.');
-    await page.locator('button[type="submit"]').locator('visible=true').first().click();
+    await page.click('button:has-text("Guardar cambios")');
+    await page.locator('text=Cambios guardados').first().waitFor({ timeout: 25000 }).catch(() => {});
 
     // 5. Al guardar va derecho a la ficha. Desde el 16-12-2026 ya no hay
     // pantalla de "¿quieres compartirlo?": lo decide el toggle de
     // visibilidad del propio formulario (CLAUDE.md §4.5).
     // El patrón excluye la propia /leido: con /libros/ a secas, waitForURL
     // casaba con la página en la que ya estábamos y volvía sin esperar nada.
-    await page
-      .waitForURL(/\/compartir|\/libros\/[^/]+$/, { timeout: 25000 })
-      .catch(() => {});
     const pasaPorCompartir = page.url().includes('/compartir');
     console.log(`5. ya no pregunta por compartir: ${!pasaPorCompartir}`);
     if (pasaPorCompartir) {
