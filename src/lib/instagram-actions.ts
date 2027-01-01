@@ -62,6 +62,18 @@ export async function empezarConexionInstagram() {
   url.searchParams.set("redirect_uri", `${origen}${RUTA_CALLBACK}`);
   url.searchParams.set("response_type", "code");
   url.searchParams.set("override_default_response_type", "true");
+  // PARA PODER ENTRAR CON INSTAGRAM Y NO SOLO CON FACEBOOK (01-01-2027).
+  // Sin esto, Meta da por hecho que se entra con Facebook: a quien ya tiene
+  // sesión de Facebook lo pasa directo con esa cuenta, y a quien NO la tiene
+  // lo manda a `business.facebook.com/business/loginpage/` —la pantalla de
+  // "herramientas de Meta para empresas"—, donde se queda: nunca se le
+  // ofrece su usuario de Instagram. Medido en el preview, y es justo lo que
+  // rompía "Continuar con Instagram" para quien solo tiene Instagram.
+  //
+  // La guía de Unified Login lo dice con todas las letras: «Set to `login` to
+  // always show both the Facebook and Instagram login options. Without it, a
+  // client who is already logged in to Facebook continues as that account.»
+  url.searchParams.set("prompt", "login");
   url.searchParams.set("state", estado);
 
   redirect(url.toString());
