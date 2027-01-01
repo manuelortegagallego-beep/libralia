@@ -19,7 +19,10 @@ const errores = [];
 
 (async () => {
   if (!fs.existsSync(GRANDE)) {
-    execFileSync(process.execPath, [`${DIR}/hacer-foto-grande.js`], { stdio: 'inherit' });
+    // El generador vive en el REPO, no en el scratchpad (ver smoke28).
+    execFileSync(process.execPath, [require.resolve('./hacer-foto-grande'), GRANDE, FALSA], {
+      stdio: 'inherit',
+    });
   }
   if (!fs.existsSync(FALSA)) {
     fs.writeFileSync(FALSA, 'esto no es una imagen, solo texto con extension de foto\n');

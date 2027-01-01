@@ -6,6 +6,7 @@ require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 const anadirDesdeBuscar = require('./anadir-desde-buscar');
 
+const { seguirA } = require('./seguir-a');
 const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
@@ -62,12 +63,12 @@ const errores = [];
     console.log('3. Bob comparte un alta');
 
     // 4. Se hacen contactos.
-    await pa.goto(`${BASE}/i/${bob}`, { waitUntil: 'networkidle' });
-    await pa.waitForTimeout(2000);
-    await pb.goto(`${BASE}/perfil/${ana}`, { waitUntil: 'networkidle' });
-    await pb.waitForSelector('button:has-text("Aceptar")', { timeout: 20000 });
-    await pb.locator('button:has-text("Aceptar")').locator('visible=true').first().click();
-    await pb.waitForTimeout(2500);
+    // Desde la apertura (§4.24) un perfil nace PUBLICO, asi que seguir se
+    // acepta al insertar y NO hay nada que aceptar: el boton que esperaba
+    // esta prueba no existe. Se siguen los DOS para conservar el vinculo
+    // mutuo que daba por hecho.
+    await seguirA(pa, BASE, bob);
+    await seguirA(pb, BASE, ana);
     console.log('4. son contactos');
 
     // 5. La pestaña se llama Notificaciones, no Avisos.
@@ -83,20 +84,34 @@ const errores = [];
     }
     await shot(pa, 's29-01-actividad-con-boton');
 
-    // 6. En la tarjeta están los dos botones, y "También lo leí" lleva al
-    //    formulario de siempre con el evento colgado de la URL.
-    // Se llama "Lo he leído" desde el 17-12-2026 (antes "También lo leí").
-    const tambien = pa.locator('a:has-text("Lo he leído")').locator('visible=true');
-    const apunto = pa.locator('button:has-text("Me lo apunto")').locator('visible=true');
+    // 6. Los dos botones ya no cuelgan de la tarjeta: viven DENTRO del modal
+    //    del libro (§12, 28-12-2026). Antes se buscaban sueltos en la pantalla.
+    const tarjeta = pa.locator('li[id^="ev-"]').first();
+    await tarjeta.waitFor({ timeout: 20000 });
+    await tarjeta.locator('button').first().click();
+    const modal = pa.locator('dialog[open]');
+    await modal.waitFor({ state: 'visible', timeout: 20000 });
+    const tambien = modal.locator('button:has-text("Lo he leído")');
+    const apunto = modal.locator('button:has-text("Me lo apunto")');
     console.log(
-      `6. los dos botones están: Lo he leído=${await tambien.count()}, ` +
+      `6. los dos botones están en el modal: Lo he leído=${await tambien.count()}, ` +
         `Me lo apunto=${await apunto.count()}`
     );
     if ((await tambien.count()) === 0) throw new Error('No sale "Lo he leído"');
+    if ((await apunto.count()) === 0) throw new Error('No sale "Me lo apunto"');
 
-    await tambien.first().click();
-    await pa.waitForURL(/\/libros\/[0-9a-f-]+\/leido\?de=/, { timeout: 20000 });
-    console.log(`7. abre el formulario de leído: ${new URL(pa.url()).search}`);
+    // 7. Y el formulario de siempre sigue ahi, en "Añadir valoración y
+    //    reseña": desde §4.23 "Lo he leído" guarda DE UN TOQUE y ya no abre
+    //    seis campos, que era el paso que la mitad de la beta no daba. Lo que
+    //    no se ha perdido es el formulario, ni el evento colgado de la URL,
+    //    que es lo que permite avisar a quien lo publicó (§4.15).
+    await modal.locator('a:has-text("Añadir valoración y reseña")').first().click();
+    await pa.waitForURL(/\/libros\/[0-9a-f-]+\/leido\?/, { timeout: 20000 });
+    const query = new URL(pa.url()).search;
+    console.log(`7. abre el formulario de leído: ${query}`);
+    if (!/[?&]de=/.test(query) || !/[&?]ev=/.test(query)) {
+      throw new Error(`El formulario pierde el evento de origen: ${query}`);
+    }
 
     // 8. Están los campos de siempre: valoración, reseña, nota y visibilidad.
     await pa.waitForSelector('textarea[name="review"]', { timeout: 20000 });
@@ -135,8 +150,13 @@ const errores = [];
     await shot(pa, 's29-03-biblioteca');
 
     // 11. Y la lectura guardó valoración y nota personal.
-    await pa.locator('a:has-text("Patria")').locator('visible=true').first().click();
-    await pa.waitForURL(/\/libros\/[0-9a-f-]+$/, { timeout: 20000 });
+    // Biblioteca es REJILLA CON MODAL desde el 28-12-2026 (§12): la tarjeta
+    // ya no es un enlace con el titulo, asi que se abre el modal y se sale
+    // por "Ver ficha completa".
+    await pa.locator('main button:has-text("Patria")').first().click();
+    await pa.locator('dialog[open]').waitFor({ state: 'visible', timeout: 20000 });
+    await pa.locator('dialog[open] a:has-text("Ver ficha completa")').first().click();
+    await pa.waitForURL(/\/libros\/[^/]+$/, { timeout: 20000 });
     await pa.waitForTimeout(1500);
     const ficha = await pa.locator('main').first().innerText();
     // La nota y la reseña viven en el `value` de sus textarea, que no sale en

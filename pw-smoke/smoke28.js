@@ -19,7 +19,11 @@ const errores = [];
 
 (async () => {
   if (!fs.existsSync(FOTO)) {
-    execFileSync(process.execPath, [`${DIR}/hacer-ean13-png.js`], { stdio: 'inherit' });
+    // El generador vive en el REPO, no en el scratchpad: alli se perdia con
+    // cada limpieza y la prueba moria con "Cannot find module".
+    execFileSync(process.execPath, [require.resolve('./hacer-ean13-png'), FOTO], {
+      stdio: 'inherit',
+    });
   }
 
   const browser = await chromium.launch();

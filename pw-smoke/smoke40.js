@@ -15,6 +15,7 @@ require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 const anadirDesdeBuscar = require('./anadir-desde-buscar');
 
+const { seguirA } = require('./seguir-a');
 const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = process.env.BASE || 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
@@ -52,12 +53,12 @@ const RUIDO_DE_DESARROLLO = /Failed to execute 'measure' on 'Performance'/;
     await altaDeCuenta(page, BASE, { username: u, email: `${u}@gmail.com`, password: 'ClaveSegura123' });
   };
   const hacerContacto = async (pInvitado, pDuenyo, invitado, destino) => {
-    await pInvitado.goto(`${BASE}/i/${destino}`, { waitUntil: 'networkidle' });
-    await pInvitado.waitForTimeout(2000);
-    await pDuenyo.goto(`${BASE}/perfil/${invitado}`, { waitUntil: 'networkidle' });
-    await pDuenyo.waitForSelector('button:has-text("Aceptar")', { timeout: 20000 });
-    await pDuenyo.locator('button:has-text("Aceptar")').locator('visible=true').first().click();
-    await pDuenyo.waitForTimeout(2500);
+    // Desde la apertura (§4.24) un perfil nace PUBLICO, asi que seguir se
+    // acepta al insertar y NO hay nada que aceptar: el boton que esperaba
+    // esta prueba no existe. Se siguen los DOS para conservar el vinculo
+    // mutuo que daba por hecho.
+    await seguirA(pInvitado, BASE, destino);
+    await seguirA(pDuenyo, BASE, invitado);
   };
   const comentarEnFeed = async (page, texto) => {
     await page.goto(`${BASE}/actividad`, { waitUntil: 'networkidle' });

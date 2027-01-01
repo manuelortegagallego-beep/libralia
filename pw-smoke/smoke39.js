@@ -14,6 +14,7 @@
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 const anadirDesdeBuscar = require('./anadir-desde-buscar');
+const { seguirA } = require('./seguir-a');
 const { registrar: altaDeCuenta } = require('./registrar');
 // El titulo lo decide el buscador, asi que se lee del helper en vez de
 // escribirlo a mano (20-12-2026).
@@ -61,12 +62,12 @@ const RUIDO_DE_DESARROLLO = /Failed to execute 'measure' on 'Performance'/;
     await altaDeCuenta(page, BASE, { username: u, email: `${u}@gmail.com`, password: 'ClaveSegura123' });
   };
   const hacerContacto = async (pInvitado, pDuenyo, invitado, destino) => {
-    await pInvitado.goto(`${BASE}/i/${destino}`, { waitUntil: 'networkidle' });
-    await pInvitado.waitForTimeout(2000);
-    await pDuenyo.goto(`${BASE}/perfil/${invitado}`, { waitUntil: 'networkidle' });
-    await pDuenyo.waitForSelector('button:has-text("Aceptar")', { timeout: 20000 });
-    await pDuenyo.locator('button:has-text("Aceptar")').locator('visible=true').first().click();
-    await pDuenyo.waitForTimeout(2500);
+    // Desde la apertura (§4.24) un perfil nace PUBLICO, asi que seguir se
+    // acepta al insertar y NO hay nada que aceptar: el boton que esperaba
+    // esta prueba no existe. Se siguen los DOS para conservar el vinculo
+    // mutuo que daba por hecho.
+    await seguirA(pInvitado, BASE, destino);
+    await seguirA(pDuenyo, BASE, invitado);
   };
   // Abre la caja de escribir, que se llama "Comentar" si no hay ninguno y
   // "Añadir un comentario" si ya los hay.
@@ -169,6 +170,17 @@ const RUIDO_DE_DESARROLLO = /Failed to execute 'measure' on 'Performance'/;
 
     // 11. A Bob, dueño del evento, su aviso lo lleva a la ficha de su libro:
     // el feed no enseña lo propio, así que el hilo lo tiene allí.
+    // La ficha vive en /libros/<slug> desde el 29-12-2026 (§12) y la URL por
+    // uuid redirige alli con un 308. `urlLibro` es la de uuid, asi que hay que
+    // resolver a donde lleva antes de comparar: si no, la prueba dice que Bob
+    // "no acaba en su ficha" estando justo en ella.
+    await pb.goto(ficha, { waitUntil: 'networkidle' });
+    // Y se ESPERA a que la redireccion acabe: con `domcontentloaded` se leia
+    // la URL de antes del 308 y la comparacion fallaba contra si misma.
+    const porUuid = new URL(ficha).pathname;
+    await pb.waitForURL((u) => u.pathname !== porUuid, { timeout: 20000 }).catch(() => {});
+    const fichaCanonica = pb.url();
+
     await pb.goto(`${BASE}/actividad?tab=avisos`, { waitUntil: 'networkidle' });
     await pb.waitForTimeout(2500);
     const suyo = pb.locator('a[href^="/actividad/"]').locator('visible=true').first();
@@ -178,7 +190,7 @@ const RUIDO_DE_DESARROLLO = /Failed to execute 'measure' on 'Performance'/;
     await pb.waitForTimeout(2000);
     texto = await pb.locator('main').first().innerText();
     const enSuFicha =
-      pb.url().startsWith(ficha) && texto.includes('Comentarios de tus contactos');
+      pb.url().startsWith(fichaCanonica) && texto.includes('Comentarios de otros lectores');
     console.log(`11. al dueño su aviso lo lleva a la ficha de su libro: ${enSuFicha}`);
     if (!enSuFicha) throw new Error(`Bob acaba en ${pb.url()}: ${texto.slice(0, 300)}`);
     await shot(pb, 's39-04-ficha-del-dueno');

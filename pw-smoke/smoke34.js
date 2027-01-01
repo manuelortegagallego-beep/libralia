@@ -6,6 +6,7 @@
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 const anadirDesdeBuscar = require('./anadir-desde-buscar');
+const { seguirA } = require('./seguir-a');
 const { registrar: altaDeCuenta } = require('./registrar');
 // El titulo lo decide el buscador, asi que se lee del helper en vez de
 // escribirlo a mano (20-12-2026).
@@ -40,12 +41,12 @@ const errores = [];
   };
   // Hace contacto a `quien` con el dueño del enlace `destino`.
   const hacerContacto = async (pInvitado, pDuenyo, invitado, destino) => {
-    await pInvitado.goto(`${BASE}/i/${destino}`, { waitUntil: 'networkidle' });
-    await pInvitado.waitForTimeout(2000);
-    await pDuenyo.goto(`${BASE}/perfil/${invitado}`, { waitUntil: 'networkidle' });
-    await pDuenyo.waitForSelector('button:has-text("Aceptar")', { timeout: 20000 });
-    await pDuenyo.locator('button:has-text("Aceptar")').locator('visible=true').first().click();
-    await pDuenyo.waitForTimeout(2500);
+    // Desde la apertura (§4.24) un perfil nace PUBLICO, asi que seguir se
+    // acepta al insertar y NO hay nada que aceptar: el boton que esperaba
+    // esta prueba no existe. Se siguen los DOS para conservar el vinculo
+    // mutuo que daba por hecho.
+    await seguirA(pInvitado, BASE, destino);
+    await seguirA(pDuenyo, BASE, invitado);
   };
   const comentar = async (page, texto, conSpoiler) => {
     await page.goto(`${BASE}/actividad`, { waitUntil: 'networkidle' });
@@ -117,7 +118,7 @@ const errores = [];
     await pb.waitForTimeout(2000);
     texto = await pb.locator('main').first().innerText();
     const enFicha =
-      texto.includes('Comentarios de tus contactos') &&
+      texto.includes('Comentarios de otros lectores') &&
       texto.includes('Lo empecé ayer y no lo suelto');
     console.log(`7. Bob lo lee en la ficha de su libro: ${enFicha}`);
     if (!enFicha) throw new Error(`No está en la ficha: ${texto.slice(0, 400)}`);

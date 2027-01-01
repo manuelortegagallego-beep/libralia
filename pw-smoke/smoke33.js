@@ -4,6 +4,7 @@
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 const anadirDesdeBuscar = require('./anadir-desde-buscar');
+const { seguirA } = require('./seguir-a');
 const { registrar: altaDeCuenta } = require('./registrar');
 // El titulo lo decide el buscador, asi que se lee del helper en vez de
 // escribirlo a mano (20-12-2026).
@@ -52,12 +53,12 @@ const errores = [];
     await anadirDesdeBuscar(pb, BASE, 'Patria Aramburu', 'pendiente');
     console.log('2. Bob comparte un alta');
 
-    await pa.goto(`${BASE}/i/${bob}`, { waitUntil: 'networkidle' });
-    await pa.waitForTimeout(2000);
-    await pb.goto(`${BASE}/perfil/${ana}`, { waitUntil: 'networkidle' });
-    await pb.waitForSelector('button:has-text("Aceptar")', { timeout: 20000 });
-    await pb.locator('button:has-text("Aceptar")').locator('visible=true').first().click();
-    await pb.waitForTimeout(2500);
+    // Desde la apertura (§4.24) un perfil nace PUBLICO, asi que seguir se
+    // acepta al insertar y NO hay nada que aceptar: el boton que esperaba
+    // esta prueba no existe. Se siguen los DOS para conservar el vinculo
+    // mutuo que daba por hecho.
+    await seguirA(pa, BASE, bob);
+    await seguirA(pb, BASE, ana);
     console.log('3. son contactos');
 
     // 4. Ana le da "me encanta".

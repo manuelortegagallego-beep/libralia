@@ -5,6 +5,7 @@ require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 const fs = require('fs');
 
+const { seguirA } = require('./seguir-a');
 const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
@@ -134,12 +135,12 @@ function hacerPng(ruta) {
     if ((await caras(pb)) === 0) throw new Error('Una desconocida NO ve la foto (§4.23)');
 
     // 7. Un contacto sí.
-    await pb.goto(`${BASE}/i/${ana}`, { waitUntil: 'networkidle' });
-    await pb.waitForTimeout(2000);
-    await pa.goto(`${BASE}/perfil/${bob}`, { waitUntil: 'networkidle' });
-    await pa.waitForSelector('button:has-text("Aceptar")', { timeout: 20000 });
-    await pa.locator('button:has-text("Aceptar")').locator('visible=true').first().click();
-    await pa.waitForTimeout(2500);
+    // Desde la apertura (§4.24) un perfil nace PUBLICO, asi que seguir se
+    // acepta al insertar y NO hay nada que aceptar: el boton que esperaba
+    // esta prueba no existe. Se siguen los DOS para conservar el vinculo
+    // mutuo que daba por hecho.
+    await seguirA(pb, BASE, ana);
+    await seguirA(pa, BASE, bob);
     await pb.goto(`${BASE}/perfil/${ana}`, { waitUntil: 'networkidle' });
     await pb.waitForTimeout(2500);
     const vistas = await caras(pb);
