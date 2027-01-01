@@ -110,14 +110,10 @@ const errores = [];
     const tarjeta = pa.locator('li[id^="ev-"]').first();
     await tarjeta.waitFor({ timeout: 20000 });
     // "Me lo apunto" es una accion de servidor y NO navega, asi que ni
-    // waitForURL ni networkidle sirven: resuelven al instante. La senal buena
-    // es su POST.
-    const guardado = pa.waitForResponse(
-      (r) => r.request().method() === 'POST' && r.status() < 400,
-      { timeout: 30000 },
-    );
+    // waitForURL ni networkidle sirven: resuelven al instante. La espera al
+    // POST la hace ya `pulsarEnLibro`, que es donde sabe distinguirlo del de
+    // `obtenerSinopsis` que dispara el propio modal al abrirse.
     await pulsarEnLibro(pa, tarjeta, 'Me lo apunto');
-    await guardado;
     await pa.waitForTimeout(2000);
     const trasApuntar = await avisos(pb);
     console.log(`6. a Bob le avisa que se lo han apuntado: ${trasApuntar.includes('apuntado')}`);

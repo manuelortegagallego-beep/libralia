@@ -27,22 +27,53 @@
 async function pulsarEnLibro(page, ambito, boton, opts = {}) {
   const { titulo, timeout = 30000 } = opts;
 
-  // El disparador del modal es el PRIMER boton de la tarjeta: la tarjeta
-  // entera es un <button> desde el 28-12-2026.
-  const disparador = titulo
-    ? ambito.locator(`button:has-text("${titulo}")`).first()
-    : ambito.locator('button').first();
-  await disparador.click({ timeout });
+  // Toda peticion que salga ANTES del click se apunta para poder descartarla
+  // luego. Hace falta por `obtenerSinopsis`, que el modal dispara al abrirse
+  // y que tambien es un POST a la misma URL (es una accion de servidor), asi
+  // que no se distingue por metodo ni por ruta. Una espera armada "despues de
+  // abrir el modal" casaba con ella igual, porque seguia en vuelo, y la
+  // prueba continuaba antes de que se guardara nada (01-01-2027).
+  const enVuelo = new Set();
+  const apuntar = (req) => enVuelo.add(req);
+  page.on('request', apuntar);
 
-  const modal = page.locator('dialog[open]');
-  await modal.waitFor({ state: 'visible', timeout });
+  try {
+    // El disparador del modal es el PRIMER boton de la tarjeta: la tarjeta
+    // entera es un <button> desde el 28-12-2026.
+    const disparador = titulo
+      ? ambito.locator(`button:has-text("${titulo}")`).first()
+      : ambito.locator('button').first();
+    await disparador.click({ timeout });
 
-  // Dentro puede ser <button> ("Me lo apunto") o <a> ("Lo he leido", que
-  // lleva al formulario de siempre), asi que se aceptan los dos.
-  await modal
-    .locator(`button:has-text("${boton}"), a:has-text("${boton}")`)
-    .first()
-    .click({ timeout });
+    const modal = page.locator('dialog[open]');
+    await modal.waitFor({ state: 'visible', timeout });
+
+    // Dentro puede ser <button> ("Me lo apunto") o <a> ("Lo he leido", que
+    // lleva al formulario de siempre), asi que se aceptan los dos.
+    const accion = modal
+      .locator(`button:has-text("${boton}"), a:has-text("${boton}")`)
+      .first();
+    await accion.waitFor({ state: 'visible', timeout });
+
+    // Si es un <button>, detras hay una accion de servidor que NO navega, asi
+    // que hay que esperar a su POST o la prueba sigue sin que se haya escrito
+    // nada. Si es un <a>, navega y no hay nada que esperar aqui.
+    const esBoton = (await accion.evaluate((el) => el.tagName)) === 'BUTTON';
+    page.off('request', apuntar);
+    const guardado = esBoton
+      ? page.waitForResponse(
+          (r) =>
+            r.request().method() === 'POST' &&
+            !enVuelo.has(r.request()) &&
+            r.status() < 400,
+          { timeout },
+        )
+      : null;
+    await accion.click({ timeout });
+    if (guardado) await guardado;
+  } finally {
+    page.off('request', apuntar);
+  }
 }
 
 /** Cierra el modal si quedo abierto, para no dejarlo tapando la pantalla. */
