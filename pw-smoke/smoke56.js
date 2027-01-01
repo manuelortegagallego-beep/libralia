@@ -1,19 +1,29 @@
-// smoke56: los enlaces de compra en Amazon (21-12-2026, CLAUDE.md §7).
+// smoke56: los enlaces de compra en Amazon (21-12-2026, CLAUDE.md §7;
+// reescrito el 02-01-2027).
+//
+// DOS COSAS QUE ESTA PRUEBA AFIRMABA Y YA NO SON VERDAD. Se reescriben, no se
+// silencian:
+//   * El botón ya no cuelga de la tarjeta: VIVE DENTRO DEL MODAL del libro
+//     desde el 28-12-2026 (§12), y ahí lo pinta el modal SIEMPRE, en todas
+//     las pantallas. Lo único que pone cada lista es cómo se llama.
+//   * Por eso el caso 2 —"no sale en Pendientes ni en Mis lecturas"— queda
+//     derogado: ahí sale, y se llama "Cómpralo en Amazon".
+//   * Y la nota de afiliado se fue al PIE DE LA APP el 29-12-2026, una sola
+//     vez y en todas las pantallas (§7). `NotaAfiliado` se borró.
 //
 // Lo que vigila:
-//   1. "Regálatelo" sale en MI lista "Los quiero".
-//   2. NO sale en "Pendientes" ni en "Mis lecturas": ahí el libro ya es tuyo.
-//   3. "Regálaselo" sale en la lista de deseos de un contacto.
+//   1. "Regálatelo" sale en el modal de MI lista "Los quiero".
+//   2. En "Pendientes" y "Mis lecturas" el botón también sale, y se llama
+//      "Cómpralo en Amazon".
+//   3. "Regálaselo" sale en la lista de deseos de alguien a quien sigues.
 //   4. El enlace va a la búsqueda de Amazon.es con la tienda acotada a
 //      libros y el tag de afiliado, y con rel="sponsored noopener" y
 //      target="_blank".
 //   4b. Se busca por ISBN cuando lo hay, y por título+autor cuando no.
 //      LAS DOS RAMAS SE PRUEBAN A LA VEZ y no por casualidad: "La sombra del
 //      viento" es uno de los volúmenes que Google Books NO devuelve con
-//      ISBN-13 (CLAUDE.md §6 lo nombra como ejemplo), y "Patria" sí lo trae.
-//      La primera versión de esta prueba exigía ISBN siempre y se cayó con el
-//      fallback funcionando bien.
-//   5. La nota de afiliado se ve en las dos listas. No es cosmética: es
+//      ISBN-13 (§6 lo nombra como ejemplo), y "Patria" sí lo trae.
+//   5. La declaración de afiliado se ve en el pie. No es cosmética: es
 //      condición del programa de Amazon y de §7.
 //   6. "Regálaselo" NO depende de que tú no tengas el libro: que tú lo tengas
 //      no quita que él lo quiera, y es entonces cuando más sentido tiene.
@@ -31,7 +41,7 @@ const yoEmail = `${yoUser}@gmail.com`;
 const elUser = `amz_b_${rand}`;
 const elEmail = `${elUser}@gmail.com`;
 const password = 'ClaveSegura123';
-const NOTA = 'enlaces de compra son de afiliación de Amazon';
+const NOTA = 'En calidad de Afiliado de Amazon';
 
 (async () => {
   const browser = await chromium.launch();
@@ -56,6 +66,21 @@ const NOTA = 'enlaces de compra son de afiliación de Amazon';
     ]);
   }
 
+  // El botón de compra vive dentro del modal del libro (§12, 28-12-2026).
+  async function abrirModal(ambito) {
+    await ambito.locator('button').first().click();
+    const modal = page.locator('dialog[open]');
+    await modal.waitFor({ state: 'visible', timeout: 20000 });
+    return modal;
+  }
+  async function cerrarModal() {
+    const modal = page.locator('dialog[open]');
+    if (await modal.count()) {
+      await modal.locator('button:has-text("Cerrar")').first().click();
+      await modal.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
+    }
+  }
+
   try {
     // El contacto quiere un libro QUE YO TAMBIÉN TENGO: así el caso 6 se
     // prueba de verdad y no por casualidad.
@@ -73,9 +98,12 @@ const NOTA = 'enlaces de compra son de afiliación de Amazon';
 
     // 1.
     await page.goto(`${BASE}/biblioteca?estado=quiero`, { waitUntil: 'networkidle' });
-    const enlace = page.locator('a:has-text("Regálatelo")').first();
-    await enlace.waitFor({ timeout: 15000 });
-    console.log('1. OK: "Regálatelo" sale en Los quiero');
+    const tarjetas = page.locator('li:has(button)');
+    await tarjetas.first().waitFor({ timeout: 20000 });
+    let modal = await abrirModal(tarjetas.first());
+    const enlace = modal.locator('a:has-text("Regálatelo")').first();
+    await enlace.waitFor({ state: 'visible', timeout: 15000 });
+    console.log('1. OK: "Regálatelo" sale en el modal de Los quiero');
 
     // 4.
     const href = await enlace.getAttribute('href');
@@ -96,13 +124,20 @@ const NOTA = 'enlaces de compra son de afiliación de Amazon';
     }
     if (target !== '_blank') throw new Error(`4. target debería ser _blank, es "${target}"`);
     console.log('4. OK: amazon.es/s + i=stripbooks + tag=libbook-21, rel y target');
+    await cerrarModal();
 
-    // 4b. Las dos ramas, sobre los dos libros de la lista.
+    // 4b. Las dos ramas, abriendo el modal de cada libro de la lista.
     const porIsbn = [];
     const porTexto = [];
-    for (const a of await page.locator('a:has-text("Regálatelo")').all()) {
-      const k = new URL(await a.getAttribute('href')).searchParams.get('k') ?? '';
-      (/^\d{10}(\d{3})?$/.test(k) ? porIsbn : porTexto).push(k);
+    const cuantas = await tarjetas.count();
+    for (let i = 0; i < cuantas; i++) {
+      const m = await abrirModal(tarjetas.nth(i));
+      const a = m.locator('a:has-text("Regálatelo")').first();
+      if (await a.count()) {
+        const k = new URL(await a.getAttribute('href')).searchParams.get('k') ?? '';
+        (/^\d{10}(\d{3})?$/.test(k) ? porIsbn : porTexto).push(k);
+      }
+      await cerrarModal();
     }
     if (!porIsbn.length) {
       throw new Error(`4b. Ningún enlace busca por ISBN; todos por texto: ${porTexto}`);
@@ -116,22 +151,30 @@ const NOTA = 'enlaces de compra son de afiliación de Amazon';
 
     // 5.
     if (!(await page.innerText('body')).includes(NOTA)) {
-      throw new Error('5. Falta la nota de afiliado en mi lista');
+      throw new Error('5. Falta la declaración de afiliado en el pie');
     }
-    console.log('5a. OK: la nota de afiliado se ve en mi lista');
+    console.log('5a. OK: la declaración de afiliado se ve en el pie');
 
-    // 2.
+    // 2. DEROGADO lo que decía antes: el modal pinta el botón también aquí,
+    //    y es deliberado (§7, 28-12-2026). Lo que cambia es el rótulo.
     for (const [estado, nombre] of [['pendientes', 'Pendientes'], ['lecturas', 'Mis lecturas']]) {
       await page.goto(`${BASE}/biblioteca?estado=${estado}`, { waitUntil: 'networkidle' });
-      const body = await page.innerText('body');
-      if (body.includes('Regálatelo')) {
-        throw new Error(`2. "Regálatelo" NO debe salir en ${nombre}: ahí el libro ya es tuyo`);
+      const lista = page.locator('li:has(button)');
+      await lista.first().waitFor({ timeout: 20000 });
+      const m = await abrirModal(lista.first());
+      const compra = m.locator('a:has-text("Cómpralo en Amazon")').first();
+      if (!(await compra.count())) {
+        throw new Error(`2. En ${nombre} el modal no ofrece comprar el libro`);
       }
-      if (body.includes(NOTA)) {
-        throw new Error(`2. La nota de afiliado sobra en ${nombre}: no hay ningún enlace`);
+      if (await m.locator('a:has-text("Regálatelo")').count()) {
+        throw new Error(`2. En ${nombre} el botón se llama "Regálatelo", y ahí el libro ya es tuyo`);
+      }
+      await cerrarModal();
+      if (!(await page.innerText('body')).includes(NOTA)) {
+        throw new Error(`2. Falta la declaración de afiliado en ${nombre}`);
       }
     }
-    console.log('2. OK: no sale en Pendientes ni en Mis lecturas');
+    console.log('2. OK: en Pendientes y Mis lecturas se llama "Cómpralo en Amazon"');
 
     // Nos hacemos contactos.
     await seguirA(page, BASE, elUser);
@@ -145,25 +188,27 @@ const NOTA = 'enlaces de compra son de afiliación de Amazon';
 
     // 3 y 6.
     await page.goto(`${BASE}/perfil/${elUser}?estado=quiere`, { waitUntil: 'networkidle' });
-    const suyo = page.locator('a:has-text("Regálaselo")').first();
-    await suyo.waitFor({ timeout: 15000 });
+    const suyas = page.locator('li:has(button)');
+    await suyas.first().waitFor({ timeout: 20000 });
+    const mSuyo = await abrirModal(suyas.first());
+    const suyo = mSuyo.locator('a:has-text("Regálaselo")').first();
+    await suyo.waitFor({ state: 'visible', timeout: 15000 });
     console.log('3. OK: "Regálaselo" sale en su lista de deseos');
 
     // El único libro de su lista es uno que YO ya tengo (leído), así que si
     // el botón dependiera de `puedoAnadir` no habría salido. Se comprueba
-    // además que los otros dos, que sí dependen de eso, NO están.
-    const fila = page.locator('li:has(a:has-text("Regálaselo"))').first();
-    const textoFila = await fila.innerText();
-    if (textoFila.includes('Me lo apunto')) {
+    // además que "Me lo apunto", que sí depende de eso, NO está.
+    if (await mSuyo.locator('button:has-text("Me lo apunto")').count()) {
       throw new Error('6. Ese libro ya es mío: "Me lo apunto" no debería salir');
     }
     console.log('6. OK: "Regálaselo" sale aunque el libro ya sea mío');
+    await cerrarModal();
 
     // 5 en su lista.
     if (!(await page.innerText('body')).includes(NOTA)) {
-      throw new Error('5. Falta la nota de afiliado en la lista del contacto');
+      throw new Error('5. Falta la declaración de afiliado en la lista del contacto');
     }
-    console.log('5b. OK: la nota de afiliado se ve en su lista');
+    console.log('5b. OK: la declaración de afiliado se ve en su lista');
 
     console.log('\nsmoke56 VERDE');
   } catch (e) {

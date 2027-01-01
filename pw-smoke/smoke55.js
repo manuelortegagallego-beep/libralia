@@ -1,25 +1,26 @@
-// smoke55: el buscador de Contactos (20-12-2026, CLAUDE.md §12).
+// smoke55: el buscador de Personas (20-12-2026, CLAUDE.md §12; reescrito el
+// 02-01-2027 al modelo de seguir, §4.24).
 //
-// Dos cambios del mismo dia:
-//   * La pestana "Buscar" desaparecio: el buscador vive dentro de la primera
-//     pestana y su hueco lo ocupa "Mensajes". (Esa pestana se llamo "Tus
-//     contactos" hasta el 21-12-2026; ahora es "Contactos" a secas.)
-//   * Buscar a alguien que YA es contacto tuyo ya no ofrece "Enviar
-//     solicitud" —esa solicitud no llegaba a ninguna parte—, sino el icono
-//     de mensaje.
+// LO QUE DECIA ESTA PRUEBA Y YA NO ES VERDAD, reescrito y no silenciado:
+// hablaba de "Contactos", de "Enviar solicitud" y de aceptar en una segunda
+// sesion. Desde el 01-01-2027 el vinculo es unilateral y el perfil nace
+// publico, asi que seguir es UN paso y no hay nada que aceptar; la pantalla
+// se llama Personas y sus pestanas son Siguiendo / Seguidores / Lo que leen
+// / Mensajes ("Solicitudes" solo con el perfil en privado).
 //
-// Lo que vigila:
-//   1. Las pestanas son las cuatro nuevas y "Buscar" ya no esta.
-//   2. ?tab=buscar no se rompe: cae en "Contactos".
-//   3. Buscar a un desconocido sigue ofreciendo "Enviar solicitud".
-//   4. Con la solicitud enviada dice "Solicitud enviada", no la ofrece otra vez.
-//   5. Ya aceptada, no ofrece solicitud y si ofrece escribirle.
-//   6. El campo filtra en memoria los contactos que ya tienes.
+// Lo que sigue vigilando, que es lo mismo de siempre con otro vocabulario:
+//   1. Las pestanas son las de hoy y "Buscar" no es una de ellas.
+//   2. ?tab=buscar no se rompe: cae en la pestana con el buscador.
+//   3. A un desconocido se le ofrece seguirle.
+//   4. Ya seguido, no se vuelve a ofrecer: sale en la lista como "Siguiendo".
+//   5. El icono de mensaje SOLO con vinculo mutuo (§4.20).
+//   6. El campo filtra en memoria a quien ya sigues.
 
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 
 const { registrar: altaDeCuenta } = require('./registrar');
+const { seguirA } = require('./seguir-a');
 const BASE = process.env.BASE || 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
 const rand = Math.random().toString(36).slice(2, 7);
@@ -73,7 +74,7 @@ const password = 'ClaveSegura123';
     // seguir ahi (CLAUDE.md 12).
     const pestanas = (await page.locator('a[href^="/contactos"]').allInnerTexts())
       .join(' | ');
-    for (const esperada of ['Contactos', 'Sus lecturas', 'Mensajes', 'Solicitudes']) {
+    for (const esperada of ['Siguiendo', 'Seguidores', 'Lo que leen', 'Mensajes']) {
       if (!pestanas.includes(esperada)) {
         throw new Error(`1. Falta la pestana "${esperada}". Hay: ${pestanas}`);
       }
@@ -81,8 +82,13 @@ const password = 'ClaveSegura123';
     if (/\bBuscar\b/.test(pestanas)) {
       throw new Error(`1. La pestana "Buscar" sigue ahi: ${pestanas}`);
     }
+    // "Solicitudes" NO se pinta con el perfil publico, que es como nace: el
+    // trigger acepta el seguimiento al insertarlo y no hay nada que atender.
+    if (pestanas.includes('Solicitudes')) {
+      throw new Error(`1. "Solicitudes" se pinta con el perfil publico: ${pestanas}`);
+    }
     await shot('s55-01-pestanas');
-    console.log('1. OK: cuatro pestanas, sin "Buscar"');
+    console.log('1. OK: las pestanas de hoy, sin "Buscar" y sin "Solicitudes"');
 
     // 2. El enlace viejo no se rompe.
     await page.goto(`${BASE}/contactos?tab=buscar`, { waitUntil: 'networkidle' });
@@ -91,81 +97,69 @@ const password = 'ClaveSegura123';
     }
     console.log('2. OK: ?tab=buscar sigue llevando a algun sitio util');
 
-    // 3. Un desconocido: se ofrece la solicitud.
+    // 3. Un desconocido: se ofrece seguirle.
     if (!(await buscarFuera(B))) {
       throw new Error('3. No se ofrece buscar fuera a un desconocido');
     }
     let body = await page.innerText('body');
-    if (!body.includes('Enviar solicitud')) {
-      throw new Error('3. No se ofrece "Enviar solicitud" a un desconocido');
+    if (!/\bSeguir\b/.test(body)) {
+      throw new Error('3. No se ofrece "Seguir" a un desconocido');
     }
     await shot('s55-03-desconocido');
-    console.log('3. OK: a un desconocido se le ofrece la solicitud');
+    console.log('3. OK: a un desconocido se le ofrece seguirle');
 
-    await Promise.all([
-      page.waitForURL(new RegExp(`/perfil/${B}$`)),
-      page.click('button:has-text("Enviar solicitud")'),
-    ]);
+    // Se le sigue desde aqui mismo. Con el perfil de B publico entra ya
+    // aceptado, asi que el boton pasa a "Siguiendo" y no a "Solicitado".
+    await page.locator('button:has-text("Seguir")').first().click();
+    await page.waitForSelector('button:has-text("Siguiendo")', { timeout: 30000 });
 
-    // 4. Ya enviada: lo dice, no la vuelve a ofrecer.
+    // 4. Ya le sigues: sale en la lista y no se vuelve a ofrecer seguirle.
     await page.goto(`${BASE}/contactos`, { waitUntil: 'networkidle' });
-    await buscarFuera(B);
     body = await page.innerText('body');
-    if (!body.includes('Solicitud enviada')) {
-      throw new Error('4. No dice que la solicitud ya esta enviada');
+    if (!body.includes(B)) throw new Error('4. A quien sigues no sale en la lista');
+    if (await buscarFuera(B)) {
+      throw new Error('4. Se ofrece buscar fuera a alguien que ya sigues');
     }
-    if (body.includes('Enviar solicitud')) {
-      throw new Error('4. Sigue ofreciendo enviar una solicitud ya enviada');
+    if (!(await page.locator('button:has-text("Siguiendo")').count())) {
+      throw new Error('4. La fila no dice que ya le sigues');
     }
-    await shot('s55-04-pendiente');
-    console.log('4. OK: una solicitud enviada se dice, no se repite');
+    await shot('s55-04-ya-le-sigo');
+    console.log('4. OK: a quien ya sigues no se le ofrece seguirle otra vez');
 
+    // 5. EL ICONO DE MENSAJE SOLO CON VINCULO MUTUO (§4.20). Ahora mismo A
+    //    sigue a B y B no sigue a A, asi que NO debe ofrecerse: llevaria a
+    //    una conversacion que no deja escribir.
+    if (await page.locator(`a[href="/mensajes/${B}"]`).count()) {
+      throw new Error('5. Se ofrece escribir sin vinculo mutuo');
+    }
     await logout();
     await login(B);
-    await page.goto(`${BASE}/contactos?tab=solicitudes`, { waitUntil: 'networkidle' });
-    await page.click(`a:has-text("${A}")`);
-    await Promise.all([
-      page.waitForSelector('text="Contacto"'),
-      page.click('button:has-text("Aceptar")'),
-    ]);
+    await seguirA(page, BASE, A);
     await logout();
-
-    // 5. Ya es contacto: EL FALLO QUE SE ARREGLA. Antes aqui salia "Enviar
-    //    solicitud" sobre alguien que ya tenias, y esa solicitud la rechazaba
-    //    la base sin decir por que.
     await login(A);
     await page.goto(`${BASE}/contactos`, { waitUntil: 'networkidle' });
-    body = await page.innerText('body');
-    if (!body.includes(B)) throw new Error('5. El contacto aceptado no sale en la lista');
-    if (await buscarFuera(B)) {
-      throw new Error('5. Se ofrece buscar fuera a alguien que ya es contacto');
-    }
-    body = await page.innerText('body');
-    if (body.includes('Enviar solicitud')) {
-      throw new Error('5. Se ofrece "Enviar solicitud" a un contacto ya aceptado');
-    }
     if (!(await page.locator(`a[href="/mensajes/${B}"]`).count())) {
-      throw new Error('5. No se ofrece escribirle desde la lista de contactos');
+      throw new Error('5. Con vinculo mutuo no se ofrece escribirle');
     }
-    await shot('s55-05-ya-contacto');
-    console.log('5. OK: a un contacto no se le ofrece solicitud, se le ofrece mensaje');
+    await shot('s55-05-mutuo');
+    console.log('5. OK: escribir solo se ofrece cuando os seguis los dos');
 
-    // 6. El campo filtra en memoria lo que ya tienes.
+    // 6. El campo filtra en memoria a quien ya sigues.
     await page.fill('#q', 'zzz_que_no_existe');
     await page.waitForTimeout(600);
     body = await page.innerText('body');
     if (body.includes(B)) {
-      throw new Error('6. El filtro no quita a los contactos que no encajan');
+      throw new Error('6. El filtro no quita a quien no encaja');
     }
-    if (!body.includes('Ninguno de tus contactos encaja')) {
+    if (!body.includes('Nadie de esa lista encaja')) {
       throw new Error('6. No se dice que el filtro no ha encontrado nada');
     }
     await page.fill('#q', B.slice(0, 6));
     await page.waitForTimeout(600);
     body = await page.innerText('body');
-    if (!body.includes(B)) throw new Error('6. El filtro no encuentra un contacto por su prefijo');
+    if (!body.includes(B)) throw new Error('6. El filtro no encuentra por su prefijo');
     await shot('s55-06-filtro');
-    console.log('6. OK: el campo filtra tus contactos segun tecleas');
+    console.log('6. OK: el campo filtra segun tecleas');
 
     if (errors.length) throw new Error('Errores de pagina: ' + errors.join(' | '));
     console.log('\nsmoke55 VERDE');
