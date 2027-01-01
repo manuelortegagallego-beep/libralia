@@ -1169,12 +1169,60 @@ Suite pgTAP **195 casos**, aplicada con `supabase db push --remote` y leída
 con `resumir.sed` (§3), nunca por la última línea del CLI. `npx tsc --noEmit`,
 `npx eslint src --max-warnings=0` y **`npm run build`**.
 
-**Lo que falta, y va dicho**: los scripts de Playwright. Ni los nuevos
-—seguir a un perfil público y a uno privado, dejar de seguir, quitarse un
-seguidor, Descubrir, «Lo que dicen otros lectores»— ni el repaso de los que
-dan por supuesto el vínculo mutuo (`smoke12`, `16`, `43`, `44`, `53`, `54`,
-`59`, `61`). La batería sigue parada de todas formas (§9), pero eso no es una
-excusa: estos se lanzarían de uno en uno.
+**Los scripts, hechos el 01-01-2027.** Esta línea decía que faltaban; se
+reescribe. `smoke65` es nuevo y cubre lo único que la apertura hizo posible y
+nadie había probado: que «Descubrir» trae lo público de un desconocido y
+«Siguiendo» no, que ahí se puede **reaccionar y comentar** —el único sitio de
+todo el cambio donde se amplía quién puede ESCRIBIR—, que «Lo que dicen otros
+lectores» sale en la ficha firmado con su nombre y no con «alguien», y que lo
+privado no se cuela por ninguna de las dos vías. Los ocho del repaso
+(`smoke12`, `16`, `43`, `44`, `53`, `54`, `59`, `61`) están portados y en
+verde, con `seguir-a.js` en lugar de `pedir-contacto.js`.
+
+### LO QUE ENCONTRARON, QUE ES A LO QUE VAN
+
+**Dos fallos de producto**, ninguno visible en `tsc`, `eslint` ni `npm run
+build`:
+
+- **Un aviso que nadie sabía describir tumbaba la pestaña entera.**
+  `KindNotificacion` no tenía `"seguidor"`, el valor que la base emite desde
+  la migración del seguimiento. Y como el `switch` de `describeNotificacion`
+  es exhaustivo **sobre ese tipo**, no faltaba un caso a ojos del compilador:
+  faltaba en la realidad. La fila no se sabía describir y con ella se caía la
+  lista, así que un aviso de mensaje que **sí estaba en la base** no se veía.
+  Lo cazó `smoke53`. **La lección**: un `switch` exhaustivo sobre un tipo
+  escrito a mano no protege de un valor nuevo del enum de la base; solo
+  protege de lo que el tipo ya conoce.
+- **Las listas de Personas no pasaban `volverA`** al botón de seguir, así que
+  cancelar una solicitud desde «Siguiendo» te sacaba de la lista y te dejaba
+  en el perfil del último. Es justo lo que §4.23 arregló para las solicitudes
+  y aquí se había quedado sin pasar. Lo cazó `smoke61`.
+
+**Y cuatro trampas de la batería**, que no eran del producto:
+
+- **18 scripts tenían un `registrar` local QUE SE LLAMABA A SÍ MISMO** desde
+  que se migró al alta por clave de servicio (29-12-2026): recursión infinita
+  y `RangeError`. Ninguno se había lanzado desde entonces, que es justo lo que
+  §9 advierte de una batería parada. Se renombra el import y las llamadas
+  locales quedan intactas.
+- **`button:has-text("Comentar")` casaba también el disparador del modal**,
+  porque `has-text` va por **substring y sin distinguir mayúsculas** y el
+  libro de `smoke54` se llama «Hilo de comentarios …»: «comentar» está dentro
+  de «comentarios». El `.first()` coge el disparador —la tarjeta entera es un
+  `<button>` desde el 28-12-2026—, se abre el modal del libro y el `textarea`
+  no aparece nunca. **Nombre exacto con `getByRole`** donde el texto pueda ser
+  prefijo de otro.
+- **`button[type="submit"]` coge el PRIMERO del documento**, y hoy hay uno
+  antes que no se ve, dentro de un `<dialog>` cerrado: Playwright espera
+  eternamente a que sea visible. Por texto.
+- **Biblioteca pasó a rejilla con modal** el 28-12-2026: la tarjeta ya no es
+  un enlace con el título. Se abre el modal y se va por «Ver ficha completa».
+
+**Y una trampa propia, al escribir `smoke65`**, que conviene no repetir: un
+libro **privado no se puede fabricar desde la ficha**. La visibilidad de un
+libro sale del perfil al darlo de alta y ya no se cambia desde la app (§12);
+el toggle de la ficha es el de la **lectura**. Hay que bajar
+`default_visibility` a privado, dar el alta, y volver a subirlo.
 
 ## 5. Flujo principal de usuario
 
