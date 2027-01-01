@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const pedirContacto = require('./pedir-contacto');
 const anadirDesdeBuscar = require('./anadir-desde-buscar');
 
-const { registrar } = require('./registrar');
+const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
 const rand = Math.random().toString(36).slice(2, 8);
@@ -22,7 +22,7 @@ const password = 'ClaveSegura123';
   const shot = async (n) => { const p = `${DIR}/${n}.png`; await page.screenshot({ path: p }); shots.push(p); };
 
   async function registrar(u) {
-    await registrar(page, BASE, { username: u, email: `${u}@gmail.com`, password: password });
+    await altaDeCuenta(page, BASE, { username: u, email: `${u}@gmail.com`, password: password });
     await page.waitForSelector(`text=Hola, ${u}`, { timeout: 10000 });
   }
   async function logout() {

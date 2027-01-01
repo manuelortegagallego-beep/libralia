@@ -23,7 +23,7 @@ const { chromium } = require('playwright');
 const pedirContacto = require('./pedir-contacto');
 const anadirDesdeBuscar = require('./anadir-desde-buscar');
 
-const { registrar } = require('./registrar');
+const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = 'http://localhost:3000';
 const rand = Math.random().toString(36).slice(2, 8);
 const yoUser = `amz_a_${rand}`;
@@ -38,7 +38,7 @@ const NOTA = 'enlaces de compra son de afiliación de Amazon';
   const page = await browser.newPage({ viewport: { width: 390, height: 900 } });
 
   async function registrar(username, email) {
-    await registrar(page, BASE, { username: username, email: email, password: password });
+    await altaDeCuenta(page, BASE, { username: username, email: email, password: password });
     await page.waitForSelector(`text=Hola, ${username}`, { timeout: 15000 });
   }
   async function logout() {

@@ -1,8 +1,8 @@
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
-const pedirContacto = require('./pedir-contacto');
+const { seguirA } = require('./seguir-a');
 
-const { registrar } = require('./registrar');
+const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = 'http://localhost:3000';
 const rand = Math.random().toString(36).slice(2, 8);
 const aliceUser = `alice_${rand}`;
@@ -29,7 +29,7 @@ const titulo = `Libro del feed ${rand}`;
   }
 
   async function registrar(username, email) {
-    await registrar(page, BASE, { username: username, email: email, password: password });
+    await altaDeCuenta(page, BASE, { username: username, email: email, password: password });
     await page.waitForSelector(`text=Hola, ${username}`, { timeout: 10000 });
   }
 
@@ -79,44 +79,47 @@ const titulo = `Libro del feed ${rand}`;
     await page.waitForURL(/\/libros\/[0-9a-f-]+$/, { timeout: 15000 });
     await logout();
 
-    // Alice, sin ser todavía contacto de Bob, no ve nada en su feed.
+    // Alice, sin seguir todavía a Bob, no ve nada en su feed.
     await login(aliceEmail);
     await page.goto(`${BASE}/actividad`, { waitUntil: 'networkidle' });
     let body = await page.innerText('body');
     if (body.includes(titulo)) {
-      throw new Error('Alice ve la actividad de Bob antes de ser su contacto');
+      throw new Error('Alice ve la actividad de Bob antes de seguirle');
     }
-    await shot('38-feed-vacio-sin-contacto');
+    await shot('38-feed-vacio-sin-seguir');
 
-    // Alice envía solicitud, Bob la acepta.
-    await pedirContacto(page, BASE, bobUser);
-    await logout();
+    // Alice sigue a Bob. UN SOLO PASO Y UNA SOLA SESION desde el 01-01-2027
+    // (CLAUDE.md §4.24): el perfil de Bob nace publico, asi que el trigger
+    // acepta el seguimiento al insertarlo y no hay solicitud que atender. Lo
+    // que habia aqui —Alice pide, logout, Bob entra y acepta en
+    // ?tab=solicitudes, logout— ya no se puede hacer: esa pestaña solo se
+    // pinta con el perfil propio en privado.
+    if ((await seguirA(page, BASE, bobUser)) !== 'sigo') {
+      throw new Error('Seguir a un perfil publico deberia aceptarse al momento');
+    }
 
-    await login(bobEmail);
-    await page.goto(`${BASE}/contactos?tab=solicitudes`, { waitUntil: 'networkidle' });
-    await page.click(`a:has-text("${aliceUser}")`);
-    await Promise.all([
-      page.waitForSelector('text="Contacto"'),
-      page.click('button:has-text("Aceptar")'),
-    ]);
-    await logout();
-
-    // Alice ya es contacto de Bob: ahora ve su actividad en el feed.
-    await login(aliceEmail);
+    // Alice ya sigue a Bob: ahora ve su actividad en el feed.
+    await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
     await page.goto(`${BASE}/actividad`, { waitUntil: 'networkidle' });
     body = await page.innerText('body');
     if (!body.includes(titulo)) {
-      throw new Error('Alice, ya contacto, no ve el libro de Bob en el feed');
+      throw new Error('Alice, que ya le sigue, no ve el libro de Bob en el feed');
     }
-    if (!body.includes('5,0 / 5')) {
-      throw new Error('No se ve la valoración de Bob en el feed');
+    // La tarjeta de Actividad dejo de pintar el «5,0 / 5» el 27-12-2026: con
+    // la portada a 104 px ese chip se comia el ancho, y el numero quedo en un
+    // `sr-only` (CLAUDE.md §12). Esta linea buscaba el chip, o sea afirmaba
+    // una regla derogada; se reescribe, no se silencia, y de paso pasa a
+    // comprobar lo que de verdad importa: que la valoracion se sigue
+    // anunciando a quien usa lector de pantalla.
+    if (!(await page.locator('text=5,0 de 5').count())) {
+      throw new Error('No se anuncia la valoracion de Bob en el feed');
     }
     if (!body.includes('Terminó de leer') && !body.includes('Añadió a su biblioteca')) {
       throw new Error('No se describe el evento de Bob en el feed');
     }
     await shot('39-feed-con-actividad-de-bob');
 
-    console.log('OK: feed de contactos (altas + lecturas, con opt-in) funcionó.');
+    console.log('OK: feed de quien sigues (altas + lecturas, con opt-in) funciono.');
     console.log('alice:', aliceUser, '| bob:', bobUser, '| libro:', titulo);
     console.log('screenshots:', shots.join(', '));
     if (errors.length) {

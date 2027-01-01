@@ -30,7 +30,7 @@ const fs = require('fs');
 const pedirContacto = require('./pedir-contacto');
 const { createClient } = require('c:/Repositorios/Libralia/node_modules/@supabase/supabase-js');
 
-const { registrar } = require('./registrar');
+const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = process.env.BASE || 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
 const rand = Math.random().toString(36).slice(2, 7);
@@ -69,7 +69,7 @@ function claves() {
   let perfilA = null;
 
   async function registrar(u) {
-    await registrar(page, BASE, { username: u, email: `${u}@gmail.com`, password: password });
+    await altaDeCuenta(page, BASE, { username: u, email: `${u}@gmail.com`, password: password });
     await page.waitForSelector(`text=Hola, ${u}`);
   }
   async function logout() {

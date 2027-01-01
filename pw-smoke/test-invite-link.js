@@ -1,6 +1,6 @@
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
-const { registrar } = require('./registrar');
+const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = 'http://localhost:3000';
 const rand = Math.random().toString(36).slice(2, 8);
 const aliceU = `alice_${rand}`;
@@ -14,7 +14,7 @@ const password = 'ClaveSegura123';
   const bob = await browser.newPage();
 
   async function registrar(page, username) {
-    await registrar(page, BASE, { username: username, email: email(username), password: password });
+    await altaDeCuenta(page, BASE, { username: username, email: email(username), password: password });
   }
 
   await registrar(alice, aliceU);

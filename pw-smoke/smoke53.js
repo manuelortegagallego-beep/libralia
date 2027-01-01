@@ -15,9 +15,9 @@
 
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
-const pedirContacto = require('./pedir-contacto');
+const { seguirA } = require('./seguir-a');
 
-const { registrar } = require('./registrar');
+const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = process.env.BASE || 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
 const rand = Math.random().toString(36).slice(2, 7);
@@ -37,7 +37,7 @@ const DE_B = `Cuentame cual ${rand}`;
   const shot = (n) => page.screenshot({ path: `${DIR}/${n}.png`, fullPage: true });
 
   async function registrar(u) {
-    await registrar(page, BASE, { username: u, email: `${u}@gmail.com`, password: password });
+    await altaDeCuenta(page, BASE, { username: u, email: `${u}@gmail.com`, password: password });
     await page.waitForSelector(`text=Hola, ${u}`);
   }
   async function logout() {
@@ -72,22 +72,23 @@ const DE_B = `Cuentame cual ${rand}`;
     if (await page.locator('#mensaje').count()) {
       throw new Error('1. Se puede escribir a alguien que no es contacto');
     }
-    if (!body.includes('Ya no sois contactos')) {
+    // El texto cambio con el modelo de seguir (01-01-2027): los mensajes
+    // exigen seguimiento MUTUO (CLAUDE.md §4.20), asi que la pantalla dice
+    // «Ya no os seguis los dos». Se reescribe, no se silencia.
+    if (!body.includes('Ya no os seguís los dos')) {
       throw new Error('1. No se explica por que no se puede escribir');
     }
-    await shot('s53-01-sin-contacto');
-    console.log('1. OK: sin contacto no hay caja de escribir');
+    await shot('s53-01-sin-mutuo');
+    console.log('1. OK: sin seguimiento mutuo no hay caja de escribir');
 
-    // Se hacen contactos.
-    await pedirContacto(page, BASE, B);
+    // Se siguen LOS DOS. Hacen falta las dos vueltas: los mensajes exigen
+    // seguimiento mutuo (§4.20), que es lo que mantiene en pie las dos
+    // razones de no abrirlos a desconocidos. Antes esto era pedir + aceptar
+    // en dos sesiones; ahora son dos «Seguir», uno en cada una.
+    await seguirA(page, BASE, B);
     await logout();
     await login(B);
-    await page.goto(`${BASE}/contactos?tab=solicitudes`, { waitUntil: 'networkidle' });
-    await page.click(`a:has-text("${A}")`);
-    await Promise.all([
-      page.waitForSelector('text="Contacto"'),
-      page.click('button:has-text("Aceptar")'),
-    ]);
+    await seguirA(page, BASE, A);
     await logout();
 
     // 2. El boton "Enviar mensaje" sale en el perfil de un contacto, y lleva
@@ -96,7 +97,7 @@ const DE_B = `Cuentame cual ${rand}`;
     await page.goto(`${BASE}/perfil/${B}`, { waitUntil: 'networkidle' });
     const boton = page.locator('a:has-text("Enviar mensaje")');
     if (!(await boton.count())) {
-      throw new Error('2. No sale "Enviar mensaje" en el perfil de un contacto');
+      throw new Error('2. No sale "Enviar mensaje" en el perfil de quien te sigue y sigues');
     }
     await Promise.all([page.waitForURL(new RegExp(`/mensajes/${B}$`)), boton.click()]);
     await page.fill('#mensaje', DE_A);
@@ -187,25 +188,29 @@ const DE_B = `Cuentame cual ${rand}`;
     await shot('s53-07-desbloqueado');
     console.log('7. OK: desbloquear devuelve la conversacion con su historial');
 
-    // 8. Deshacen el contacto: el historial SIGUE, pero ya no se escribe.
-    //    Es la regla que mas facil seria romper "limpiando" al eliminar.
+    // 8. Se rompe el mutuo: el historial SIGUE, pero ya no se escribe. Es la
+    //    regla que mas facil seria romper "limpiando" al quitar.
+    //
+    //    B quita a A de sus seguidores, que es lo que sustituye a "Eliminar
+    //    contacto" desde el 01-01-2027 (§4.24). Da igual por que lado se
+    //    rompa: lo que exige la caja de escribir es que os sigais LOS DOS.
     await page.goto(`${BASE}/perfil/${A}`, { waitUntil: 'networkidle' });
-    await page.click('button:has-text("Eliminar contacto")');
-    await page.click('button:has-text("Sí, eliminar")');
+    await page.click('button:has-text("Quitar de mis seguidores")');
+    await page.click('button:has-text("Sí, quitar")');
     await page.waitForTimeout(2500);
 
     await page.goto(`${BASE}/mensajes/${A}`, { waitUntil: 'networkidle' });
     body = await page.innerText('body');
     if (!body.includes(DE_A) || !body.includes(DE_B)) {
-      throw new Error('8. Dejar de ser contactos ha borrado el historial');
+      throw new Error('8. Dejar de seguiros ha borrado el historial');
     }
     if (await page.locator('#mensaje').count()) {
-      throw new Error('8. Se puede seguir escribiendo sin ser contactos');
+      throw new Error('8. Se puede seguir escribiendo sin seguimiento mutuo');
     }
     if (!body.includes('Lo que os escribisteis sigue estando')) {
       throw new Error('8. No se explica que el historial sigue');
     }
-    await shot('s53-08-sin-contacto-con-historial');
+    await shot('s53-08-sin-mutuo-con-historial');
     console.log('8. OK: el historial sigue, la caja de escribir no');
 
     if (errors.length) throw new Error('Errores de pagina: ' + errors.join(' | '));

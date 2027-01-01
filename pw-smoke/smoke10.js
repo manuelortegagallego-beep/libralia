@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const pedirContacto = require('./pedir-contacto');
 const apagarCompartir = require('./apagar-compartir');
 
-const { registrar } = require('./registrar');
+const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = 'http://localhost:3000';
 const rand = Math.random().toString(36).slice(2, 8);
 const aliceUser = `alice_${rand}`;
@@ -30,7 +30,7 @@ const titulo = `Libro social ${rand}`;
   }
 
   async function registrar(username, email) {
-    await registrar(page, BASE, { username: username, email: email, password: password });
+    await altaDeCuenta(page, BASE, { username: username, email: email, password: password });
     await apagarCompartir(page, BASE);
     await page.waitForSelector(`text=Hola, ${username}`, { timeout: 10000 });
   }

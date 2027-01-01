@@ -9,7 +9,7 @@ require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 const pedirContacto = require('./pedir-contacto');
 
-const { registrar } = require('./registrar');
+const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = process.env.BASE || 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
 const rand = Math.random().toString(36).slice(2, 7);
@@ -28,7 +28,7 @@ const PENDIENTE = `Entra pendiente ${rand}`;
   const shot = (n) => page.screenshot({ path: `${DIR}/${n}.png`, fullPage: true });
 
   async function registrar(u) {
-    await registrar(page, BASE, { username: u, email: `${u}@gmail.com`, password: password });
+    await altaDeCuenta(page, BASE, { username: u, email: `${u}@gmail.com`, password: password });
     await page.waitForSelector(`text=Hola, ${u}`);
   }
   async function logout() {

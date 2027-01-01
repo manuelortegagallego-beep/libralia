@@ -1,8 +1,8 @@
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
-const pedirContacto = require('./pedir-contacto');
+const { seguirA } = require('./seguir-a');
 
-const { registrar } = require('./registrar');
+const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = 'http://localhost:3000';
 const rand = Math.random().toString(36).slice(2, 8);
 const aliceUser = `alice_${rand}`;
@@ -30,7 +30,7 @@ const tituloB = `Libro no compartido ${rand}`;
   }
 
   async function registrar(username, email) {
-    await registrar(page, BASE, { username: username, email: email, password: password });
+    await altaDeCuenta(page, BASE, { username: username, email: email, password: password });
     await page.waitForSelector(`text=Hola, ${username}`, { timeout: 10000 });
   }
 
@@ -68,23 +68,19 @@ const tituloB = `Libro no compartido ${rand}`;
     await page.click('button:has-text("Guardar cambios")');
     await page.waitForSelector('text=Perfil guardado.', { timeout: 10000 });
 
-    // Alice y Bob se hacen contactos antes de nada, para poder comprobar el
-    // feed al final.
+    // Alice sigue a Bob antes de nada, para poder comprobar el feed al final.
+    //
+    // UN SOLO PASO desde el 01-01-2027 (CLAUDE.md §4.24): el perfil de Bob
+    // nace publico, asi que el seguimiento se acepta al insertarlo. Lo que
+    // habia aqui —pedir, cambiar de sesion y aceptar en ?tab=solicitudes— ya
+    // no se puede hacer: esa pestaña solo se pinta con el perfil propio en
+    // privado. Y ojo, se vuelve a la sesion de Bob al acabar, que es la que
+    // espera todo lo de abajo.
     await logout();
     await login(aliceEmail);
-    await pedirContacto(page, BASE, bobUser);
+    await seguirA(page, BASE, bobUser);
     await logout();
     await login(bobEmail);
-    await page.goto(`${BASE}/contactos?tab=solicitudes`, { waitUntil: 'networkidle' });
-    await page.click(`a:has-text("${aliceUser}")`);
-    // Ojo: "text=Contacto" (sin comillas) haría match por substring con el
-    // "Contactos" del menú de navegación, que ya está en la página antes de
-    // aceptar. Con comillas exige texto exacto, el que solo aparece tras
-    // aceptar de verdad.
-    await Promise.all([
-      page.waitForSelector('text="Contacto"'),
-      page.click('button:has-text("Aceptar")'),
-    ]);
 
     // Desde el 16-12-2026 no hay pantalla de "¿quieres compartirlo?": el
     // toggle de visibilidad decide también si entra en el feed, y lo escribe

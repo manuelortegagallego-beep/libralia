@@ -9,7 +9,7 @@
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 
-const { registrar } = require('./registrar');
+const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = process.env.BASE || 'http://localhost:3000';
 const rand = Math.random().toString(36).slice(2, 8);
 const aliceUser = `blqa_${rand}`;
@@ -36,7 +36,7 @@ const motivo = `Motivo de prueba ${rand}`;
   }
 
   async function registrar(username, email) {
-    await registrar(page, BASE, { username: username, email: email, password: password });
+    await altaDeCuenta(page, BASE, { username: username, email: email, password: password });
     await page.waitForSelector(`text=Hola, ${username}`, { timeout: 10000 });
   }
 

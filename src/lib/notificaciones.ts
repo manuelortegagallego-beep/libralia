@@ -16,7 +16,14 @@ export type KindNotificacion =
   | "comment_alta"
   | "comment_lectura"
   | "apuntado"
-  | "mensaje";
+  | "mensaje"
+  // 01-01-2027, §4.24. El valor existe en el enum de la base desde la
+  // migración del seguimiento, y faltaba aquí: como el `switch` de
+  // `describeNotificacion` es exhaustivo SOBRE ESTE TIPO, no tenerlo no daba
+  // un error de compilación, daba una fila que nadie sabía describir —y con
+  // ella se caía la lista entera de notificaciones—. Lo cazó `smoke53`, que
+  // no veía llegar un aviso de mensaje que sí estaba en la base.
+  | "seguidor";
 
 type Actor = { username: string; display_name: string | null; avatar_url: string | null };
 type Obra = { id: string; original_title: string; title_es: string | null };
@@ -127,10 +134,18 @@ const FRASE_REACCION: Record<KindReaccion, (titulo: string) => Omit<FraseNotific
 export function describeNotificacion(n: Notificacion): FraseNotificacion {
   const nombre = nombreActor(n.actor);
   switch (n.kind) {
+    // Los dos primeros solo salen con el perfil propio en privado: con uno
+    // público el seguimiento se acepta al insertarlo y no hay nada que pedir
+    // (§4.24). El enum no se renombró, por lo mismo que no se renombró
+    // `contacts`: no se ve y tocarlo cuesta media base de datos.
     case "contact_request":
-      return { antes: "", nombre, despues: " te ha enviado una solicitud de contacto." };
+      return { antes: "", nombre, despues: " te ha pedido seguirte." };
     case "contact_accepted":
-      return { antes: "", nombre, despues: " ha aceptado tu solicitud de contacto." };
+      return { antes: "", nombre, despues: " ha aceptado tu solicitud para seguirle." };
+    // Y este es el caso corriente desde que el perfil nace público: no pide
+    // respuesta, así que va con las interacciones y no con las solicitudes.
+    case "seguidor":
+      return { antes: "", nombre, despues: " ha empezado a seguirte." };
     case "reaction_alta":
     case "reaction_lectura": {
       const titulo = tituloObra(n.work);
