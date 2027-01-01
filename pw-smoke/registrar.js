@@ -29,9 +29,15 @@ async function registrar(page, BASE, { username, email, password }) {
   await page.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
   await page.fill('#email', email);
   await page.fill('#password', password);
+  // El boton se acota AL FORMULARIO DEL CORREO, no a `button[type="submit"]`
+  // a secas, que pilla el primero del DOM. En el preview ese primero es el de
+  // Instagram, que va encima y se lleva la navegacion a business.facebook.com;
+  // en local ni se pinta, porque ahi no esta configurado. O sea que el mismo
+  // helper funcionaba en un sitio y no en el otro, y el fallo no apuntaba a la
+  // causa (01-01-2027).
   await Promise.all([
     page.waitForURL(`${BASE}/`, { timeout: 25000 }),
-    page.click('button[type="submit"]'),
+    page.locator('form:has(#password) button[type="submit"]').click(),
   ]);
   return id;
 }

@@ -1881,14 +1881,45 @@ rama **nombra** «Añadir a pantalla de inicio» para decir que ahí solo crea u
 acceso directo, así que buscar esa frase no distingue nada; lo que no debe
 salir son los **pasos** de Safari («En Safari, toca…»).
 
-**PENDIENTE, Y SIN ESTO EL BLOQUE DE AVISOS NO SALE EN EL PREVIEW**: las
-**cuatro** variables de push —`NEXT_PUBLIC_VAPID_PUBLIC_KEY`,
-`VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` y `PUSH_SECRET`— están **solo en
-Production**. Es el mismo fallo que §2 documenta y que ya mordió el
-30-12-2026 con Instagram: una variable que solo está en Production **no
-existe en Preview**, así que allí `soportaPush()` devuelve false y el modal
-solo ofrece instalar. Se suben con `npx vercel env add <NOMBRE> preview` y
-**hay que redesplegar después**: una variable añadida al panel no entra en un
-despliegue que ya existe.
+**Las cuatro variables de push ya están en Preview** (01-01-2027):
+`NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` y
+`PUSH_SECRET` vivían **solo en Production**, que es el mismo fallo que §2
+documenta y que ya mordió el 30-12-2026 con Instagram: una variable que solo
+está en Production **no existe en Preview**, así que allí `soportaPush()`
+devolvía false y el modal solo ofrecía instalar. Subidas con
+`npx vercel env add <NOMBRE> preview` y, lo que de verdad hace falta,
+**redesplegado después**: una variable añadida al panel no entra en un
+despliegue que ya existe. Comprobado de dos formas: la clave pública viaja en
+el bundle del preview, y `smoke64` exige «Activar notificaciones» dentro del
+modal y pasa allí.
+
+### LANZARLO CONTRA EL PREVIEW DESTAPÓ TRES FALLOS DE LA BATERÍA, Y NINGUNO ERA DEL PRODUCTO
+
+Los tres estaban en verde en local y en rojo fuera, que es la peor clase de
+prueba: la que dice que sí cuando no lo ha comprobado.
+
+- **`registrar.js` pulsaba `button[type="submit"]` a secas**, o sea el primero
+  del DOM. En el preview ese primero es el de **Instagram**, que va encima, y
+  la prueba acababa en `business.facebook.com`. En local ni se pinta, porque
+  ahí no está configurado. Es el helper que comparten los 56 scripts, así que
+  el arreglo —acotarlo al formulario del correo con
+  `form:has(#password) button[type="submit"]`— vale para todos.
+- **`smoke64` tocaba la pantalla con un clic en una coordenada fija**, y esa
+  coordenada cayó encima de «Cuéntamelo con tus palabras»: esa puerta solo se
+  pinta con `ANTHROPIC_API_KEY` puesta (§4.22), que en Preview está y en local
+  no. La prueba navegaba a `/buscar` y medía otra pantalla. Ahora el gesto es
+  **una tecla**, que cuenta igual como interacción y no lleva a ninguna parte.
+- **Y el de verdad: el reloj falso avanza DE GOLPE.** Si `page.clock.runFor`
+  corre antes de que React haya hidratado, el intervalo del contador todavía
+  no existe y esos segundos **se pierden para siempre**, porque el reloj ya no
+  vuelve a moverse solo: el modal no sale nunca. En local colaba por los
+  pelos; contra el preview, que tarda más, fallaba **un caso distinto en cada
+  vuelta**, que es lo que delataba que no era el producto. La señal exacta es
+  el propio intervalo: la prueba envuelve `setInterval` y espera a que alguien
+  pida uno de `LATIDO_MS`. **Sin tocar una línea de `src/`** y sin depender de
+  que la pantalla pinte tal o cual cosa. Vale para cualquier prueba que mezcle
+  `page.clock` con un componente de cliente.
+- De paso, `smoke50` gana el caso de Chrome de iPhone y deja de mirar un texto
+  que no existía (arriba).
 
 - Aplicado a toda la app (biblioteca, buscar, alta, estadísticas, contactos, perfil, cuenta, home).

@@ -55,6 +55,27 @@ const FINGIR_PERMISO = `
   } catch {}
 `;
 
+// EL RELOJ FALSO AVANZA DE GOLPE, y eso destapo un fallo de la prueba que
+// costo tres vueltas (01-01-2027): si `runFor` corre antes de que React haya
+// hidratado, el intervalo del contador todavia no existe y esos segundos se
+// pierden para siempre — el reloj ya no vuelve a moverse solo, asi que el
+// modal no sale nunca. En local colaba por los pelos; contra el preview,
+// que tarda mas, fallaba un caso distinto en cada vuelta.
+//
+// La senal exacta es el propio intervalo: se envuelve `setInterval` y se
+// espera a que alguien pida uno de `LATIDO_MS`. No toca ni una linea de
+// `src/` y no depende de que la pantalla pinte tal o cual cosa.
+const MARCAR_LATIDO = `
+  (() => {
+    const orig = window.setInterval;
+    window.__latido = false;
+    window.setInterval = function (fn, ms, ...resto) {
+      if (ms === 1000) window.__latido = true;
+      return orig.call(this, fn, ms, ...resto);
+    };
+  })();
+`;
+
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
@@ -73,6 +94,10 @@ const FINGIR_PERMISO = `
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.addInitScript(FINGIR_PERMISO);
     await page.clock.install();
+    // Va DESPUES de `clock.install()` a proposito: el reloj falso tambien
+    // sustituye `setInterval`, y los init scripts corren en el orden en que
+    // se registran, asi que este tiene que envolver al suyo y no al reves.
+    await page.addInitScript(MARCAR_LATIDO);
     return { ctx, page };
   }
 
@@ -80,8 +105,19 @@ const FINGIR_PERMISO = `
 
   // Tocar algo y dejar correr el reloj. Son dos cosas y las dos hacen falta:
   // sin la primera el contador ni arranca.
+  //
+  // EL GESTO ES UNA TECLA, NO UN CLIC EN UNA COORDENADA. Un clic a ciegas
+  // cae donde caiga, y el 01-01-2027 cayo encima de «Cuéntamelo con tus
+  // palabras»: esa puerta solo se pinta con `ANTHROPIC_API_KEY` puesta
+  // (§4.22), que en Preview esta y en local no, asi que la MISMA prueba
+  // navegaba a /buscar en un sitio y no en el otro. Una tecla cuenta igual
+  // como interaccion y no lleva a ninguna parte.
+  // Espera a que el contador este en marcha antes de tocar el reloj.
+  const latiendo = (page) => page.waitForFunction(() => window.__latido === true);
+
   async function usarDurante(page, ms) {
-    await page.mouse.click(195, 700);
+    await latiendo(page);
+    await page.keyboard.press('Shift');
     await page.clock.runFor(ms);
     await page.waitForTimeout(400);
   }
@@ -106,6 +142,7 @@ const FINGIR_PERMISO = `
     await page.waitForSelector(`text=Hola, ${U}`);
 
     // Dos minutos de reloj SIN tocar nada.
+    await latiendo(page);
     await page.clock.runFor(120000);
     await page.waitForTimeout(400);
     if (await modal(page).count()) {
