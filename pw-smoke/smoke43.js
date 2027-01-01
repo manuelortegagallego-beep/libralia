@@ -61,22 +61,14 @@ const motivo = `Motivo de prueba ${rand}`;
     await logout();
     await registrar(aliceUser, aliceEmail);
 
-    // Primero se hacen contactos: a un desconocido la app solo deja
-    // "Añadir contacto" — Bloquear y Reportar viven en la rama del perfil
-    // visible. Y además es el caso real: se bloquea a alguien del círculo.
+    // Primero se siguen, que es el caso real: se bloquea a alguien del
+    // circulo. UN PASO desde el 01-01-2027 (CLAUDE.md §4.24): el perfil de
+    // Bob nace publico, asi que el seguimiento se acepta al insertarlo y Bob
+    // no tiene que entrar a aceptar nada. Esperar al boton ya en "Siguiendo"
+    // es esperar al EFECTO y no al reloj, que es lo que aqui hacia falta.
     await page.goto(`${BASE}/perfil/${bobUser}`, { waitUntil: 'networkidle' });
-    await page.click('button:has-text("Añadir contacto")');
-    // Esperar al efecto, no al reloj: sin esto el logout llega antes de que
-    // la solicitud se haya escrito y Bob no tiene nada que aceptar.
-    await page.waitForSelector('text=Solicitud enviada', { timeout: 15000 });
-    await logout();
-    await login(bobEmail);
-    await page.goto(`${BASE}/perfil/${aliceUser}`, { waitUntil: 'networkidle' });
-    await page.waitForSelector('button:has-text("Aceptar")', { timeout: 15000 });
-    await page.click('button:has-text("Aceptar")');
-    await page.waitForSelector('button:has-text("Eliminar contacto")', { timeout: 15000 });
-    await logout();
-    await login(aliceEmail);
+    await page.click('button:has-text("Seguir")');
+    await page.waitForSelector('button:has-text("Siguiendo")', { timeout: 15000 });
 
     // 1. Reportar va primero porque el bloqueo tapa el perfil del bloqueado
     //    (§4.7) y vuelve a ser la tarjeta mínima, donde no hay "Reportar".
@@ -89,7 +81,7 @@ const motivo = `Motivo de prueba ${rand}`;
     await page.waitForSelector('text=Reporte enviado', { timeout: 15000 });
     await page.click('button:has-text("No, gracias")');
     await page.goto(`${BASE}/contactos`, { waitUntil: 'networkidle' });
-    await page.waitForSelector('text=Contactos reportados', { timeout: 10000 });
+    await page.waitForSelector('text=Personas reportadas', { timeout: 10000 });
     const textoCont = await page.locator('body').innerText();
     if (!textoCont.includes(motivo)) {
       throw new Error('La lista de reportados no enseña el motivo');
@@ -121,15 +113,15 @@ const motivo = `Motivo de prueba ${rand}`;
 
     // 3. Pero ahora Contactos lo lista, con su nombre.
     await page.goto(`${BASE}/contactos`, { waitUntil: 'networkidle' });
-    await page.waitForSelector('text=Contactos bloqueados', { timeout: 10000 });
+    await page.waitForSelector('text=Personas bloqueadas', { timeout: 10000 });
     const bloqueadosSec = page
       .locator('div')
-      .filter({ hasText: /^Contactos bloqueados/ })
+      .filter({ hasText: /^Personas bloqueadas/ })
       .last();
     const textoBloq = await bloqueadosSec.innerText();
     if (!textoBloq.includes(bobUser)) {
       throw new Error(
-        `Contactos bloqueados no enseña a ${bobUser}. Dice: ${textoBloq.slice(0, 200)}`
+        `Personas bloqueadas no enseña a ${bobUser}. Dice: ${textoBloq.slice(0, 200)}`
       );
     }
     // 3b. Y NO sale a la vez en "Tus contactos" (19-12-2026). Desde que
@@ -153,7 +145,7 @@ const motivo = `Motivo de prueba ${rand}`;
     // /contactos y volvería al instante, dejándonos leer el DOM de antes.
     // Lo que se espera es que el titular desaparezca.
     await page.click('button:has-text("Desbloquear")');
-    await page.waitForSelector('text=Contactos bloqueados', {
+    await page.waitForSelector('text=Personas bloqueadas', {
       state: 'detached',
       timeout: 15000,
     });
@@ -171,25 +163,29 @@ const motivo = `Motivo de prueba ${rand}`;
     //     desbloquear no lo devolvía, así que la persona desaparecía de
     //     todas partes y había que volver a pedirle contacto y esperar a que
     //     aceptara. Pasó dos veces en la beta.
-    if ((await page.locator('button:has-text("Eliminar contacto")').count()) === 0) {
-      throw new Error('Tras desbloquear, Bob ya no es contacto de Alice');
+    //     Sigue valiendo con el modelo de seguir (01-01-2027): el bloqueo
+    //     esconde el seguimiento en los dos sentidos y desbloquear lo
+    //     devuelve. Lo que se mira es que el boton vuelva a decir
+    //     "Siguiendo" — "Eliminar contacto" ya no existe.
+    if ((await page.locator('button:has-text("Siguiendo")').count()) === 0) {
+      throw new Error('Tras desbloquear, Alice ya no sigue a Bob');
     }
     await page.goto(`${BASE}/contactos`, { waitUntil: 'networkidle' });
     const trasDesbloquear = await page.locator('body').innerText();
     if (!trasDesbloquear.includes(bobUser)) {
-      throw new Error('Tras desbloquear, Bob no vuelve a "Tus contactos"');
+      throw new Error('Tras desbloquear, Bob no vuelve a "Siguiendo"');
     }
-    await shot('43-3b-sigue-siendo-contacto');
+    await shot('43-3b-sigue-siguiendole');
 
     // 6. El reporte sigue en su lista aunque ya no sean contactos: es el
     //    registro de un acto propio y no depende del vínculo.
     await page.goto(`${BASE}/contactos`, { waitUntil: 'networkidle' });
     const alFinal = await page.locator('body').innerText();
     if (!alFinal.includes(motivo)) {
-      throw new Error('El reporte desaparece de la lista al dejar de ser contactos');
+      throw new Error('El reporte desaparece de la lista al dejar de seguirse');
     }
-    if (alFinal.includes('Contactos bloqueados')) {
-      throw new Error('Vuelve a salir "Contactos bloqueados" sin ninguno');
+    if (alFinal.includes('Personas bloqueadas')) {
+      throw new Error('Vuelve a salir "Personas bloqueadas" sin ninguno');
     }
     await shot('43-4-reporte-sigue-sin-ser-contactos');
 

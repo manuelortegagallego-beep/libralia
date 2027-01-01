@@ -69,9 +69,10 @@ const motivo = `Spam insistente ${rand}`;
     if ((await page.locator('button:has-text("Reportar")').count()) === 0) {
       throw new Error('Un desconocido no ofrece "Reportar"');
     }
-    // No debe ofrecer "Eliminar contacto": no lo es.
-    if ((await page.locator('button:has-text("Eliminar contacto")').count()) > 0) {
-      throw new Error('Ofrece "Eliminar contacto" a alguien que no es contacto');
+    // No debe ofrecer "Quitar de mis seguidores": no te sigue. Hasta el
+    // 01-01-2027 esa accion se llamaba "Eliminar contacto" (CLAUDE.md §4.24).
+    if ((await page.locator('button:has-text("Quitar de mis seguidores")').count()) > 0) {
+      throw new Error('Ofrece quitar de seguidores a alguien que no te sigue');
     }
     await shot('44-1-desconocido-con-acciones');
 
@@ -112,25 +113,31 @@ const motivo = `Spam insistente ${rand}`;
     }
     await shot('44-4-reportado-sin-bloquear');
 
-    // ------------------------------------------------------------ contacto
-    // 5. Con Bob sí son contactos: ahí aparece "Eliminar contacto", y el
-    //    rótulo "Contacto" es el título de la sección, no un chip suelto.
-    await page.goto(`${BASE}/perfil/${bobUser}`, { waitUntil: 'networkidle' });
-    await page.click('button:has-text("Añadir contacto")');
-    await page.waitForSelector('text=Solicitud enviada', { timeout: 15000 });
+    // ----------------------------------------------------------- seguidor
+    // 5. "Quitar de mis seguidores" solo sale si el otro TE SIGUE: es lo que
+    //    sustituye a "Eliminar contacto" desde el 01-01-2027 (§4.24), y ya
+    //    no depende de que el vinculo sea mutuo sino de su direccion. Asi
+    //    que lo provoca Bob siguiendo a Alice, no Alice a Bob.
     await logout();
     await login(bobEmail);
     await page.goto(`${BASE}/perfil/${aliceUser}`, { waitUntil: 'networkidle' });
-    await page.click('button:has-text("Aceptar")');
-    await page.waitForSelector('button:has-text("Eliminar contacto")', { timeout: 15000 });
-    await shot('44-5-ficha-de-contacto');
+    await page.click('button:has-text("Seguir")');
+    await page.waitForSelector('button:has-text("Siguiendo")', { timeout: 15000 });
+    await logout();
+    await login(aliceEmail);
+    await page.goto(`${BASE}/perfil/${bobUser}`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('button:has-text("Quitar de mis seguidores")', { timeout: 15000 });
+    await shot('44-5-ficha-de-seguidor');
 
-    // 6. Eliminar pide confirmación y, confirmada, deshace el vínculo.
-    await page.click('button:has-text("Eliminar contacto")');
-    await page.waitForSelector('button:has-text("Sí, eliminar")', { timeout: 10000 });
-    await page.click('button:has-text("Sí, eliminar")');
-    await page.waitForSelector('button:has-text("Añadir contacto")', { timeout: 15000 });
-    await shot('44-6-contacto-eliminado');
+    // 6. Quitar pide confirmacion y, confirmada, deshace el vinculo.
+    await page.click('button:has-text("Quitar de mis seguidores")');
+    await page.waitForSelector('button:has-text("Sí, quitar")', { timeout: 10000 });
+    await page.click('button:has-text("Sí, quitar")');
+    await page.waitForSelector('button:has-text("Quitar de mis seguidores")', {
+      state: 'detached',
+      timeout: 15000,
+    });
+    await shot('44-6-seguidor-quitado');
 
     console.log('OK: confirmaciones en las tres acciones, y se bloquea y reporta a cualquiera.');
     console.log('alice:', aliceUser, '| bob:', bobUser, '| carol:', carolUser);

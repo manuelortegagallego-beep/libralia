@@ -51,10 +51,17 @@ export function ListaPersonas({
   // a la lista que se ha venido a ver.
   buscador = false,
   vacio,
+  volverA,
 }: {
   personas: PersonaVista[];
   buscador?: boolean;
   vacio: string;
+  // A dónde vuelve el botón de seguir o dejar de seguir. Sin esto, dejar de
+  // seguir desde una lista te saca de ella y te deja en el perfil del
+  // último, que es justo lo que §4.23 arregló para las solicitudes y aquí se
+  // había quedado sin pasar. Lo cazó `smoke61`, no el repaso a mano: la
+  // acción funcionaba, la fila desaparecía, pero no donde estabas mirando.
+  volverA?: string;
 }) {
   const contactos = personas;
   const [q, setQ] = useState("");
@@ -123,7 +130,12 @@ export function ListaPersonas({
               {c.vinculo === "mutuo" && (
                 <EnlaceMensaje username={c.username} nombre={c.nombre} />
               )}
-              <BotonSeguir id={c.id} username={c.username} vinculo={c.vinculo} />
+              <BotonSeguir
+                id={c.id}
+                username={c.username}
+                vinculo={c.vinculo}
+                volverA={volverA ?? null}
+              />
             </li>
           ))}
         </ul>

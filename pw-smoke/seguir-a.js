@@ -65,4 +65,22 @@ async function aceptarSeguidor(page, BASE, username, opts = {}) {
   ]);
 }
 
-module.exports = { seguirA, aceptarSeguidor };
+/**
+ * Pone el perfil de quien tenga la sesion en PRIVADO, que es la unica forma
+ * de que un seguimiento quede pendiente y exista una solicitud que atender
+ * (CLAUDE.md §4.24). El radio va oculto (`sr-only`), asi que se pulsa su
+ * etiqueta; `check()` sobre un input invisible no vale.
+ */
+async function perfilPrivado(page, BASE, opts = {}) {
+  const { timeout = 15000 } = opts;
+
+  await page.goto(`${BASE}/perfil?editar=1`, { waitUntil: 'networkidle' });
+  await page
+    .locator('label:has(input[name="profile_visibility"][value="contacts"])')
+    .first()
+    .click();
+  await page.click('button:has-text("Guardar cambios")');
+  await page.waitForSelector('text=Perfil guardado.', { timeout });
+}
+
+module.exports = { seguirA, aceptarSeguidor, perfilPrivado };

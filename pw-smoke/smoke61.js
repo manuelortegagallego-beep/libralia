@@ -1,5 +1,12 @@
-// smoke61: aceptar, rechazar y cancelar una solicitud desde su pestaña
-// (31-12-2026, CLAUDE.md §4.23).
+// smoke61: aceptar, rechazar y cancelar una solicitud (31-12-2026,
+// CLAUDE.md §4.23; portado al modelo de seguir el 01-01-2027, §4.24).
+//
+// AHORA HAY QUE PROVOCAR QUE EXISTA UNA SOLICITUD. Con el perfil publico,
+// que es como nacen, el trigger acepta el seguimiento al insertarlo y no
+// queda nada que atender: B y C se ponen en PRIVADO antes de nada. Y la
+// pestana "Solicitudes" solo se pinta con el perfil propio en privado, asi
+// que las que manda A y siguen pendientes ya no se cancelan desde alli: se
+// cancelan en "Siguiendo", donde salen como "Solicitado".
 //
 // POR QUÉ: hasta hoy esa pestaña no ofrecía NADA. Para aceptar había que
 // entrar en el perfil del otro, y para rechazar o cancelar no había forma
@@ -14,7 +21,7 @@
 require('./marcar-al-salir');
 const { chromium } = require('playwright');
 const { registrar } = require('./registrar');
-const pedirContacto = require('./pedir-contacto');
+const { seguirA, perfilPrivado } = require('./seguir-a');
 
 const BASE = process.env.BASE || 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
@@ -52,21 +59,29 @@ const password = 'ClaveSegura123';
     page.goto(`${BASE}/contactos?tab=solicitudes`, { waitUntil: 'networkidle' });
   const texto = () => page.locator('body').innerText();
 
-  // A manda a B y a C.
+  // B y C se ponen en privado: si no, seguirles se acepta solo y no hay
+  // solicitud que aceptar, rechazar ni cancelar.
   await entrar(B);
+  await perfilPrivado(page, BASE);
   await salir();
   await entrar(C);
+  await perfilPrivado(page, BASE);
   await salir();
-  await entrar(A);
-  await pedirContacto(page, BASE, B);
-  await pedirContacto(page, BASE, C);
 
-  // 1. A cancela la de C desde su pestaña.
-  await solicitudes();
+  // A pide seguir a los dos, y los dos quedan pendientes.
+  await entrar(A);
+  comprobar((await seguirA(page, BASE, B)) === 'pendiente', `seguir a @${B}, privado, queda pendiente`);
+  comprobar((await seguirA(page, BASE, C)) === 'pendiente', `seguir a @${C}, privado, queda pendiente`);
+
+  // 1. A cancela la de C. Va en "Siguiendo", como "Solicitado": con el perfil
+  //    propio en publico la pestana de solicitudes ni se pinta, porque no
+  //    tiene nada que atender.
+  await page.goto(`${BASE}/contactos`, { waitUntil: 'networkidle' });
   await shot('s61-enviadas');
-  comprobar((await texto()).includes(C), `la solicitud a @${C} aparece en Enviadas`);
+  comprobar((await texto()).includes(C), `la solicitud a @${C} sale en Siguiendo`);
+  comprobar((await texto()).includes('Solicitado'), 'y se lee "Solicitado", no "Siguiendo"');
   const filaC = page.locator(`li:has-text("${C}")`);
-  await filaC.locator('button:has-text("Cancelar")').click();
+  await filaC.locator('button:has-text("Solicitado")').click();
   // Que la fila desaparezca ES la aserción, y además es la única señal
   // determinista: `waitForURL(/tab=solicitudes/)` resolvería al instante,
   // porque ya estamos en esa URL (el mismo tropiezo que en smoke60).
@@ -89,19 +104,19 @@ const password = 'ClaveSegura123';
   await shot('s61-rechazada');
   comprobar(rechazada, 'tras rechazar, la solicitud desaparece');
 
-  // 3. Y aceptar crea el contacto de verdad.
+  // 3. Y aceptar crea el seguimiento de verdad: @A pasa a Seguidores de @B.
   await salir();
   await login(A);
-  await pedirContacto(page, BASE, B);
+  await seguirA(page, BASE, B);
   await salir();
   await login(B);
   await solicitudes();
   const pendiente = page.locator(`li:has-text("${A}")`);
   await pendiente.locator('button:has-text("Aceptar")').click();
   await pendiente.waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
-  await page.goto(`${BASE}/contactos`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE}/contactos?tab=seguidores`, { waitUntil: 'networkidle' });
   await shot('s61-aceptada');
-  comprobar((await texto()).includes(A), `@${A} es ya contacto de @${B}`);
+  comprobar((await texto()).includes(A), `@${A} es ya seguidor de @${B}`);
 
   comprobar(errores.length === 0, `sin errores de página (${errores.join(' | ')})`);
   await browser.close();

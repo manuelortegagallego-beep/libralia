@@ -11,7 +11,7 @@
 
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
-const pedirContacto = require('./pedir-contacto');
+const { seguirA } = require('./seguir-a');
 
 const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = process.env.BASE || 'http://localhost:3000';
@@ -48,15 +48,6 @@ const RESPUESTA = `A mi me encanto ${rand}`;
     await page.fill('#password', password);
     await Promise.all([page.waitForURL(BASE + '/'), page.click('button[type="submit"]')]);
   }
-  // Acepta la solicitud que le ha llegado de `de`.
-  async function aceptarDe(de) {
-    await page.goto(`${BASE}/contactos?tab=solicitudes`, { waitUntil: 'networkidle' });
-    await page.click(`a:has-text("${de}")`);
-    await Promise.all([
-      page.waitForSelector('text="Contacto"'),
-      page.click('button:has-text("Aceptar")'),
-    ]);
-  }
   // El evento de Bob en el feed de quien tenga la sesion abierta.
   function tarjeta() {
     return page.locator(`li:has-text("${LIBRO}")`).first();
@@ -83,23 +74,28 @@ const RESPUESTA = `A mi me encanto ${rand}`;
     await page.waitForURL(/\/libros\/[0-9a-f-]+$/);
     await logout();
 
+    // Alice y Carol SIGUEN a Bob. Un paso cada una y sin que Bob haga nada:
+    // su perfil nace publico, asi que el seguimiento se acepta al insertarlo
+    // (CLAUDE.md §4.24). Antes hacian falta dos solicitudes y que Bob entrara
+    // a aceptarlas una por una.
     await registrar(ALICE);
-    await pedirContacto(page, BASE, BOB);
+    await seguirA(page, BASE, BOB);
     await logout();
     await registrar(CAROL);
-    await pedirContacto(page, BASE, BOB);
-    await logout();
-
-    await login(BOB);
-    await aceptarDe(ALICE);
-    await aceptarDe(CAROL);
+    await seguirA(page, BASE, BOB);
     await logout();
 
     // Alice comenta el evento de Bob.
     await login(ALICE);
     await page.goto(`${BASE}/actividad`, { waitUntil: 'networkidle' });
     await tarjeta().waitFor({ timeout: 20000 });
-    await tarjeta().locator('button:has-text("Comentar")').first().click();
+    // NOMBRE EXACTO, no `has-text`. `has-text` casa por SUBSTRING y sin
+    // distinguir mayusculas, asi que "Comentar" casaba tambien el disparador
+    // del modal —la tarjeta entera es un <button> desde el 28-12-2026— porque
+    // el libro de esta prueba se llama "Hilo de comentarios ...": "comentar"
+    // esta dentro de "comentarios". El `.first()` cogia el disparador, se
+    // abria el modal del libro y el textarea no aparecia nunca.
+    await tarjeta().getByRole('button', { name: 'Comentar', exact: true }).click();
     await tarjeta().locator('textarea').first().fill(COMENTARIO);
     await tarjeta().locator('button:has-text("Publicar")').click();
     await page.waitForSelector(`text=${COMENTARIO}`, { timeout: 20000 });
@@ -162,7 +158,11 @@ const RESPUESTA = `A mi me encanto ${rand}`;
     // contactos". El libro entro como pendiente, asi que esta en esa pestana
     // y no en "Mis lecturas", que es la que sale por defecto.
     await page.goto(`${BASE}/biblioteca?estado=pendientes`, { waitUntil: 'networkidle' });
-    await page.click(`a:has-text("${LIBRO}")`);
+    // Biblioteca pasa a rejilla con modal el 28-12-2026 (§12): la tarjeta ya
+    // no es un enlace con el titulo, es un <button> que abre el modal, y la
+    // ficha se alcanza desde dentro. Esta linea buscaba el enlace viejo.
+    await page.click(`button:has-text("${LIBRO}")`);
+    await page.click('a:has-text("Ver ficha completa")');
     await page.waitForURL(/\/libros\/[0-9a-f-]+$/);
     await page.waitForSelector(`text=${COMENTARIO}`, { timeout: 20000 });
     // La fila de UN comentario, no el <li> que lo envuelve con sus

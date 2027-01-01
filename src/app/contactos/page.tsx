@@ -278,6 +278,7 @@ async function Listas({
         <ListaPersonas
           personas={seguidores.map(aVista)}
           vacio="Todavía no te sigue nadie."
+          volverA="/contactos?tab=seguidores"
         />
         <Suspense fallback={null}>
           <BotonInvitar />
@@ -295,6 +296,7 @@ async function Listas({
         personas={siguiendo.map(aVista)}
         buscador
         vacio="Todavía no sigues a nadie."
+        volverA="/contactos"
       />
 
       <Suspense fallback={null}>
