@@ -15,7 +15,7 @@ require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 const anadirDesdeBuscar = require('./anadir-desde-buscar');
 
-const { seguirA } = require('./seguir-a');
+const { seguirA, perfilPrivado } = require('./seguir-a');
 const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = process.env.BASE || 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
@@ -137,11 +137,19 @@ const RUIDO_DE_DESARROLLO = /Failed to execute 'measure' on 'Performance'/;
     if (!sePresenta) throw new Error(`No se presenta: ${texto.slice(0, 400)}`);
     await shot(pa, 's40-02-perfil-con-bio');
 
-    // 10. Pero su biblioteca sigue tapada, y se le puede pedir contacto.
-    const puedePedir = await pa.locator('button:has-text("Añadir contacto")').count();
+    // 10. Con el perfil PRIVADO su biblioteca sigue tapada, y se le puede
+    // seguir. La "tarjeta minima" de §4.17 dejo de ser lo normal el
+    // 01-01-2027: desde la apertura un perfil nace publico y ensena su
+    // biblioteca, asi que esto es ahora lo que se ve de un perfil privado al
+    // que no sigues. Y el boton dejo de llamarse "Añadir contacto" (§4.24).
+    await perfilPrivado(pc, BASE);
+    await pa.reload({ waitUntil: 'networkidle' });
+    await pa.waitForTimeout(2000);
+    texto = await pa.locator('main').first().innerText();
+    const puedePedir = await pa.locator('button:has-text("Seguir")').count();
     const sinBiblioteca =
       !texto.includes('Sus lecturas') && !texto.includes('Los quiere');
-    console.log(`10. su biblioteca sigue tapada y se le puede pedir contacto: ${sinBiblioteca && puedePedir > 0}`);
+    console.log(`10. con el perfil privado su biblioteca sigue tapada y se le puede seguir: ${sinBiblioteca && puedePedir > 0}`);
     if (!sinBiblioteca || puedePedir === 0) {
       throw new Error(`Enseña de más o falta el botón: ${texto.slice(0, 400)}`);
     }

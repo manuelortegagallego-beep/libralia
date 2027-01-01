@@ -48,7 +48,9 @@ const errores = [];
     console.log('   whatsapp:', decodeURIComponent(wa.replace('https://wa.me/?text=', '')));
     if (!enlace.endsWith(`/i/${anfitrionU}`)) throw new Error('El enlace no acaba en /i/{usuario}');
     await shot(anfitrion, 's19-01-modal-invitar');
-    await anfitrion.click('dialog button:has-text("Cerrar")');
+    // El modal de invitar se rehizo el 25-12-2026 con la estetica del banner
+    // (§12) y su boton de cerrar pasa a decir "Ahora no".
+    await anfitrion.click('dialog button:has-text("Ahora no")');
 
     // 2. El amigo abre el enlace sin sesión: debe acabar en el registro con aviso.
     await amigo.goto(enlace, { waitUntil: 'networkidle' });
@@ -57,38 +59,48 @@ const errores = [];
     console.log('   avisa de quién invita:', avisoTexto.includes(`@${anfitrionU} te ha invitado`));
     await shot(amigo, 's19-02-registro-con-invitacion');
 
-    // 3. Se registra: la solicitud debe salir sola.
-    await amigo.fill('#username', amigoU);
-    await amigo.fill('#email', `${amigoU}@gmail.com`);
-    await amigo.fill('#password', 'ClaveSegura123');
-    await Promise.all([
-      amigo.waitForURL(BASE + '/', { timeout: 20000 }),
-      amigo.click('button[type="submit"]'),
-    ]);
-    await amigo.goto(`${BASE}/contactos?tab=solicitudes`, { waitUntil: 'networkidle' });
+    // 3. Se da de alta: el seguimiento debe salir solo.
+    //
+    // NO SE PASA POR EL FORMULARIO DE REGISTRO (§9): mandaria un correo de
+    // verdad. `registrar` crea la cuenta con la clave de servicio y entra por
+    // /login, que es uno de los tres sitios donde se cumple la invitacion
+    // (`cumplirInvitacionPendiente`), asi que la cookie `libbook_invita` que
+    // acaba de dejar /i/{usuario} en ESTE contexto se gasta igual.
+    await registrar(amigo, amigoU);
+    await amigo.goto(`${BASE}/contactos?tab=siguiendo`, { waitUntil: 'networkidle' });
     await amigo.waitForTimeout(1500);
     const delAmigo = await amigo.locator('main').first().innerText();
-    console.log('3. el amigo ve su solicitud enviada:', delAmigo.includes(anfitrionU));
+    const sigue = delAmigo.includes(anfitrionU);
+    console.log('3. el amigo ya sigue a quien le invitó:', sigue);
+    if (!sigue) throw new Error('La invitación no creó el seguimiento');
 
-    // 4. El anfitrión la recibe.
-    await anfitrion.goto(`${BASE}/contactos?tab=solicitudes`, { waitUntil: 'networkidle' });
+    // 4. Y al anfitrión le sale como seguidor, NO como solicitud.
+    //
+    // Desde el 01-01-2027 (§4.24) un perfil nace público, así que el trigger
+    // `private.follows_status` acepta el seguimiento al insertarlo: no hay
+    // nada que atender y la pestaña "Solicitudes" ni siquiera se pinta. Este
+    // paso decía lo contrario y se reescribe, no se silencia.
+    await anfitrion.goto(`${BASE}/contactos?tab=seguidores`, { waitUntil: 'networkidle' });
     await anfitrion.waitForTimeout(1500);
     const delAnfitrion = await anfitrion.locator('main').first().innerText();
-    const recibida =
-      delAnfitrion.includes('Recibidas') && delAnfitrion.includes(amigoU);
-    console.log('4. al anfitrión le llega la solicitud:', recibida);
-    if (!recibida) throw new Error('La solicitud de contacto no ha llegado');
-    await shot(anfitrion, 's19-03-solicitud-recibida');
+    const recibida = delAnfitrion.includes(amigoU);
+    console.log('4. al anfitrión le sale como seguidor:', recibida);
+    if (!recibida) throw new Error('El seguidor no ha llegado');
+    console.log(
+      '   y no se le pide que acepte nada:',
+      (await anfitrion.locator('a[href*="tab=solicitudes"]').count()) === 0
+    );
+    await shot(anfitrion, 's19-03-seguidor-recibido');
 
-    // 5. Alguien que YA tiene sesión pincha el enlace: solicitud directa.
+    // 5. Alguien que YA tiene sesión pincha el enlace: le sigue en el acto.
     await registrar(otro, otroU);
     await otro.goto(enlace, { waitUntil: 'networkidle' });
     await otro.waitForTimeout(2000);
     console.log('5. con sesión, el enlace lleva a:', otro.url().replace(BASE, ''));
-    await otro.goto(`${BASE}/contactos?tab=solicitudes`, { waitUntil: 'networkidle' });
+    await otro.goto(`${BASE}/contactos?tab=siguiendo`, { waitUntil: 'networkidle' });
     await otro.waitForTimeout(1500);
     console.log(
-      '   y deja la solicitud enviada:',
+      '   y le deja siguiéndole:',
       (await otro.locator('main').first().innerText()).includes(anfitrionU)
     );
 
@@ -96,7 +108,7 @@ const errores = [];
     await anfitrion.goto(`${BASE}/actividad`, { waitUntil: 'networkidle' });
     await anfitrion.waitForTimeout(1500);
     console.log(
-      '6. Actividad ofrece invitar (0 contactos):',
+      '6. Actividad ofrece invitar (menos de 10 seguidos):',
       (await anfitrion.locator('button:has-text("Invita a un amigo")').count()) > 0
     );
     await shot(anfitrion, 's19-04-actividad-con-invitar');
@@ -109,10 +121,11 @@ const errores = [];
     await anon.click('a:has-text("¿Has olvidado la contraseña?")');
     await anon.waitForURL(`${BASE}/recuperar`, { timeout: 15000 });
     await shot(anon, 's19-05-recuperar');
-    // NO se envía el formulario: mandaría un correo de verdad por el
-    // remitente compartido de Supabase, y ya nos han avisado por abusar de
-    // esa cuota (14-12-2026). Se comprueba que la pantalla está y que el
-    // campo acepta el email; el envío se prueba a mano cuando haga falta.
+    // NO se envía el formulario: desde el 22-12-2026 hay SMTP propio (§9) y
+    // ese correo SALE DE VERDAD, a una dirección @gmail.com inventada que
+    // rebota contra la reputación del dominio del titular. Se comprueba que
+    // la pantalla está y que el campo acepta el email; el envío se prueba a
+    // mano cuando haga falta.
     await anon.fill('#email', `${anfitrionU}@gmail.com`);
     console.log('   el formulario acepta el email, no se envía (no gastar cuota de correo)');
 
