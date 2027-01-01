@@ -22,7 +22,11 @@ import type { PerfilSesion } from "@/lib/perfil-sesion";
 // aquí, dentro de un Suspense, enseñando mientras tanto el círculo vacío, que
 // mide exactamente lo mismo para que nada salte de sitio.
 
-const Contexto = createContext<Promise<PerfilSesion | null> | null>(null);
+// Se exporta porque hay un segundo consumidor desde el 01-01-2027: el modal
+// de "Lleva Libbook contigo", que solo se ofrece con sesión. Consumir esta
+// misma promesa es lo que hace que saberlo no cueste ningún viaje.
+export const ContextoPerfil = createContext<Promise<PerfilSesion | null> | null>(null);
+const Contexto = ContextoPerfil;
 
 export function ProveedorCara({
   perfil,

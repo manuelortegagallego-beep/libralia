@@ -27,6 +27,10 @@ const password = 'ClaveSegura123';
 // si mismo en ese mismo iPhone: el segundo no lleva el token "Safari/".
 const UA_IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+// Chrome de iPhone: navegador de verdad, pero sobre WebKit y sin instalar.
+const UA_IPHONE_CHROME =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 ' +
+  '(KHTML, like Gecko) CriOS/126.0.6478.54 Mobile/15E148 Safari/604.1';
 const UA_DENTRO =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
 
@@ -41,6 +45,16 @@ const UA_DENTRO =
       viewport: { width: 390, height: 844 },
       ...(userAgent ? { userAgent } : {}),
       storageState: guardado,
+    });
+    // El banner de la apertura (CLAUDE.md §4.24) va PRIMERO y los otros dos
+    // le ceden el paso, así que mientras esa noticia siga sin leer no se pinta
+    // ni el de instalar ni el de invitar. Aquí se da por leída antes de la
+    // primera carga para que cada caso mida el navegador, que es lo suyo, y no
+    // un aviso que no va de esto.
+    await ctx.addInitScript(() => {
+      try {
+        window.localStorage.setItem('libbook_apertura_visto', '1');
+      } catch {}
     });
     const page = await ctx.newPage();
     page.setDefaultTimeout(60000);
@@ -84,7 +98,11 @@ const UA_DENTRO =
     await page.waitForTimeout(1500);
     await shot(page, '50-1-recien-registrado-sin-banner');
 
-    if (await page.locator('text=Instala Libbook').count()) {
+    // El banner se titula «Tenla a mano» desde que se rehizo con
+    // `BannerPromo` (25-12-2026). Esta prueba buscaba «Instala Libbook», que
+    // es el texto del BOTÓN, y por eso no encontraba nada: se corrige aquí,
+    // no se silencia. El boton se sigue comprobando aparte, mas abajo.
+    if (await page.locator('text=Tenla a mano').count()) {
       throw new Error('El banner sale a quien acaba de registrarse y no tiene nada');
     }
 
@@ -112,7 +130,7 @@ const UA_DENTRO =
     await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector(`text=Hola, ${U}`);
     await ofrecer(page);
-    await page.waitForSelector('text=Instala Libbook');
+    await page.waitForSelector('text=Tenla a mano');
     await page.waitForSelector('button:has-text("Instalar")');
     await shot(page, '50-2-banner-con-boton');
 
@@ -125,14 +143,14 @@ const UA_DENTRO =
     await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector(`text=Hola, ${U}`);
     await ofrecer(page);
-    await page.waitForSelector('text=Instala Libbook');
+    await page.waitForSelector('text=Tenla a mano');
     await page.click('button[aria-label="Ahora no"]');
-    await page.waitForSelector('text=Instala Libbook', { state: 'detached' });
+    await page.waitForSelector('text=Tenla a mano', { state: 'detached' });
     await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector(`text=Hola, ${U}`);
     await ofrecer(page);
     await page.waitForTimeout(1500);
-    if (await page.locator('text=Instala Libbook').count()) {
+    if (await page.locator('text=Tenla a mano').count()) {
       throw new Error('El banner vuelve despues de descartarlo');
     }
 
@@ -155,6 +173,25 @@ const UA_DENTRO =
     }
     await shot(page, '50-4-iphone-instrucciones');
     await iphone.ctx.close();
+
+    // --- 3 bis. Chrome de iPhone: a Safari, no a Compartir -----------------
+    // Ahi «Añadir a pantalla de inicio» crea un marcador, no la app, y las
+    // push no llegan nunca (CLAUDE.md §12). El banner tiene que decir eso y
+    // NO los pasos de Safari, que es lo que decía hasta el 01-01-2027.
+    const iphoneOtro = await abrir(UA_IPHONE_CHROME);
+    page = iphoneOtro.page;
+    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+    await olvidarDescarte(page);
+    await page.waitForSelector('text=Ábrelo en Safari');
+    await page.waitForSelector('button:has-text("Copiar enlace")');
+    // Ojo: el texto de esta rama NOMBRA «Añadir a pantalla de inicio» para
+    // decir que ahi solo crea un acceso directo, asi que buscar esa frase no
+    // distingue nada. Lo que no debe salir son los PASOS de Safari.
+    if (await page.locator('text=En Safari, toca').count()) {
+      throw new Error('En Chrome de iPhone se ofrecen los pasos de Safari, que ahi crean un marcador');
+    }
+    await shot(page, '50-4b-iphone-chrome');
+    await iphoneOtro.ctx.close();
 
     // --- 4. dentro de otra app: la salida, no un boton inutil --------------
     const dentro = await abrir(UA_DENTRO);

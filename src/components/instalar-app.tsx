@@ -26,9 +26,17 @@ import { useBannerAperturaVisible } from "@/components/banner-apertura";
 //               único caso en que se instala de un toque, y para que ocurra
 //               hace falta el service worker de `public/sw.js`: ver su
 //               cabecera, que explica por qué existe y por qué no cachea nada.
-//  · `ios`      Safari de iPhone o iPad. **No existe ninguna API**: ni la de
-//               Chrome ni ninguna otra, en ninguna versión. Lo único que se
+//  · `ios`      **Safari** de iPhone o iPad. **No existe ninguna API**: ni la
+//               de Chrome ni ninguna otra, en ninguna versión. Lo único que se
 //               puede hacer es decir dónde está el botón de Compartir.
+//  · `ios-otro` Chrome, Firefox o Edge **en iOS** (01-01-2027). Hasta hoy
+//               caían en `ios` y se les decía «toca Compartir y Añadir a
+//               pantalla de inicio», y eso es un consejo equivocado: ahí ese
+//               gesto crea **un marcador, no la app**, así que no abre a
+//               pantalla completa y —lo que importa— **las push no llegan
+//               nunca**, porque WebKit solo expone la Push API a una web app
+//               añadida desde Safari. A estos hay que decirles que abran el
+//               enlace en Safari.
 //  · `dentro`   El navegador que va dentro de otra app (WhatsApp, Instagram…).
 //               Ahí no se puede instalar nada, y es justo donde aterriza quien
 //               llega por una invitación. Por eso no se le enseña un botón que
@@ -49,7 +57,7 @@ type EventoInstalar = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-type Situacion = "cargando" | "instalada" | "ios" | "dentro" | "menu";
+type Situacion = "cargando" | "instalada" | "ios" | "ios-otro" | "dentro" | "menu";
 
 type Estado = {
   evento: EventoInstalar | null;
@@ -154,10 +162,13 @@ function situacionDelNavegador(): Situacion {
     (/Macintosh/.test(ua) && navegador.maxTouchPoints > 1);
 
   if (esIOS) {
-    // Dentro de otra app, WebKit no pone el token "Safari/". Los navegadores
-    // de verdad sí, o se identifican ellos (Chrome, Firefox, Edge de iOS).
-    const propio = /Safari\//.test(ua) || /CriOS|FxiOS|EdgiOS/.test(ua);
-    return propio ? "ios" : "dentro";
+    // Chrome, Firefox, Edge y Opera de iOS se identifican ellos mismos. Son
+    // navegadores de verdad —no un WebView incrustado— pero NO pueden
+    // instalar la app: el «Añadir a pantalla de inicio» de ahí crea un
+    // marcador. Van a su propia rama para poder decirles la verdad.
+    if (/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua)) return "ios-otro";
+    // Dentro de otra app, WebKit no pone el token "Safari/".
+    return /Safari\//.test(ua) ? "ios" : "dentro";
   }
 
   // Android: el WebView incrustado en otra app lleva "; wv" en su UA. Las
@@ -221,7 +232,11 @@ function decidir({ evento, instalada, situacion, oculto }: Estado) {
   // En Inicio solo se asoma cuando hay algo accionable que decir. En un
   // escritorio sin evento no sale: ahí la entrada está en Mi cuenta y no
   // merece robarle sitio a la portada.
-  const vale = puedeDeUnToque || estado === "ios" || estado === "dentro";
+  const vale =
+    puedeDeUnToque ||
+    estado === "ios" ||
+    estado === "ios-otro" ||
+    estado === "dentro";
 
   return {
     estado,
@@ -238,6 +253,33 @@ function decidir({ evento, instalada, situacion, oculto }: Estado) {
  */
 export function useBannerInstalarVisible(): boolean {
   return decidir(useSyncExternalStore(suscribir, leer, leerEnElServidor)).saleEnInicio;
+}
+
+/**
+ * Lo que el modal de "Lleva Libbook contigo" necesita saber y hacer
+ * (01-01-2027), para no duplicar ni la detección de plataforma ni el manejo
+ * del evento de Chrome. Es el MISMO store de módulo que usa el banner, así
+ * que instalar desde cualquiera de los dos actualiza a los dos.
+ *
+ * `instalar()` devuelve si el usuario aceptó, que el banner no necesitaba
+ * —allí basta con ocultarse— pero el modal sí: al aceptar tiene que pasar a
+ * ofrecer los avisos, que es el paso siguiente.
+ */
+export function useInstalacion() {
+  const estado = useSyncExternalStore(suscribir, leer, leerEnElServidor);
+  const { estado: situacion, puedeDeUnToque } = decidir(estado);
+
+  async function instalar(): Promise<boolean> {
+    const evento = estado.evento;
+    if (!evento) return false;
+    await evento.prompt();
+    const { outcome } = await evento.userChoice;
+    // El evento solo sirve una vez; Chrome mandará otro si hace falta.
+    cambiar({ evento: null });
+    return outcome === "accepted";
+  }
+
+  return { situacion, puedeDeUnToque, instalar };
 }
 
 /**
@@ -339,6 +381,24 @@ export function InstalarApp({ modo }: { modo: "banner" | "ajustes" }) {
         </Texto>
       )}
 
+      {estado === "ios-otro" && (
+        <>
+          <Texto banner={esBanner}>
+            En este navegador, «Añadir a pantalla de inicio» solo crea un
+            acceso directo. Para tenerla como una app —y que puedan llegarte
+            los avisos— copia el enlace y ábrelo en Safari.
+          </Texto>
+          <button
+            type="button"
+            onClick={copiarEnlace}
+            className={`${PULSABLE} ${claseSecundario} self-start`}
+          >
+            <IconoCopiar className="h-[14px] w-[14px]" />
+            {copiado ? "Enlace copiado" : "Copiar enlace"}
+          </button>
+        </>
+      )}
+
       {estado === "dentro" && (
         <>
           <Texto banner={esBanner}>
@@ -376,7 +436,13 @@ export function InstalarApp({ modo }: { modo: "banner" | "ajustes" }) {
 
   return (
     <BannerPromo
-      titulo={estado === "dentro" ? "Ábrelo en tu navegador" : "Tenla a mano"}
+      titulo={
+        estado === "dentro"
+          ? "Ábrelo en tu navegador"
+          : estado === "ios-otro"
+            ? "Ábrelo en Safari"
+            : "Tenla a mano"
+      }
       imagen={{ src: "/img/banner-instalar.webp", alt: "", ancho: 720, alto: 604 }}
       icono={<IconoInstalar className="h-[15px] w-[15px]" />}
       onDescartar={descartar}

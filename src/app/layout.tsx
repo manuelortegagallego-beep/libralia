@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ProveedorCara } from "@/components/cara-perfil";
 import { SoporteInstalacion } from "@/components/instalar-app";
+import { ModalLlevatelo } from "@/components/modal-llevatelo";
 import { perfilDeLaSesion } from "@/lib/perfil-sesion";
 import "./globals.css";
 
@@ -83,7 +84,21 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <ProveedorCara perfil={perfil}>{children}</ProveedorCara>
+        <ProveedorCara perfil={perfil}>
+          {children}
+          {/* "Lleva Libbook contigo" (01-01-2027). Va en el layout raíz y no
+              en una pantalla porque el contador es de interacción y tiene que
+              sobrevivir a navegar por la app: Next solo repinta el segmento
+              que cambia, así que montarlo aquí es lo que hace que no se
+              reinicie en cada <Link>.
+
+              Y va DENTRO del proveedor, no al lado: solo se pinta con sesión,
+              y eso lo decide leyendo la misma promesa del perfil que ya está
+              arriba — cero viajes nuevos, pero fuera del proveedor el
+              contexto sería `null` y el modal no saldría nunca, sin que `tsc`
+              dijera nada. */}
+          <ModalLlevatelo />
+        </ProveedorCara>
         {/* No pinta nada: escucha el evento de instalación de Chrome y
             registra el service worker. Va aquí porque ese evento puede saltar
             en cualquier pantalla, y si solo lo escuchara el banner de Inicio

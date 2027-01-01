@@ -1751,7 +1751,7 @@ Consecuencias de entonces, ya resueltas:
       - **Al cambiar las plantillas hay que volver a pegarlas a mano en el panel** (`supabase config push` sigue prohibido). Mientras no se peguen, los correos siguen saliendo con el enlace viejo — que funciona, porque el callback sigue entero.
 - **Invitar a un amigo** (14-12-2026): el enlace es `/i/{usuario}`, no un código opaco — así no hace falta ni columna nueva, ni una función que se salte el RLS de `profiles`, ni su prueba pgTAP. `src/app/i/[username]/route.ts` valida el nombre con la regex de siempre y **no comprueba si existe** (evitar enumeración): con sesión manda la solicitud y va a `/perfil/{usuario}`; sin ella guarda la cookie `libbook_invita` (7 días, httpOnly) y redirige a `/registro?invita={usuario}`, que enseña "@x te ha invitado…". Al terminar el registro o el login, `cumplirInvitacionPendiente()` (`src/lib/invitacion-servidor.ts`) inserta en `contacts` con `requester_id = auth.uid()`: **la solicitud va del recién llegado al dueño del enlace**, que es lo único que permite la política `contacts_insert` sin tocar privacidad. El botón vive en Perfil → Contactos y en Actividad, y en Actividad **desaparece al llegar a 10 contactos aceptados**. El modal (`src/components/invitar-amigo.tsx`) ofrece WhatsApp (`wa.me/?text=`) y copiar, con el enlace siempre a la vista por si falla el portapapeles. Las URL se construyen con el origen real de la petición (`src/lib/origen.ts`), que desde el 20-12-2026 ya puede fijarse con `NEXT_PUBLIC_SITE_URL` en Vercel ahora que hay dominio.
 - **Se instala en la pantalla de inicio** (14-12-2026): `src/app/manifest.ts` (que Next sirve en `/manifest.webmanifest`), los iconos en `public/icons/` y `appleWebApp` + `themeColor` en el layout. El valor no es técnico: la fase 2 mide retención a 1 semana y a 1 mes (§8), y un enlace que llegó por WhatsApp se pierde en el historial mientras que un icono se vuelve a tocar. Fondo de arranque en el melocotón de la marca (`#FDEFE2`, el mismo de los iconos, para que el icono no se recorte sobre otro color) y barra de estado en blanco, que es el fondo de casi todas las pantallas. El icono de iOS va aparte porque **no admite transparencia**: la rellenaría de negro. El `maskable` lleva el libro dentro del 80 % central, que es lo que Android puede recortar a círculo. Los iconos se generan desde `public/img/logo-libro.png` con `pw-smoke/hacer-iconos.js`, que usa Playwright (ya instalado para las pruebas) en vez de añadir una librería de imagen al proyecto.
-  - **Y ahora se ofrece, que no es lo mismo que que se pueda** (18-12-2026, `src/components/instalar-app.tsx`). El manifest estaba desde el 14-12 y la gente de la beta seguía entrando por el enlace: nadie busca "instalar" en el menú de su navegador. Hay **cuatro situaciones y cada una necesita otra cosa**, así que no vale un botón único.
+  - **Y ahora se ofrece, que no es lo mismo que que se pueda** (18-12-2026, `src/components/instalar-app.tsx`). El manifest estaba desde el 14-12 y la gente de la beta seguía entrando por el enlace: nadie busca "instalar" en el menú de su navegador. Hay **cinco situaciones y cada una necesita otra cosa** (cuatro hasta el 01-01-2027, cuando se separó Chrome de iPhone de Safari: ver abajo), así que no vale un botón único.
     - `prompt` — Chrome/Edge/Android han disparado `beforeinstallprompt`. Es el **único** caso en que se instala de un toque.
     - `ios` — Safari de iPhone o iPad: **no existe ninguna API**, en ninguna versión, ni la de Chrome ni otra. Lo único que se puede hacer es decir dónde está el botón de Compartir.
     - `dentro` — el navegador que va dentro de otra app (WhatsApp, Instagram…). Ahí no se puede instalar nada, y **es justo donde aterriza quien llega por una invitación** (§12, "Invitar a un amigo"), que es el caso que más importa. En vez de un botón que no haría nada se ofrece la salida: copiar el enlace y abrirlo en el navegador de verdad. Se reconoce por la UA — `; wv)` en Android; en iOS, la **ausencia** del token `Safari/`, que es lo que distingue un WKWebView incrustado de Safari.
@@ -1766,4 +1766,129 @@ Consecuencias de entonces, ya resueltas:
     - Se descarta con "Ahora no" y no vuelve en 30 días (`localStorage`). La **entrada permanente** está en Perfil → Mi cuenta y no se descarta nunca, que es donde se va a buscarla a propósito y el único sitio útil en iPhone.
     - **Justo debajo, en Mi cuenta, va el interruptor de los avisos push** (§4.15, 21-12-2026), y ese orden no es casual: en iPhone no llega ninguna push si antes no se ha instalado la app, así que ofrecer primero lo segundo sería ofrecer algo que no funcionaría. No lleva banner en ninguna pantalla: a diferencia de instalar, esto no hay que vendérselo a nadie, y una petición de permiso con la que se tropieza se contesta que no sin leer — y un "no" no se deshace desde la web.
   - Lo vigila `smoke50`, que recorre las cuatro situaciones cambiando la UA del contexto y, como Chromium bajo automatización no dispara `beforeinstallprompt`, lanza uno sintético: lo que se prueba así es nuestro oyente y nuestro botón, que es lo único nuestro que hay en ese camino.
+### «Lleva Libbook contigo»: el modal de instalar y activar avisos (01-01-2027)
+
+`src/components/modal-llevatelo.tsx` + `src/lib/llevatelo.ts`. Ofrece las dos
+cosas juntas —añadir la app a la pantalla de inicio y activar los avisos— a
+los ~75 segundos de **uso real**.
+
+- **POR QUÉ UN MODAL**, cuando §12 dice que un banner se lee de paso y un modal
+  se interpone. Porque lo que ofrece **son dos acciones de un toque**, que es
+  justo para lo que §12 reserva los modales; y porque el banner de instalar
+  lleva desde el 18-12-2026 en Inicio sin que la beta lo use: se lee de paso,
+  sí, y también se ignora de paso. El de avisos ni siquiera tiene banner —vive
+  en Mi cuenta y hay que ir a buscarlo a propósito (§4.15)—.
+- **NO DUPLICA NADA, y eso es la mitad del trabajo.** La detección de
+  plataforma y el evento de Chrome salen de `useInstalacion`, que es **el
+  mismo store de módulo** que usa el banner; los avisos, de `push-cliente.ts`
+  tal cual. Este fichero decide **qué** se ofrece y **cuándo**, nunca cómo se
+  hace ninguna de las dos. Cero dependencias, cero endpoints y cero variables
+  de entorno nuevos: el backend de push estaba entero desde el 21-12-2026.
+- **EL CONTADOR ES DE INTERACCIÓN, NO DE RELOJ**, y por eso vive en
+  `llevatelo.ts` y no en un `setTimeout`. Un temporizador a secas dispara
+  igual en una pestaña que alguien abrió y olvidó, que es justo a quien no hay
+  que interrumpir. Tres condiciones, y las tres hacen falta: que haya tocado
+  algo (`pointerdown`, `keydown` o `scroll`), que la pestaña esté **visible**
+  —se para al cambiar de app y sigue donde estaba al volver— y que **no haya
+  ningún `<dialog open>`**. Esto último no es teórico: Libbook tiene tres, y
+  uno es el de compartir un libro; un segundo modal encima del que la persona
+  acaba de abrir sería exactamente «interrumpir una acción importante». Si lo
+  hay, el turno **no se pierde: se retrasa**.
+- **VA EN EL LAYOUT RAÍZ, Y DENTRO DE `ProveedorCara`.** En el layout porque
+  Next solo repinta el segmento que cambia, así que es lo único que hace que
+  el contador sobreviva a navegar por la app (§12, el mismo motivo que la
+  cara). Y **dentro** del proveedor porque lee la promesa del perfil para
+  saber si hay sesión: fuera, el contexto sería `null`, el modal no saldría
+  nunca **y `tsc` no diría nada**. Se escribió fuera al primer intento.
+- **SOLO CON SESIÓN**, y es una decisión: desde el 01-01-2027 la ficha de un
+  libro y un perfil público se abren **sin cuenta** (§4.24), y ahí el modal
+  competiría con «Crear cuenta», que es lo que esas pantallas quieren.
+  Coherente además con que el banner de instalar espere a que haya algo
+  dentro: instalar un icono que abre una app vacía no retiene a nadie.
+- **SE ENCOGE A LO QUE FALTA.** Quien ya la tiene instalada no vuelve a ver
+  ese bloque; quien ya tiene los avisos, tampoco el suyo; con las dos hechas
+  **no sale**. Y nada de eso se persiste: el estado se relee del navegador en
+  cada visita, porque es el único que no miente — una marca guardada seguiría
+  diciendo «hecho» después de desinstalar la app o revocar el permiso desde
+  los ajustes del sistema.
+- **Catorce días al descartar** (`libbook_llevatelo_oculto`), y **una vez por
+  pestaña** (`libbook_llevatelo_visto`, en `sessionStorage`, que muere con
+  ella). Son **tres cadencias distintas** contando los banners —30 días el de
+  instalar y el de invitar, para siempre el de la apertura— y queda dicho: un
+  modal molesta más que un banner, así que vuelve antes.
+- **El clic fuera NO cierra**, a propósito: un `<dialog>` nativo no lo hace
+  por su cuenta y **ninguno de los tres de Libbook lo añade**. Hacerlo solo
+  aquí sería que el mismo gesto hiciera cosas distintas según el modal.
+  Cierran la ×, «Ahora no, gracias» y **Escape**, que el `<dialog>` entrega
+  como `cancel`. Los tres cuentan como «ahora no».
+- **El `m-auto` y el cierre al desmontar**, las dos trampas ya pagadas (§12):
+  Preflight de Tailwind pone `margin: 0` a todo y mata el centrado del
+  navegador, y un `<dialog>` que se va abierto deja la pantalla siguiente
+  inerte. `smoke64` mide el centrado **en los dos ejes**, que es donde falló
+  el de compartir el 27-12-2026.
+- **EL TEXTO NO PROMETE LO QUE NO LLEGA.** El diseño de referencia decía
+  «Recibe avisos de nuevos seguidores y actividad de tu comunidad», y eso es
+  falso dos veces: las push son de **cuatro cosas y solo cuatro** (§4.15)
+  —mensaje, comentario en un alta, comentario en una lectura y quien pida
+  seguirte—, y desde la apertura (§4.24) seguir a alguien con perfil público
+  **ni siquiera genera solicitud**, así que un seguidor nuevo es justo el caso
+  que más ocurre y **no suena**. Las reacciones y «se ha apuntado tu libro»
+  tampoco: se encuentran al abrir, por decisión expresa. El **caso 142** de la
+  suite salta si alguien amplía esa lista. El modal dice lo que es verdad, y
+  `smoke64` falla si alguien vuelve a escribir «nuevos seguidores».
+
+### El fallo que esto destapó: Chrome de iPhone no instala nada (01-01-2027)
+
+`situacionDelNavegador` metía Chrome, Firefox y Edge de iOS en la misma rama
+que Safari (`/CriOS|FxiOS|EdgiOS/` contaba como «navegador propio»), así que
+les decía **«toca Compartir y elige Añadir a pantalla de inicio»**. En esos
+navegadores ese gesto crea **un marcador, no la app**: no abre a pantalla
+completa y —lo que de verdad importa— **las push no llegan nunca**, porque
+WebKit solo expone la Push API a una web app añadida **desde Safari**.
+
+- Son **cinco situaciones** ahora, no cuatro: se añade **`ios-otro`**, que
+  recibe «abre este mismo enlace en Safari» y el botón de copiar. El banner de
+  Inicio lo hereda solo, porque comparte la función.
+- **EN IOS LOS AVISOS NO SE OFRECEN HASTA TENER LA APP PUESTA**, y eso se
+  comprueba **en el modal** aunque hoy sea redundante: `soportaPush()` ya
+  devuelve false ahí, pero eso es depender de un detalle del navegador ajeno.
+  Si Apple expusiera mañana `PushManager` fuera de standalone se ofrecería un
+  botón que no puede funcionar. La regla se escribe donde se decide.
+- Lo vigilan los casos 5 y 6 de `smoke64`.
+
+### Verificación, y lo que falta para que esto funcione de verdad
+
+`smoke64` cubre siete casos: que no sale sin tocar nada aunque pasen dos
+minutos, que sale a los ~75 s, el centrado en los dos ejes, que «Ahora no»
+deja la marca y no vuelve, que **espera a que se cierre otro `<dialog>`**, y
+las tres plataformas de iOS. El tiempo se mueve con `page.clock`, no
+esperando: son siete casos a 75 s. El permiso se **finge** a `default` con
+`addInitScript`, porque Chromium bajo automatización lo deja en `denied` y no
+hay forma de concederlo (§4.15); y `beforeinstallprompt` tampoco lo dispara,
+así que se lanza uno sintético, como en `smoke50`.
+
+**Y `smoke50`, que es el del banner, estaba roto desde antes y nadie lo
+sabía.** Buscaba el texto «Instala Libbook», que es el del **botón**, no el
+del banner: se titula **«Tenla a mano»** desde que se rehízo con `BannerPromo`
+el 25-12-2026, y desde entonces la prueba no encontraba nada y nadie la lanzó.
+Se corrige, no se silencia. Le faltaban además dos cosas que este cambio hace
+evidentes: **dar por leído el banner de la apertura** (§4.24) antes de la
+primera carga —va primero y los otros dos le ceden el paso, así que mientras
+esa noticia siga sin leer no se pinta ni el de instalar ni el de invitar, y
+cada caso medía ese aviso en vez del navegador—, y un **quinto caso para
+Chrome de iPhone**, que es la rama nueva. Ojo al escribirlo: el texto de esa
+rama **nombra** «Añadir a pantalla de inicio» para decir que ahí solo crea un
+acceso directo, así que buscar esa frase no distingue nada; lo que no debe
+salir son los **pasos** de Safari («En Safari, toca…»).
+
+**PENDIENTE, Y SIN ESTO EL BLOQUE DE AVISOS NO SALE EN EL PREVIEW**: las
+**cuatro** variables de push —`NEXT_PUBLIC_VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` y `PUSH_SECRET`— están **solo en
+Production**. Es el mismo fallo que §2 documenta y que ya mordió el
+30-12-2026 con Instagram: una variable que solo está en Production **no
+existe en Preview**, así que allí `soportaPush()` devuelve false y el modal
+solo ofrece instalar. Se suben con `npx vercel env add <NOMBRE> preview` y
+**hay que redesplegar después**: una variable añadida al panel no entra en un
+despliegue que ya existe.
+
 - Aplicado a toda la app (biblioteca, buscar, alta, estadísticas, contactos, perfil, cuenta, home).

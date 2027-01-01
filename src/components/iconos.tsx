@@ -465,3 +465,50 @@ export function IconoMicrofono({ className = "h-4 w-4" }: Props) {
     </svg>
   );
 }
+
+// Un móvil a secas, para el bloque de "acceso directo" del modal de llevarse
+// Libbook (01-01-2027). NO vale `IconoInstalar`, que es un móvil con una
+// flecha entrando: ese dibuja **el gesto** de instalar y se usa en el botón;
+// este dibuja **el aparato**, que es de lo que habla ese bloque. Ponerlos
+// iguales haría que el icono del bloque y el del botón de debajo se leyeran
+// como lo mismo.
+export function IconoMovil({ className = "h-4 w-4" }: Props) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+      <path d="M10.5 5.5h3" />
+      <path d="M11 18.5h2" />
+    </svg>
+  );
+}
+
+// Campana sonando: la campana con dos arcos a los lados. Los arcos son lo que
+// la distingue de una campana quieta, que se lee como "silencio" o como un
+// contador de avisos; aquí se habla de que suene.
+export function IconoCampana({ className = "h-4 w-4" }: Props) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M7 9a5 5 0 0 1 10 0c0 4 1.5 5.5 1.5 5.5h-13S7 13 7 9Z" />
+      <path d="M10.3 18a1.9 1.9 0 0 0 3.4 0" />
+      <path d="M3.5 7.5A6.5 6.5 0 0 1 5.8 3.4M20.5 7.5a6.5 6.5 0 0 0-2.3-4.1" />
+    </svg>
+  );
+}
