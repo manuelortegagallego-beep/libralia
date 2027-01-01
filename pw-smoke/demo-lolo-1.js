@@ -10,7 +10,7 @@
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 
-const { registrar } = require('./registrar');
+const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = process.env.BASE || 'https://libralia-1cdffmjqk-libralia1.vercel.app';
 const DESTINO = 'loloortega';
 
@@ -39,7 +39,7 @@ const errores = [];
     return p;
   };
   const registrar = async (page, quien) => {
-    await registrar(page, BASE, { username: quien.usuario, email: `${quien.usuario}@gmail.com`, password: CLAVE });
+    await altaDeCuenta(page, BASE, { username: quien.usuario, email: `${quien.usuario}@gmail.com`, password: CLAVE });
   };
   // Nombre visible y bio, para que la tarjeta de presentación tenga algo que
   // enseñar: es justo lo que se quiere ver en el perfil de un desconocido.

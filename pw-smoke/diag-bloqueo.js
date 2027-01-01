@@ -11,7 +11,7 @@ require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 const pedirContacto = require('./pedir-contacto');
 
-const { registrar } = require('./registrar');
+const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = process.env.BASE || 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
 const rand = () => Math.random().toString(36).slice(2, 7);
@@ -20,7 +20,7 @@ const B = `blob_${rand()}`;
 
 const registrar = async (ctx, usuario) => {
   const p = await ctx.newPage();
-  await registrar(p, BASE, { username: usuario, email: `${usuario}@gmail.com`, password: 'ClaveSegura123' });
+  await altaDeCuenta(p, BASE, { username: usuario, email: `${usuario}@gmail.com`, password: 'ClaveSegura123' });
   return p;
 };
 

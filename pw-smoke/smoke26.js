@@ -5,7 +5,7 @@ require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 const fs = require('fs');
 
-const { registrar } = require('./registrar');
+const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
 const FOTO = `${DIR}/foto-prueba.png`;
@@ -74,7 +74,7 @@ function hacerPng(ruta) {
     shots.push(r);
   };
   const registrar = async (page, u) => {
-    await registrar(page, BASE, { username: u, email: `${u}@gmail.com`, password: 'ClaveSegura123' });
+    await altaDeCuenta(page, BASE, { username: u, email: `${u}@gmail.com`, password: 'ClaveSegura123' });
   };
   // Cuántas imágenes del bucket de avatares se están pintando.
   const caras = (page) =>
@@ -120,12 +120,18 @@ function hacerPng(ruta) {
       throw new Error(`No se ha recortado a 256x256: ${medidas.w}x${medidas.h}`);
     }
 
-    // 6. Una desconocida no la ve (el perfil nace en "contactos").
+    // 6. Una desconocida SI la ve, desde el 31-12-2026 (CLAUDE.md §4.23):
+    //    `private.can_view_avatar` firma ademas la foto de quien esta en el
+    //    directorio, porque una lista de resultados en monogramas no sirve
+    //    para reconocer a nadie. El caso 54 de la suite pgTAP se reescribio
+    //    ese mismo dia por esto; esta prueba se quedo atras y afirmaba la
+    //    regla derogada. Ninguna de las cuatro politicas de `storage.objects`
+    //    cambio: lo que cambio es la funcion que usan.
     await pb.goto(`${BASE}/perfil/${ana}`, { waitUntil: 'networkidle' });
     await pb.waitForTimeout(2000);
-    console.log(`6. una desconocida no ve la foto: ${(await caras(pb)) === 0}`);
+    console.log(`6. una desconocida ve la foto: ${(await caras(pb)) > 0}`);
     await shot(pb, 's26-04-desconocida');
-    if ((await caras(pb)) !== 0) throw new Error('Una desconocida ve la foto');
+    if ((await caras(pb)) === 0) throw new Error('Una desconocida NO ve la foto (§4.23)');
 
     // 7. Un contacto sí.
     await pb.goto(`${BASE}/i/${ana}`, { waitUntil: 'networkidle' });

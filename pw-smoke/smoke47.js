@@ -8,8 +8,9 @@
 
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
-const pedirContacto = require('./pedir-contacto');
+const { seguirA } = require('./seguir-a');
 
+const { pulsarEnLibro } = require('./accion-de-libro');
 const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = process.env.BASE || 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
@@ -62,12 +63,12 @@ const LIBROS = [1, 2, 3, 4, 5].map((n) => `Ancla libro ${n} ${rand}`);
     await logout();
 
     await registrar(A);
-    await pedirContacto(page, BASE, B);
+    await seguirA(page, BASE, B);
     await logout();
     await login(B);
-    await page.goto(`${BASE}/contactos?tab=solicitudes`, { waitUntil: 'domcontentloaded' });
-    await page.click(`a:has-text("${A}")`);
-    await Promise.all([page.waitForSelector('text="Contacto"'), page.click('button:has-text("Aceptar")')]);
+    // Aqui se aceptaba la solicitud. Ya no hace falta: el perfil de la
+    // otra cuenta nace publico, asi que seguirla se acepta al insertar
+    // y la pestana "Solicitudes" ni se pinta (CLAUDE.md §4.24).
     await logout();
 
     await login(A);
@@ -81,7 +82,7 @@ const LIBROS = [1, 2, 3, 4, 5].map((n) => `Ancla libro ${n} ${rand}`);
     const scrollAntes = await page.evaluate(() => window.scrollY);
     if (scrollAntes < 100) throw new Error(`la lista no tiene scroll suficiente (${scrollAntes})`);
 
-    await ultimo.locator('a:has-text("Lo he leído")').click();
+    await pulsarEnLibro(page, ultimo, 'Lo he leído');
     await page.waitForURL(/\/libros\/[0-9a-f-]+\/leido/);
     await page.waitForSelector('textarea[name="review"]');
     await page.click('button:has-text("Guardar lectura")');

@@ -28,7 +28,7 @@ const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/
 
     // 2. La barra inferior dice Contactos y ya no Perfil.
     const nav = page.locator('nav[aria-label="Navegación principal"]');
-    for (const e of ['Inicio', 'Biblioteca', 'Buscar', 'Actividad', 'Contactos']) {
+    for (const e of ['Inicio', 'Biblioteca', 'Buscar', 'Actividad', 'Personas']) {
       if ((await nav.locator(`text="${e}"`).count()) === 0) {
         throw new Error(`Falta "${e}" en la barra inferior`);
       }

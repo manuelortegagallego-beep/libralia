@@ -14,7 +14,7 @@
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 const anadirDesdeBuscar = require('./anadir-desde-buscar');
-const { registrar } = require('./registrar');
+const { registrar: altaDeCuenta } = require('./registrar');
 // El titulo lo decide el buscador, asi que se lee del helper en vez de
 // escribirlo a mano (20-12-2026).
 const escaparRegex = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -58,7 +58,7 @@ const RUIDO_DE_DESARROLLO = /Failed to execute 'measure' on 'Performance'/;
     shots.push(r);
   };
   const registrar = async (page, u) => {
-    await registrar(page, BASE, { username: u, email: `${u}@gmail.com`, password: 'ClaveSegura123' });
+    await altaDeCuenta(page, BASE, { username: u, email: `${u}@gmail.com`, password: 'ClaveSegura123' });
   };
   const hacerContacto = async (pInvitado, pDuenyo, invitado, destino) => {
     await pInvitado.goto(`${BASE}/i/${destino}`, { waitUntil: 'networkidle' });

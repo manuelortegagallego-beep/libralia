@@ -13,7 +13,7 @@
 require('./marcar-al-salir');
 const { chromium } = require('playwright');
 const { registrar } = require('./registrar');
-const pedirContacto = require('./pedir-contacto');
+const { seguirA } = require('./seguir-a');
 const { createClient } = require('c:/Repositorios/Libralia/node_modules/@supabase/supabase-js');
 const { readFileSync } = require('fs');
 
@@ -76,12 +76,12 @@ const MOTIVO = `Falta al respeto ${rand}`;
 
   // El otro se hace contacto suyo.
   const autorId = await entrar(AUTOR);
-  await pedirContacto(page, BASE, DUENO);
+  await seguirA(page, BASE, DUENO);
   await salir();
   await login(DUENO);
-  await page.goto(`${BASE}/contactos?tab=solicitudes`, { waitUntil: 'networkidle' });
-  const fila = page.locator(`li:has-text("${AUTOR}")`);
-  await fila.locator('button:has-text("Aceptar")').click();
+    // Aqui se aceptaba la solicitud. Ya no hace falta: el perfil de la
+    // otra cuenta nace publico, asi que seguirla se acepta al insertar
+    // y la pestana "Solicitudes" ni se pinta (CLAUDE.md §4.24).
   await fila.waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
   await salir();
 

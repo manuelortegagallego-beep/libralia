@@ -9,7 +9,7 @@ require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 const fs = require('fs');
 
-const { registrar } = require('./registrar');
+const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
 const FOTO = `${DIR}/foto-prueba.png`;
@@ -81,7 +81,7 @@ const COMO_SAFARI = () => {
   };
 
   const registrar = async (page, u) => {
-    await registrar(page, BASE, { username: u, email: `${u}@gmail.com`, password: 'ClaveSegura123' });
+    await altaDeCuenta(page, BASE, { username: u, email: `${u}@gmail.com`, password: 'ClaveSegura123' });
   };
 
   // Sube la foto y devuelve lo que ha quedado guardado.

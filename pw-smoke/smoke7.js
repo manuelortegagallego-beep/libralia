@@ -38,7 +38,7 @@ const nuevoNombre = `Nombre Nuevo ${rand}`;
       await page.goto(`${BASE}${ruta}`, { waitUntil: 'networkidle' });
       await page.waitForSelector('nav[aria-label="Navegación principal"]', { timeout: 10000 });
       const nav = page.locator('nav[aria-label="Navegación principal"]');
-      for (const enlace of ['Inicio', 'Biblioteca', 'Buscar', 'Actividad', 'Contactos']) {
+      for (const enlace of ['Inicio', 'Biblioteca', 'Buscar', 'Actividad', 'Personas']) {
         const count = await nav.locator(`text="${enlace}"`).count();
         if (count === 0) {
           throw new Error(`Falta el enlace "${enlace}" en la barra inferior de ${ruta}`);

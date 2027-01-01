@@ -51,8 +51,12 @@ const titulo = `Libro wishlist visibilidad ${rand}`;
     const nivelWishlist = () =>
       page.locator('input[name="wishlist_visibility"]:checked').getAttribute('value');
     const inicial = await nivelWishlist();
-    if (inicial !== 'contacts') {
-      throw new Error(`Esperaba "contacts" por defecto, la wishlist nace en "${inicial}"`);
+    // PUBLICA desde el 01-01-2027: el default de `profiles.default_visibility`
+    // paso a 'public' con la apertura (CLAUDE.md §4.24) y de ahi sale la de
+    // cada libro nuevo (§4.4). Decia 'contacts', que era el default anterior:
+    // se reescribe, no se silencia.
+    if (inicial !== 'public') {
+      throw new Error(`Esperaba "public" por defecto, la wishlist nace en "${inicial}"`);
     }
 
     // Cambiar la visibilidad de la wishlist a "Privado", de forma independiente

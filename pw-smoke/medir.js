@@ -5,7 +5,7 @@
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 
-const { registrar } = require('./registrar');
+const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = process.env.MEDIR_BASE || 'http://localhost:3100';
 const VUELTAS = Number(process.env.MEDIR_VUELTAS || 5);
 const rand = Math.random().toString(36).slice(2, 7);
@@ -19,7 +19,7 @@ const mediana = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
   const p = await c.newPage();
 
   const registrar = async () => {
-    await registrar(p, BASE, { username: user, email: `${user}@gmail.com`, password: 'ClaveSegura123' });
+    await altaDeCuenta(p, BASE, { username: user, email: `${user}@gmail.com`, password: 'ClaveSegura123' });
   };
 
   // TTFB del documento: lo que tarda el servidor en empezar a contestar.

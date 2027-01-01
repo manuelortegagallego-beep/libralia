@@ -1,6 +1,6 @@
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
-const pedirContacto = require('./pedir-contacto');
+const { seguirA } = require('./seguir-a');
 
 const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = 'http://localhost:3000';
@@ -40,7 +40,7 @@ const password = 'ClaveSegura123';
     await registrar(bobUser, bobEmail);
 
     // Bob busca a Alice, le envía solicitud (así puede ver su perfil) y la reporta.
-    await pedirContacto(page, BASE, aliceUser);
+    await seguirA(page, BASE, aliceUser);
 
     await page.click('button:has-text("Reportar")');
     await page.fill('#reason', 'Comportamiento de prueba a reportar.');

@@ -18,7 +18,7 @@
 
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
-const pedirContacto = require('./pedir-contacto');
+const { seguirA } = require('./seguir-a');
 
 const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = process.env.BASE || 'http://localhost:3000';
@@ -99,15 +99,12 @@ const RUIDO = /Failed to execute 'measure' on 'Performance'/;
 
     // Alice pide contacto, Bob acepta.
     await login(alice);
-    await pedirContacto(page, BASE, bob);
+    await seguirA(page, BASE, bob);
     await logout();
     await login(bob);
-    await page.goto(`${BASE}/contactos?tab=solicitudes`, { waitUntil: 'networkidle' });
-    await page.click(`a:has-text("${alice}")`);
-    await Promise.all([
-      page.waitForSelector('text="Contacto"'),
-      page.click('button:has-text("Aceptar")'),
-    ]);
+    // Aqui se aceptaba la solicitud. Ya no hace falta: el perfil de la
+    // otra cuenta nace publico, asi que seguirla se acepta al insertar
+    // y la pestana "Solicitudes" ni se pinta (CLAUDE.md §4.24).
     await logout();
     await login(alice);
     console.log('1. alice y bob ya son contactos');

@@ -4,7 +4,7 @@
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 
-const { registrar } = require('./registrar');
+const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
 const rand = Math.random().toString(36).slice(2, 7);
@@ -18,7 +18,7 @@ const bob = `fig_b_${rand}`;
     return c.newPage();
   };
   const registrar = async (page, u) => {
-    await registrar(page, BASE, { username: u, email: `${u}@gmail.com`, password: 'ClaveSegura123' });
+    await altaDeCuenta(page, BASE, { username: u, email: `${u}@gmail.com`, password: 'ClaveSegura123' });
   };
   const anyadir = async (page, q) => {
     await page.goto(`${BASE}/buscar?q=${encodeURIComponent(q)}&estado=pendiente`, {

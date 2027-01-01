@@ -27,7 +27,7 @@ require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 const crypto = require('crypto');
 const fs = require('fs');
-const pedirContacto = require('./pedir-contacto');
+const { seguirA } = require('./seguir-a');
 const { createClient } = require('c:/Repositorios/Libralia/node_modules/@supabase/supabase-js');
 
 const { registrar: altaDeCuenta } = require('./registrar');
@@ -110,15 +110,12 @@ function claves() {
     await registrar(A);
     await logout();
     await registrar(B);
-    await pedirContacto(page, BASE, A);
+    await seguirA(page, BASE, A);
     await logout();
     await login(A);
-    await page.goto(`${BASE}/contactos?tab=solicitudes`, { waitUntil: 'networkidle' });
-    await page.click(`a:has-text("${B}")`);
-    await Promise.all([
-      page.waitForSelector('text="Contacto"'),
-      page.click('button:has-text("Aceptar")'),
-    ]);
+    // Aqui se aceptaba la solicitud. Ya no hace falta: el perfil de la
+    // otra cuenta nace publico, asi que seguirla se acepta al insertar
+    // y la pestana "Solicitudes" ni se pinta (CLAUDE.md §4.24).
     await logout();
     await login(B);
     await page.goto(`${BASE}/mensajes/${A}`, { waitUntil: 'networkidle' });

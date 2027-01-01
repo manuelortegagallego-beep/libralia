@@ -20,7 +20,7 @@
 
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
-const pedirContacto = require('./pedir-contacto');
+const { seguirA } = require('./seguir-a');
 const anadirDesdeBuscar = require('./anadir-desde-buscar');
 
 const { registrar: altaDeCuenta } = require('./registrar');
@@ -134,15 +134,12 @@ const NOTA = 'enlaces de compra son de afiliación de Amazon';
     console.log('2. OK: no sale en Pendientes ni en Mis lecturas');
 
     // Nos hacemos contactos.
-    await pedirContacto(page, BASE, elUser);
+    await seguirA(page, BASE, elUser);
     await logout();
     await login(elEmail);
-    await page.goto(`${BASE}/contactos?tab=solicitudes`, { waitUntil: 'networkidle' });
-    await page.click(`a:has-text("${yoUser}")`);
-    await Promise.all([
-      page.waitForSelector('text="Contacto"'),
-      page.click('button:has-text("Aceptar")'),
-    ]);
+    // Aqui se aceptaba la solicitud. Ya no hace falta: el perfil de la
+    // otra cuenta nace publico, asi que seguirla se acepta al insertar
+    // y la pestana "Solicitudes" ni se pinta (CLAUDE.md §4.24).
     await logout();
     await login(yoEmail);
 
