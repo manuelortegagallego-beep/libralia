@@ -100,7 +100,7 @@ async function Contenido({ editando }: { editando: boolean }) {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('username, display_name, bio, default_visibility, share_activity, discoverable, avatar_url')
+    .select('username, display_name, bio, default_visibility, profile_visibility, share_activity, discoverable, indexable, avatar_url')
     .eq('id', user.id)
     .single()
 
@@ -132,7 +132,7 @@ async function Contenido({ editando }: { editando: boolean }) {
     )
   }
 
-  const [enBiblioteca, leidos, contactos] = await Promise.all([
+  const [enBiblioteca, leidos, contadores] = await Promise.all([
     supabase
       .from('user_books')
       .select('id', { count: 'exact', head: true })
@@ -142,12 +142,16 @@ async function Contenido({ editando }: { editando: boolean }) {
       .select('id', { count: 'exact', head: true })
       .eq('user_id', user.id)
       .eq('reading_status', 'read'),
-    supabase
-      .from('contacts')
-      .select('requester_id', { count: 'exact', head: true })
-      .eq('status', 'accepted')
-      .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`),
+    // Seguidores y seguidos, en una sola llamada. Por `contadores_de_perfil`
+    // y no por dos `count` sobre `follows`: es la misma función que usa el
+    // perfil ajeno, así que las dos pantallas cuentan igual y no pueden
+    // divergir. Devuelve dos enteros y nada más (§4.24).
+    supabase.rpc('contadores_de_perfil', { p_ids: [user.id] }),
   ])
+
+  const cuentas = (contadores.data as unknown as
+    | { seguidores: number; siguiendo: number }[]
+    | null)?.[0]
 
   const { data: ultimos } = await supabase
     .from('user_books')
@@ -309,9 +313,16 @@ async function Contenido({ editando }: { editando: boolean }) {
             etiqueta="Leído"
             href="/biblioteca?estado=lecturas"
           />
-          {/* Contactos dejó de ser pestaña de Perfil: este contador es ahora
-              la puerta de entrada a su pantalla. */}
-          <Dato valor={contactos.count ?? 0} etiqueta="Contactos" href="/contactos" />
+          {/* Personas dejó de ser pestaña de Perfil: estos contadores son la
+              puerta de entrada a su pantalla. Son DOS desde el 31-12-2026
+              porque el vínculo dejó de ser simétrico: a quien sigues y quien
+              te sigue ya no son la misma gente. */}
+          <Dato
+            valor={cuentas?.seguidores ?? 0}
+            etiqueta="Seguidores"
+            href="/contactos?tab=seguidores"
+          />
+          <Dato valor={cuentas?.siguiendo ?? 0} etiqueta="Siguiendo" href="/contactos" />
         </dl>
       </section>
 

@@ -200,16 +200,19 @@ async function Contenido() {
         .select("id", { count: "exact", head: true })
         .eq("user_id", user.id)
         .eq("estado", "pendiente"),
-      // Cuántos contactos aceptados, para saber si esto es la portada de
-      // alguien que acaba de llegar. Solo el recuento (`head`) y dentro del
-      // mismo viaje, como el de los libros: no añade espera. RLS ya acota
-      // `contacts` a las filas propias; el `or` las separa de las ajenas de
-      // la misma forma que lo hace el banner de invitar.
+      // A cuánta gente sigue, para saber si esto es la portada de alguien que
+      // acaba de llegar. Solo el recuento (`head`) y dentro del mismo viaje,
+      // como el de los libros: no añade espera. RLS ya acota `follows` a las
+      // filas propias; el filtro las separa de las de quien te sigue a ti.
+      //
+      // SE CUENTA A QUIÉN SIGUES, no quién te sigue, y es lo correcto: lo que
+      // decide si esta portada tiene algo que enseñar es tu Actividad, y esa
+      // se llena con lo de la gente a la que sigues.
       supabase
-        .from("contacts")
-        .select("requester_id", { count: "exact", head: true })
-        .eq("status", "accepted")
-        .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`),
+        .from("follows")
+        .select("followee_id", { count: "exact", head: true })
+        .eq("follower_id", user.id)
+        .eq("status", "accepted"),
     ]);
 
   // Quien entró con Google y todavía no ha elegido nombre de usuario no pasa

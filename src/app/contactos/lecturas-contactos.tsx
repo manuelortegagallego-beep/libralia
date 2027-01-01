@@ -26,7 +26,7 @@ import { idsDeMisContactos, librosMasLeidosPorContactos } from "@/lib/lecturas-c
 // que ya era tuyo. Volviendo a la misma URL exacta, sí se vuelve a pintar.
 const RUTA_VOLVER = "/contactos?tab=lecturas";
 
-// Lo que más leen tus contactos.
+// Lo que más leen quienes sigues.
 //
 // PRIVACIDAD (CLAUDE.md §4.9): el recuento sale de una consulta hecha con el
 // cliente del usuario, así que RLS ya ha quitado lo que no puede ver. Ver
@@ -51,20 +51,20 @@ export async function LecturasDeContactos() {
   if (libros.length === 0) {
     return (
       <EstadoVacio
-        titulo={contactos.length === 0 ? "Aún no tienes contactos" : "Nada que enseñar todavía"}
+        titulo={contactos.length === 0 ? "Todavía no sigues a nadie" : "Nada que enseñar todavía"}
         texto={
           contactos.length === 0 ? (
-            <>Cuando tengas contactos, aquí verás lo que más leen.</>
+            <>Cuando sigas a alguien, aquí verás lo que más leen.</>
           ) : (
             <>
-              Tus contactos no han marcado ningún libro como leído, o no
+              Quienes sigues no han marcado ningún libro como leído, o no
               comparten su biblioteca contigo.
             </>
           )
         }
         accion={
           contactos.length === 0 ? (
-            <BotonPrincipal href="/contactos">Buscar contactos</BotonPrincipal>
+            <BotonPrincipal href="/buscar?tipo=personas">Buscar lectores</BotonPrincipal>
           ) : undefined
         }
       />
@@ -81,7 +81,7 @@ export async function LecturasDeContactos() {
   return (
     <>
       <h2 className="text-[15px] font-bold leading-[19px] text-[#2B2440]">
-        Lo que más leen tus contactos
+        Lo que más leen quienes sigues
       </h2>
 
       <RejillaLibros>
@@ -102,7 +102,7 @@ export async function LecturasDeContactos() {
               // de la sección ya dice de qué va.
               pie={
                 <PieTarjeta>
-                  {libro.cuantos === 1 ? "1 contacto" : `${libro.cuantos} contactos`}
+                  {libro.cuantos === 1 ? "1 lector" : `${libro.cuantos} lectores`}
                 </PieTarjeta>
               }
               // Los dos vuelven aquí, no a la ficha del libro: se está

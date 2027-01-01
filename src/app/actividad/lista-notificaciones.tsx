@@ -56,7 +56,7 @@ export async function ListaNotificaciones() {
       filas: notificaciones.filter((n) => !esSolicitud(n)),
     },
     {
-      titulo: "Solicitudes de contacto",
+      titulo: "Solicitudes para seguirte",
       filas: notificaciones.filter(esSolicitud),
     },
   ].filter((g) => g.filas.length > 0);

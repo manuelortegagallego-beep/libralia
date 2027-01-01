@@ -16,7 +16,7 @@ export function ResenasDeContactos({ resenas }: { resenas: ResenaDeContacto[] })
   return (
     <div className="flex flex-col gap-[7px]">
       <p className="text-[13px] font-bold leading-4 text-[#2B2440]">
-        Lo que dicen tus contactos
+        Lo que dicen otros lectores
       </p>
       <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
         {resenas.map((r, i) => (

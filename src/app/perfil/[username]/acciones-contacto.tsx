@@ -4,22 +4,26 @@ import { useActionState, useState } from "react";
 import { BotonEnvio } from "@/components/boton-accion";
 import {
   bloquearUsuario,
-  eliminarContacto,
+  quitarSeguidor,
   reportarUsuario,
 } from "@/lib/contactos-actions";
 
-// Las tres acciones serias de un perfil ajeno, juntas y con confirmación
-// (17-12-2026). Antes estaban sueltas entre los botones de contacto y las
-// dos destructivas se ejecutaban al primer clic: eliminar un contacto borra
-// un vínculo que la otra persona tiene que volver a aceptar, y bloquear
-// esconde su perfil (§4.7). Desde el 19-12-2026 bloquear ya NO borra además
-// el contacto: al desbloquear se recupera, así que de las dos la única
-// irreversible es "Eliminar contacto", y el texto de cada confirmación lo
-// dice. Ninguna de las dos avisa a nadie,
-// así que un clic de más no se nota hasta que se busca a esa persona y no
-// está — que es exactamente lo que pasó el 16-12-2026.
+// Las acciones serias de un perfil ajeno, juntas y con confirmación
+// (17-12-2026). Antes estaban sueltas entre los botones de vínculo y las
+// destructivas se ejecutaban al primer clic: ninguna avisa a nadie, así que
+// un clic de más no se nota hasta que se busca a esa persona y no está — que
+// es exactamente lo que pasó el 16-12-2026.
 //
-// Se puede bloquear y reportar A CUALQUIERA, no solo a un contacto
+// DESDE EL 31-12-2026 "ELIMINAR CONTACTO" NO ESTÁ AQUÍ, y no es un olvido:
+// dejar de seguir lo hace ya el botón de arriba, que dice "Siguiendo" y al
+// pulsarlo deshace. Tenerlo en dos sitios, uno de ellos bajo un titular de
+// acciones serias, haría parecer grave lo que es reversible de un toque.
+//
+// En su lugar está "Quitar de mis seguidores", que SÍ es nuevo: hasta hoy no
+// se podía: `contacts` guardaba una sola fila para los dos, así que no había
+// forma de cortar un sentido sin cortar el otro.
+//
+// Se puede bloquear y reportar A CUALQUIERA, no solo a quien sigues
 // (17-12-2026). La base ya lo permitía —`blocks_insert` y `reports_insert`
 // solo exigen que el actor sea `auth.uid()`—, pero la interfaz solo ofrecía
 // estos botones en la rama del perfil visible, así que a un desconocido que
@@ -28,7 +32,7 @@ import {
 
 type Paso =
   | { tipo: "botones" }
-  | { tipo: "confirmar"; accion: "eliminar" | "bloquear" }
+  | { tipo: "confirmar"; accion: "quitar" | "bloquear" }
   | { tipo: "reportar" }
   | { tipo: "reportado" };
 
@@ -42,13 +46,13 @@ const PILDORA_MORADA =
 export function AccionesContacto({
   targetId,
   targetUsername,
-  esContacto,
+  meSigue,
 }: {
   targetId: string;
   targetUsername: string;
-  // Solo cambia si se ofrece "Eliminar contacto": bloquear y reportar valen
-  // para cualquiera.
-  esContacto: boolean;
+  // Solo cambia si se ofrece "Quitar de mis seguidores": bloquear y reportar
+  // valen para cualquiera.
+  meSigue: boolean;
 }) {
   const [paso, setPaso] = useState<Paso>({ tipo: "botones" });
   const [state, formAction, pending] = useActionState(
@@ -63,7 +67,7 @@ export function AccionesContacto({
     setPaso({ tipo: "reportado" });
   }
 
-  const titulo = esContacto ? "Contacto" : "Este perfil";
+  const titulo = "Este perfil";
 
   return (
     <section className="flex flex-col gap-2 border-t border-gray-100 pt-4">
@@ -71,13 +75,13 @@ export function AccionesContacto({
 
       {paso.tipo === "botones" && (
         <div className="flex flex-wrap gap-2">
-          {esContacto && (
+          {meSigue && (
             <button
               type="button"
-              onClick={() => setPaso({ tipo: "confirmar", accion: "eliminar" })}
+              onClick={() => setPaso({ tipo: "confirmar", accion: "quitar" })}
               className={PILDORA}
             >
-              Eliminar contacto
+              Quitar de mis seguidores
             </button>
           )}
           <button
@@ -96,14 +100,14 @@ export function AccionesContacto({
       {paso.tipo === "confirmar" && (
         <Confirmacion
           texto={
-            paso.accion === "eliminar"
-              ? `¿Eliminar a @${targetUsername} de tus contactos? Dejaréis de ver vuestras bibliotecas, y para volver atrás tendrá que aceptar una solicitud nueva.`
-              : `¿Bloquear a @${targetUsername}? No veréis nada el uno del otro mientras dure. Al desbloquear seguiréis siendo contactos, y puedes hacerlo desde Contactos.`
+            paso.accion === "quitar"
+              ? `¿Quitar a @${targetUsername} de tus seguidores? Dejará de ver lo que compartes con tus seguidores, y para volver atrás tendrá que seguirte otra vez. Tú seguirás viendo lo suyo si le sigues.`
+              : `¿Bloquear a @${targetUsername}? No veréis nada el uno del otro mientras dure. Al desbloquear volveréis a donde estabais, y puedes hacerlo desde Personas.`
           }
-          etiqueta={paso.accion === "eliminar" ? "Sí, eliminar" : "Sí, bloquear"}
+          etiqueta={paso.accion === "quitar" ? "Sí, quitar" : "Sí, bloquear"}
           accion={
-            paso.accion === "eliminar"
-              ? eliminarContacto.bind(null, targetId, targetUsername, null)
+            paso.accion === "quitar"
+              ? quitarSeguidor.bind(null, targetId, targetUsername, null)
               : bloquearUsuario.bind(null, targetId, targetUsername)
           }
           onCancelar={() => setPaso({ tipo: "botones" })}

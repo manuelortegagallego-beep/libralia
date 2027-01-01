@@ -146,9 +146,20 @@ export default function RegistroPage() {
             </p>
           )}
 
-          {/* El aviso va ANTES del botón, no debajo: tiene que leerse antes
-              de pulsar, no después. No es una casilla obligatoria a
-              propósito — aceptar los términos es parte del contrato, no un
+          {/* QUÉ SERÁ PÚBLICO, dicho antes de crear la cuenta (31-12-2026).
+              Desde que Libbook es abierto, un perfil nace público y se puede
+              ver sin tener cuenta: eso hay que decirlo donde se decide, no
+              solo en la política de privacidad. Y hay que decir a la vez que
+              se puede cerrar, o el aviso es una advertencia sin salida. */}
+          <p className="text-[11px] leading-[15px] text-[#6B7280]">
+            Tu perfil nace público: cualquiera podrá verlo y seguirte. Lo que
+            comparte cada libro y cada lectura lo decides tú, y puedes hacer tu
+            perfil privado cuando quieras desde Perfil → Editar.
+          </p>
+
+          {/* Los dos avisos van ANTES del botón, no debajo: tienen que leerse
+              antes de pulsar, no después. Los términos no son una casilla
+              obligatoria a propósito — aceptarlos es parte del contrato, no un
               consentimiento del RGPD, y una casilla más aquí solo añade
               fricción sin añadir validez. */}
           <p className="text-[11px] leading-[15px] text-[#6B7280]">
@@ -194,7 +205,7 @@ function AvisoInvitacion() {
   return (
     <p className="w-full rounded-xl bg-[#EDE7FB] px-[11px] py-[9px] text-[12px] leading-4 text-[#5B3FE0]">
       <span className="font-bold">@{invita}</span> te ha invitado a Libbook. En
-      cuanto crees tu cuenta le mandamos tu solicitud de contacto.
+      cuanto crees tu cuenta empezarás a seguirle.
     </p>
   )
 }

@@ -27,6 +27,21 @@ export async function actualizarPerfil(
   // nombre, pero su @usuario exacto se sigue encontrando, que es lo que hace
   // falta para que el enlace de invitación siga sirviendo.
   const discoverable = formData.get('discoverable') === 'on'
+  // Tipo de perfil (31-12-2026). Hasta hoy NO se podía cambiar desde la app:
+  // nacía en 'contacts' y ahí se quedaba. Con Libbook abierto hacía falta la
+  // puerta de vuelta, o la apertura no tendría marcha atrás.
+  //
+  // La interfaz solo ofrece dos, 'public' y 'contacts'. 'private' sigue
+  // existiendo en el enum y en `can_view`, y si alguien lo tiene puesto desde
+  // la base se respeta: esto solo escribe lo que se ha elegido, y no se elige
+  // nunca ese. Es §4.6 invertido — antes el que no se ofrecía era 'public'.
+  const perfilPublico = String(formData.get('profile_visibility') ?? '') === 'public'
+  // Salir o no en buscadores (§4.24). Con el perfil privado el interruptor va
+  // deshabilitado y el navegador NO manda los campos deshabilitados, así que
+  // llegaría 'off' y se apagaría solo. Se fuerza a false ahí porque es la
+  // verdad —un perfil privado no se puede leer sin sesión y ningún robot la
+  // tiene— y así el valor guardado no depende de cómo se pintó el formulario.
+  const indexable = perfilPublico && formData.get('indexable') === 'on'
 
   if (!USERNAME_RE.test(username)) {
     return {
@@ -59,8 +74,10 @@ export async function actualizarPerfil(
       display_name: displayName,
       bio: bio || null,
       default_visibility: defaultVisibility,
+      profile_visibility: perfilPublico ? 'public' : 'contacts',
       share_activity: shareActivity,
       discoverable,
+      indexable,
     })
     .eq('id', user.id)
 

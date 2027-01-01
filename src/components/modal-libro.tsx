@@ -17,7 +17,7 @@ import { obtenerSinopsis } from "@/lib/sinopsis-actions";
 //
 // NO SUSTITUYE A LA FICHA, y la decisión es expresa: abajo del todo va "Ver
 // ficha completa", que lleva a /libros/[id], donde siguen viviendo el estado,
-// tus lecturas, la nota personal, compartir y "Lo que dicen tus contactos".
+// tus lecturas, la nota personal, compartir y "Lo que dicen otros lectores".
 // El modal es para decidir; la ficha, para trabajar.
 //
 // UN <dialog> EN MODO MODAL, como el de invitar a un amigo: trae gratis el

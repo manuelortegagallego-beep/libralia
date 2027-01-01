@@ -146,8 +146,8 @@ export function InvitarAmigo({
           </h2>
           <p className="text-[13px] leading-[19px] text-[#555064]">
             Invita a tus amigos a Libbook y descubre qué están leyendo. Quien
-            abra tu enlace podrá crear su cuenta, y al terminar te llegará su
-            solicitud de contacto.
+            abra tu enlace podrá crear su cuenta, y al terminar empezará a
+            seguirte.
           </p>
 
           <a

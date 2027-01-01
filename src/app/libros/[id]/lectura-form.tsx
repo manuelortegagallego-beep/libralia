@@ -166,7 +166,7 @@ export function LecturaForm({
         {maxVisibilidad === "private" && (
           <p className="text-[11px] leading-[14px] text-[#6B7280]">
             Tu lectura no puede ser más pública que el libro. Cambia antes la
-            visibilidad del libro si quieres compartirla con tus contactos.
+            visibilidad del libro si quieres compartirla con tus seguidores.
           </p>
         )}
       </fieldset>

@@ -13,6 +13,7 @@ import {
   buscarFotosDeActores,
   buscarPortadas,
   cargarEventos,
+  type FuenteFeed,
 } from "@/lib/actividad";
 import { IrAlAncla } from "@/components/ir-al-ancla";
 import { firmarAvatares } from "@/lib/avatares";
@@ -26,22 +27,28 @@ import { cargarComentarios } from "@/lib/comentarios";
 
 // Mientras el círculo sea pequeño, Actividad ofrece invitar. Pasado ese
 // número el botón desaparece: quien ya tiene gente no necesita que se lo
-// recuerden en cada visita, y lo sigue teniendo en Perfil → Contactos.
+// recuerden en cada visita, y lo sigue teniendo en Personas.
 const CONTACTOS_PARA_DEJAR_DE_INVITAR = 10;
 
-// La actividad depende de quién ha iniciado sesión y de sus contactos: nunca es estática.
+// La actividad depende de quién ha iniciado sesión y de a quién sigue: nunca
+// es estática.
 export const instant = false;
 
 type Props = { searchParams: Promise<{ tab?: string }> };
 
-// Dos pestañas, como se planteó desde el principio: lo que hace tu círculo y
-// lo que te han hecho a ti. Sin contador de no leídas en la barra inferior
-// por ahora: obligaría a una consulta de conteo en TODAS las pantallas, y
-// justo acabamos de quitar viajes de encima. El punto morado de cada aviso ya
-// distingue lo nuevo al entrar.
+// TRES pestañas desde el 31-12-2026: "Siguiendo", "Descubrir" y
+// "Notificaciones". Antes eran dos, y la de en medio es la mitad de lo que la
+// apertura hace posible — hasta hoy no existía nada público que enseñar, así
+// que una pantalla de descubrimiento habría salido vacía siempre.
+//
+// Sin contador de no leídas en la barra inferior, por lo de siempre:
+// obligaría a una consulta de conteo en TODAS las pantallas. El punto morado
+// de cada aviso ya distingue lo nuevo al entrar.
 export default async function ActividadPage({ searchParams }: Props) {
   const { tab } = await searchParams;
   const enAvisos = tab === "avisos";
+  const enDescubrir = tab === "descubrir";
+  const enSiguiendo = !enAvisos && !enDescubrir;
 
   return (
     <Pantalla
@@ -49,10 +56,15 @@ export default async function ActividadPage({ searchParams }: Props) {
       subtitulo={
         enAvisos
           ? "Reacciones y solicitudes de tu círculo lector."
-          : "Lo último de tu círculo lector."
+          : enDescubrir
+            ? "Lo que comparte en abierto el resto de Libbook."
+            : "Lo último de quien sigues."
       }
       tabs={[
-        { href: "/actividad", etiqueta: "Actividad", activa: !enAvisos },
+        // `/actividad` a secas sigue siendo "Siguiendo", que es lo que había
+        // antes en esa URL: quien tenga la pestaña abierta no cambia de sitio.
+        { href: "/actividad", etiqueta: "Siguiendo", activa: enSiguiendo },
+        { href: "/actividad?tab=descubrir", etiqueta: "Descubrir", activa: enDescubrir },
         // La etiqueta dice "Notificaciones"; el parámetro sigue siendo
         // `avisos` para no romper los enlaces que ya haya por ahí.
         { href: "/actividad?tab=avisos", etiqueta: "Notificaciones", activa: enAvisos },
@@ -64,11 +76,15 @@ export default async function ActividadPage({ searchParams }: Props) {
         </Suspense>
       ) : (
         <>
-          <Suspense fallback={null}>
-            <BotonInvitar maximoContactos={CONTACTOS_PARA_DEJAR_DE_INVITAR} />
-          </Suspense>
+          {/* Invitar solo en "Siguiendo": en "Descubrir" hay gente de sobra a
+              la que seguir, que es justo lo que esa pestaña ofrece. */}
+          {enSiguiendo && (
+            <Suspense fallback={null}>
+              <BotonInvitar maximoContactos={CONTACTOS_PARA_DEJAR_DE_INVITAR} />
+            </Suspense>
+          )}
           <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
-            <Lista />
+            <Lista fuente={enDescubrir ? "descubrir" : "siguiendo"} />
           </Suspense>
         </>
       )}
@@ -76,7 +92,7 @@ export default async function ActividadPage({ searchParams }: Props) {
   );
 }
 
-async function Lista() {
+async function Lista({ fuente }: { fuente: FuenteFeed }) {
   await connection();
   const supabase = await createClient();
   const user = await usuarioActual();
@@ -84,22 +100,33 @@ async function Lista() {
     redirect("/login");
   }
 
-  const eventos = await cargarEventos(supabase, 50);
+  const eventos = await cargarEventos(supabase, 50, fuente);
 
   if (eventos.length === 0) {
-    return (
+    return fuente === "descubrir" ? (
+      <EstadoVacio
+        titulo="Todavía no hay nada en abierto"
+        texto={
+          <>
+            Aquí aparecerá lo que otros lectores compartan públicamente. De
+            momento no hay nada, o ya lo sigues todo.
+          </>
+        }
+        accion={<BotonPrincipal href="/buscar?tipo=personas">Buscar lectores</BotonPrincipal>}
+      />
+    ) : (
       <EstadoVacio
         titulo="Aquí leerás a los tuyos"
         texto={
           <>
-            Aparecerá la actividad de tus contactos que hayan activado
+            Aparecerá la actividad de quienes sigues y hayan activado
             &quot;compartir actividad&quot; en su perfil.
           </>
         }
-        // Al directorio y no a /contactos (31-12-2026): quien ve esta
-        // pantalla vacía no tiene a quién seguir, y la lista de contactos
-        // está igual de vacía. Lo que necesita es encontrar a alguien.
-        accion={<BotonPrincipal href="/buscar?tipo=personas">Buscar lectores</BotonPrincipal>}
+        // A Descubrir y no a /contactos (31-12-2026): quien ve esta pantalla
+        // vacía no tiene a quién seguir, y su lista está igual de vacía. Lo
+        // que necesita es encontrar a alguien, y ahora hay dónde.
+        accion={<BotonPrincipal href="/actividad?tab=descubrir">Descubrir lectores</BotonPrincipal>}
       />
     );
   }
@@ -131,7 +158,9 @@ async function Lista() {
   return (
     <>
       <div className="flex items-start justify-between gap-2">
-        <h2 className="text-[15px] font-bold leading-[19px] text-[#2B2440]">De tus contactos</h2>
+        <h2 className="text-[15px] font-bold leading-[19px] text-[#2B2440]">
+          {fuente === "descubrir" ? "En abierto" : "De quien sigues"}
+        </h2>
         <span className="flex-none text-[11px] font-medium leading-[14px] text-[#6B7280]">
           Más reciente
         </span>

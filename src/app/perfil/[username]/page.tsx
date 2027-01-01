@@ -6,14 +6,17 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { origenPublico } from "@/lib/origen";
 import { BarraInferior } from "@/components/barra-inferior";
-import { Tabs } from "@/components/pantalla";
+import { MarcaLibbook, PieSinSesion, Tabs } from "@/components/pantalla";
+import { PieLegal } from "@/components/pagina-legal";
+import { usuarioActual } from "@/lib/sesion";
 import { describeEstado, clasesEstado } from "@/lib/estado-lectura";
 import {
-  aceptarSolicitud,
+  aceptarSeguidor,
   desbloquearUsuario,
-  eliminarContacto,
-  enviarSolicitud,
+  quitarSeguidor,
 } from "@/lib/contactos-actions";
+import { vinculoCon, type Vinculo } from "@/lib/seguir";
+import { BotonSeguir } from "@/components/boton-seguir";
 import { IconoMensaje } from "@/components/iconos";
 import { AccionesContacto } from "./acciones-contacto";
 import { Estrellas } from "@/components/iconos";
@@ -114,17 +117,36 @@ const SECCIONES = [
 
 export default async function PerfilPublicoPage({ params, searchParams }: Props) {
   const { username } = await params;
+  // DESDE EL 31-12-2026 ESTA PANTALLA SE ABRE SIN CUENTA: un perfil público
+  // se lee sin sesión, así que aquí aterriza gente de fuera igual que en la
+  // ficha de un libro. A esa no se le pinta la barra inferior, cuyas cinco
+  // pestañas la mandarían a /login, que es una pared y no una navegación: ve
+  // la marca arriba y, al pie, por dónde entrar. Es exactamente lo que hace
+  // `Pantalla` desde el 26-12-2026, y las dos piezas se reusan de allí para
+  // que no haya dos versiones del mismo pie.
+  //
+  // `usuarioActual` está memoizada por petición y el layout raíz ya la usa
+  // para la cara, así que esto NO añade un viaje.
+  const haySesion = Boolean(await usuarioActual());
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-5 px-5 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6">
+    <main
+      className={`mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-5 px-5 pt-6 ${
+        haySesion
+          ? "pb-[calc(7rem+env(safe-area-inset-bottom))]"
+          : "pb-[calc(2.5rem+env(safe-area-inset-bottom))]"
+      }`}
+    >
       {/* Esta pantalla lleva marco propio, así que la cara se pone a mano:
           va donde la barra inferior, que es la regla (ver cara-perfil.tsx). */}
       <header className="flex items-center">
-        <CaraPerfil />
+        {haySesion ? <CaraPerfil /> : <MarcaLibbook />}
       </header>
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
         <Contenido username={username} searchParams={searchParams} />
       </Suspense>
-      <BarraInferior />
+      {!haySesion && <PieSinSesion />}
+      <PieLegal className="mt-2" />
+      {haySesion && <BarraInferior />}
     </main>
   );
 }
@@ -152,6 +174,25 @@ type Fila = {
   }[];
 };
 
+function Contador({
+  href,
+  n,
+  uno,
+  varios,
+}: {
+  href: string;
+  n: number;
+  uno: string;
+  varios: string;
+}) {
+  return (
+    <Link href={href} className="flex items-baseline gap-1 transition hover:opacity-70">
+      <span className="text-[15px] font-bold leading-[19px] text-[#2B2440]">{n}</span>
+      <span className="text-[12px] leading-[16px] text-[#6B7280]">{n === 1 ? uno : varios}</span>
+    </Link>
+  );
+}
+
 async function Contenido({
   username,
   searchParams,
@@ -175,19 +216,25 @@ async function Contenido({
   if (!target) {
     if (!user) {
       return (
+        // Sin sesión solo se llega aquí si el perfil es PRIVADO: uno público
+        // se lee entero desde el 31-12-2026, así que ya no hace falta cuenta
+        // para mirar. Y no se dice si existe o no: eso permitiría enumerar.
         <p className="text-gray-600">
+          Este perfil es privado.{" "}
           <Link href="/login" className="font-medium text-[#5B3FE0] hover:underline">
             Inicia sesión
           </Link>{" "}
-          para ver si puedes conectar con este perfil.
+          para pedirle seguirle.
         </p>
       );
     }
 
-    // El perfil completo no es visible (es privado/contactos y aún no sois
-    // contactos), pero el enlace sigue sirviendo como invitación: la misma
-    // tarjeta mínima que ya usa el buscador de "Contactos", nunca datos
-    // sensibles (ni biblioteca, ni bio, ni listas).
+    // El perfil completo no es visible: es PRIVADO y todavía no le sigues.
+    // Hasta el 31-12-2026 este era el caso NORMAL —el valor por defecto era
+    // 'contacts'— y desde la apertura es la excepción: un perfil público se
+    // lee entero, hasta sin sesión. El enlace sigue sirviendo de invitación:
+    // la misma tarjeta mínima de siempre, nunca datos sensibles (ni
+    // biblioteca, ni lecturas, ni listas).
     const { data: minimo } = await supabase.rpc("find_user_by_username", {
       p_username: username.toLowerCase(),
     });
@@ -237,11 +284,14 @@ async function Contenido({
         {bio && <p className="whitespace-pre-wrap text-gray-700">{bio}</p>}
 
         <p className="text-sm text-gray-600">
-          No compartís contactos todavía. Envíale una solicitud para ver su biblioteca.
+          Su perfil es privado. Pídele seguirle para ver su biblioteca.
         </p>
-        <form action={enviarSolicitud.bind(null, tarjeta.id, tarjeta.username, null)}>
-          <BotonPrimario>Añadir contacto</BotonPrimario>
-        </form>
+        <BotonSeguir
+          id={tarjeta.id}
+          username={tarjeta.username}
+          vinculo={await vinculoCon(supabase, user.id, tarjeta.id)}
+          ancho
+        />
 
         {/* Bloquear y reportar también a un desconocido (17-12-2026): la base
             ya lo permitía y solo faltaba ofrecerlo, así que a alguien que
@@ -249,7 +299,7 @@ async function Contenido({
         <AccionesContacto
           targetId={tarjeta.id}
           targetUsername={tarjeta.username}
-          esContacto={false}
+          meSigue={false}
         />
       </div>
     );
@@ -257,26 +307,37 @@ async function Contenido({
 
   const esYoMismo = user?.id === target.id;
 
-  let contacto: { requester_id: string; addressee_id: string; status: string } | null = null;
+  // El vínculo, que desde el 31-12-2026 es DIRECCIONAL: seguirle y que te
+  // siga son cosas distintas, así que aquí hay seis estados y no tres.
+  let vinculo: Vinculo = "ninguno";
   let bloqueadoPorMi = false;
-  if (user && !esYoMismo) {
-    const [{ data: c }, { data: b }] = await Promise.all([
-      supabase
-        .from("contacts")
-        .select("requester_id, addressee_id, status")
-        .or(
-          `and(requester_id.eq.${user.id},addressee_id.eq.${target.id}),and(requester_id.eq.${target.id},addressee_id.eq.${user.id})`
-        )
-        .maybeSingle(),
-      supabase
-        .from("blocks")
-        .select("blocker_id")
-        .eq("blocker_id", user.id)
-        .eq("blocked_id", target.id)
-        .maybeSingle(),
+  // Los dos contadores del perfil, que un perfil público tiene que poder
+  // enseñar. Van por `contadores_de_perfil`, `security definer` acotada
+  // (§4.24), porque `follows_select` solo deja ver TUS propias filas: contar
+  // las de otro por la vía normal daría siempre cero. Devuelve dos enteros y
+  // nada más: ni un id, ni un nombre.
+  let seguidores = 0;
+  let siguiendo = 0;
+  if (user) {
+    const [v, { data: b }, { data: cnt }] = await Promise.all([
+      esYoMismo
+        ? Promise.resolve<Vinculo>("ninguno")
+        : vinculoCon(supabase, user.id, target.id),
+      esYoMismo
+        ? Promise.resolve({ data: null })
+        : supabase
+            .from("blocks")
+            .select("blocker_id")
+            .eq("blocker_id", user.id)
+            .eq("blocked_id", target.id)
+            .maybeSingle(),
+      supabase.rpc("contadores_de_perfil", { p_ids: [target.id] }),
     ]);
-    contacto = c;
+    vinculo = v;
     bloqueadoPorMi = !!b;
+    const fila = (cnt as unknown as { seguidores: number; siguiendo: number }[] | null)?.[0];
+    seguidores = fila?.seguidores ?? 0;
+    siguiendo = fila?.siguiendo ?? 0;
   }
 
   const { data: libros } = await supabase
@@ -337,6 +398,28 @@ async function Contenido({
           </div>
         </div>
         {target.bio && <p className="mt-2 whitespace-pre-wrap text-gray-700">{target.bio}</p>}
+
+        {/* Los dos contadores, enlazados (31-12-2026). Es la mitad del
+            descubrimiento: desde el perfil de alguien que lee lo que te gusta
+            se llega a quién le lee a él. Las listas solo se abren si su
+            perfil es público o es el tuyo, y eso lo decide la base
+            (`lista_seguimientos`), no este enlace. */}
+        {user && (
+          <div className="mt-3 flex items-center gap-5">
+            <Contador
+              href={`/perfil/${target.username}/seguidores`}
+              n={seguidores}
+              uno="seguidor"
+              varios="seguidores"
+            />
+            <Contador
+              href={`/perfil/${target.username}/siguiendo`}
+              n={siguiendo}
+              uno="siguiendo"
+              varios="siguiendo"
+            />
+          </div>
+        )}
       </div>
 
       {esYoMismo ? (
@@ -356,11 +439,11 @@ async function Contenido({
               </form>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
-                {/* Escribirle: solo a un contacto aceptado, que es a quien
-                    deja escribir la base (CLAUDE.md §4.20). Va con los
-                    botones de vínculo y por encima de la sección "Contacto",
-                    donde viven las acciones serias. */}
-                {contacto?.status === "accepted" && (
+                {/* Escribirle: solo si os seguís LOS DOS, que es a quien deja
+                    escribir la base (`private.nos_seguimos`, §4.20). Va con
+                    los botones de vínculo y por encima de la sección, donde
+                    viven las acciones serias. */}
+                {vinculo === "mutuo" && (
                   <Link
                     href={`/mensajes/${target.username}`}
                     className="flex items-center gap-2 rounded-full border border-[#DAD2F8] px-4 py-2 text-sm font-semibold text-[#5B3FE0] transition active:scale-[0.97] hover:bg-[#EDE7FB]"
@@ -369,26 +452,20 @@ async function Contenido({
                     Enviar mensaje
                   </Link>
                 )}
-                {!contacto && (
-                  <form action={enviarSolicitud.bind(null, target.id, target.username, null)}>
-                    <BotonPrimario>Añadir contacto</BotonPrimario>
-                  </form>
-                )}
-                {contacto?.status === "pending" && contacto.requester_id === user.id && (
+
+                <BotonSeguir id={target.id} username={target.username} vinculo={vinculo} />
+
+                {/* Te ha pedido seguirte: solo pasa con TU perfil en privado,
+                    porque con uno público el trigger acepta al insertar. Es
+                    lo único que este botón no resuelve solo, y por eso son
+                    dos más y no una etiqueta. */}
+                {vinculo === "me_pide" && (
                   <>
-                    <span className="text-sm text-gray-500">Solicitud enviada</span>
-                    <form action={eliminarContacto.bind(null, target.id, target.username, null)}>
-                      <BotonSecundario>Cancelar solicitud</BotonSecundario>
-                    </form>
-                  </>
-                )}
-                {contacto?.status === "pending" && contacto.addressee_id === user.id && (
-                  <>
-                    <span className="text-sm text-gray-500">Te ha enviado una solicitud</span>
-                    <form action={aceptarSolicitud.bind(null, target.id, target.username, null)}>
+                    <span className="text-sm text-gray-500">Quiere seguirte</span>
+                    <form action={aceptarSeguidor.bind(null, target.id, target.username, null)}>
                       <BotonPrimario>Aceptar</BotonPrimario>
                     </form>
-                    <form action={eliminarContacto.bind(null, target.id, target.username, null)}>
+                    <form action={quitarSeguidor.bind(null, target.id, target.username, null)}>
                       <BotonSecundario>Rechazar</BotonSecundario>
                     </form>
                   </>
@@ -396,15 +473,14 @@ async function Contenido({
               </div>
             )}
 
-            {/* Las tres acciones serias van aparte y con confirmación: hasta
-                hoy "Eliminar contacto" y "Bloquear" se ejecutaban al primer
-                clic, entre los botones de añadir y aceptar. El rótulo
-                "Contacto" ya no es un chip suelto: titula esta sección. */}
+            {/* Las acciones serias van aparte y con confirmación: hasta el
+                17-12-2026 "Eliminar contacto" y "Bloquear" se ejecutaban al
+                primer clic, entre los botones de vínculo. */}
             {!bloqueadoPorMi && (
               <AccionesContacto
                 targetId={target.id}
                 targetUsername={target.username}
-                esContacto={contacto?.status === "accepted"}
+                meSigue={vinculo === "me_sigue" || vinculo === "mutuo"}
               />
             )}
           </div>
@@ -497,7 +573,7 @@ async function Contenido({
                     )
                   }
                   // La reseña, recortada a tres líneas. Entera se lee en la
-                  // ficha del libro ("Lo que dicen tus contactos"), que es a
+                  // ficha del libro ("Lo que dicen otros lectores"), que es a
                   // donde lleva la tarjeta: a 104 px no cabe más, pero sin
                   // nada no se sabría que la hay.
                   debajo={

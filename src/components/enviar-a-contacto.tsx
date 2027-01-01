@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { FilaFollow } from "@/lib/seguir";
 import { createClient } from "@/lib/supabase/server";
 import { usuarioActual } from "@/lib/sesion";
 import { Avatar } from "@/components/avatar";
@@ -21,7 +22,6 @@ import { firmarAvatares } from "@/lib/avatares";
 // el cliente del usuario, que ya puede ver sus propias filas de `contacts`, y
 // el perfil de un contacto ya lo deja leer `profiles_select`.
 
-type ContactoFila = { requester_id: string; addressee_id: string; status: string };
 type Perfil = { id: string; username: string; display_name: string | null; avatar_url: string | null };
 
 // Cuántos caben sin que el modal se convierta en una lista con scroll propio.
@@ -30,22 +30,31 @@ const MAXIMO = 6;
 
 export async function EnviarAContacto({ workId }: { workId: string }) {
   const user = await usuarioActual();
-  // Sin sesión no hay contactos a quien mandárselo, y el resto del modal
-  // (WhatsApp, copiar) sigue funcionando igual.
+  // Sin sesión no hay a quién mandárselo, y el resto del modal (WhatsApp,
+  // copiar) sigue funcionando igual.
   if (!user) return null;
 
   const supabase = await createClient();
 
-  const { data: contactos } = await supabase
-    .from("contacts")
-    .select("requester_id, addressee_id, status")
-    .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`)
+  // A quién se le puede escribir: SOLO con seguimiento mutuo, que es lo que
+  // exige la base desde el 31-12-2026 (`private.nos_seguimos`, §4.20).
+  // Ofrecer aquí a alguien a quien sigues sin que te siga llevaría a una
+  // conversación que no deja escribir.
+  const { data: follows } = await supabase
+    .from("follows")
+    .select("follower_id, followee_id")
+    .or(`follower_id.eq.${user.id},followee_id.eq.${user.id}`)
     .eq("status", "accepted")
-    .returns<ContactoFila[]>();
+    .returns<FilaFollow[]>();
 
+  const sigo = new Set(
+    (follows ?? []).filter((f) => f.follower_id === user.id).map((f) => f.followee_id)
+  );
   const otrosIds = Array.from(
     new Set(
-      (contactos ?? []).map((f) => (f.requester_id === user.id ? f.addressee_id : f.requester_id))
+      (follows ?? [])
+        .filter((f) => f.followee_id === user.id && sigo.has(f.follower_id))
+        .map((f) => f.follower_id)
     )
   );
   if (otrosIds.length === 0) return null;
@@ -95,7 +104,7 @@ export async function EnviarAContacto({ workId }: { workId: string }) {
           href="/contactos?tab=mensajes"
           className="text-[11px] font-semibold leading-[14px] text-[#5B3FE0]"
         >
-          Ver todos tus contactos
+          Ver todos los mensajes
         </Link>
       )}
     </div>

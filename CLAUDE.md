@@ -38,7 +38,7 @@ Estructura prevista: la app Next.js en la raíz del repo y `supabase/` (migracio
 
 ## 3. Fuente de verdad del esquema
 
-El esquema vive en `supabase/migrations/` (varios archivos, el inicial más los añadidos por fases), con sus pruebas en `supabase/tests/privacy.test.sql` (92 casos, permitido y denegado) y géneros en `supabase/seed.sql`. Validado con `supabase db reset` + `supabase test db` si hay Docker local; si no, `supabase db push --remote --yes` y `supabase db query --remote --yes -f supabase/tests/privacy.test.sql` contra Supabase Cloud (hace falta `--yes`, no `--read-only`: la suite abre transacción). Deben seguir en verde siempre.
+El esquema vive en `supabase/migrations/` (varios archivos, el inicial más los añadidos por fases), con sus pruebas en `supabase/tests/privacy.test.sql` (195 casos, permitido y denegado) y géneros en `supabase/seed.sql`. Validado con `supabase db reset` + `supabase test db` si hay Docker local; si no, `supabase db push --remote --yes` y `supabase db query --remote --yes -f supabase/tests/privacy.test.sql` contra Supabase Cloud (hace falta `--yes`, no `--read-only`: la suite abre transacción). Deben seguir en verde siempre.
 
 > **Cuidado al leer el resultado** (15-12-2026): `supabase db query` solo devuelve **la última fila de la última sentencia**, así que una suite con veinte rojos en medio se ve exactamente igual que una entera en verde — la última línea dice `ok 78` y lo demás no se enseña. Para leerla de verdad: `sed -f supabase/tests/resumir.sed supabase/tests/privacy.test.sql > suite.sql` y lanzar ese fichero, que acumula las aserciones en una tabla temporal y acaba con un único `select` de las que fallan. Lleva escrito el número del plan: si cambia, cambiarlo también ahí.
 
@@ -56,7 +56,7 @@ Resumen del modelo:
 ## 4. Reglas de privacidad (CRÍTICAS)
 
 1. Toda autorización se decide en la base de datos (RLS). El frontend nunca decide quién ve qué.
-2. Una única función, `private.can_view(owner, visibility)`, usada por todas las políticas: dueño > bloqueo en ambos sentidos > público > contactos > nada.
+2. Una única función, `private.can_view(owner, visibility)`, usada por todas las políticas: dueño > bloqueo en ambos sentidos > público > **seguidores** > nada. **Desde el 01-01-2027 ese tramo es DIRECCIONAL** (`private.me_sigue`, §4.24): antes preguntaba si dos personas eran contactos, que era simétrico. Ninguna política cambió de forma; cambió qué contesta la función.
 3. La visibilidad de una lectura nunca es más pública que la de su libro (lo garantizan triggers). Si el libro pasa a ser menos público, las lecturas se ajustan solas.
 4. La visibilidad por defecto de los libros, listas y lecturas nuevos sale siempre del perfil (`profiles.default_visibility`), nunca del código de la interfaz. Desde el 13-12-2026 ese valor nace en `contacts`: una biblioteca nueva es visible para los contactos y quien quiera la marca privada. Las filas que ya existían **no** se tocaron. Antes era `private`; el cambio está en `supabase/migrations/20261216000000_default_visibility_contactos.sql` y lo sujetan los casos 38-40 de la suite pgTAP.
 5. **El toggle de visibilidad decide también si se comparte** (16-12-2026, `supabase/migrations/20261226000000_compartir_segun_visibilidad.sql`, casos 42 y 83-86). **Privado no entra en el feed; contactos sí**, y no se pregunta nada: la pantalla de "¿quieres compartirlo con tus contactos?" **se ha borrado**, con su ruta `/libros/[id]/compartir`, su helper `compartir-feed.ts` y las ocho llamadas que la invocaban. `profiles.share_activity` sigue mandando por encima (nace activado desde el 14-12-2026, `20261217000000_share_activity_por_defecto.sql`): apagado, las vistas no devuelven nada aunque `shared_to_feed` sea `true`.
@@ -67,7 +67,7 @@ Resumen del modelo:
     - De punta a punta lo vigila `smoke16`, reescrito: Alice ve el libro que Bob tiene abierto a contactos y no ve el que guardó en privado, **sin que nadie confirme nada**. `smoke42` comprueba que ya no se pregunta en ningún caso, y `smoke12` que el feed sigue llegando.
     - **Efecto conocido**: lo que se guarda privado y luego se abre a contactos **sí** pasa entonces al feed, porque el trigger salta en cada `update of visibility`. Es coherente con la regla nueva, pero distinto de lo que pasaba antes.
     - **Antes de esto hubo un paso intermedio, el mismo día**: la pantalla seguía existiendo y solo se saltaba cuando lo guardado era privado. Duró unas horas; se quedó corto porque la pregunta seguía apareciendo para todo lo demás, que era justo lo que sobraba.
-6. **La interfaz solo ofrece dos niveles: Privado y Contactos.** `public` sigue existiendo en el enum, en `private.can_view` y en todas las políticas (y sus pruebas), pero ya no se puede elegir desde la app. Si una fila es `public` (de antes, o escrita desde la base), su control la enseña como tal para no mentir sobre quién la ve; el chip desaparece al elegir otro nivel. El control único es `src/components/toggle-visibilidad.tsx`: no se añaden desplegables ni radios de visibilidad sueltos.
+6. ~~**La interfaz solo ofrece dos niveles: Privado y Contactos.**~~ **DEROGADA el 01-01-2027 (§4.24): la interfaz ofrece los TRES** —Público, Seguidores y Privado— y ya no hay ninguno escondido. Se reescribe, no se silencia; lo que sigue describe lo que regía hasta ese día y lo que NO ha cambiado: el control único sigue siendo `src/components/toggle-visibilidad.tsx` y no se añaden desplegables ni radios sueltos. Lo de entonces: `public` sigue existiendo en el enum, en `private.can_view` y en todas las políticas (y sus pruebas), pero ya no se puede elegir desde la app. Si una fila es `public` (de antes, o escrita desde la base), su control la enseña como tal para no mentir sobre quién la ve; el chip desaparece al elegir otro nivel. El control único es `src/components/toggle-visibilidad.tsx`: no se añaden desplegables ni radios de visibilidad sueltos.
 7. **Un bloqueado no ve nada, ni lo público.** Pero **bloquear ya no elimina el contacto** (19-12-2026, `supabase/migrations/20261230000000_bloqueo_no_borra_contacto.sql`, casos 12 y 103-106): el vínculo se queda en pie, tapado, y **al desbloquear se recupera** — salvo que el otro también te haya bloqueado.
     - **Deroga la segunda mitad de esta regla, y la primera sigue intacta.** Lo que protege es `private.can_view`, que mira el bloqueo **antes** que el contacto (§4.2): con un bloqueo vivo devuelve `false` aunque la fila de `contacts` siga ahí. Borrarla era **redundante y encima destructivo**.
     - **El problema que arregla**, visto dos veces en la beta (16 y 19-12-2026): bloquear borraba el vínculo y desbloquear no lo devolvía —no hay a qué volver—, así que quien bloqueaba "para ver cómo iba" se quedaba sin esa persona en ningún sitio: ni en contactos (borrado) ni en bloqueados (deshecho). Las dos veces hubo que mandar otra solicitud y esperar a que la aceptaran.
@@ -160,7 +160,7 @@ Resumen del modelo:
     - **La semana es natural y cerrada**: de lunes a domingo en hora de Madrid, y se enseña desde el lunes siguiente. Durante toda la semana en curso se ve la anterior, así el número no se mueve mientras lo miras. **Efecto conocido y aceptado**: la primera semana devuelve cero filas y la sección no se pinta.
     - **Aviso dado y decisión tomada**: con 10-20 personas en la beta, un "top 5" sale con recuentos de 1 o 2 — un ranking de unos. Se propuso quitar la ventana ("Lo más leído en Libbook") hasta que haya volumen y **se decidió mantener la semana tal cual**. Cambiarlo más adelante es tocar el `where` de la función y el titular, nada más.
 
-20. **Mensajes directos** (20-12-2026, `supabase/migrations/20261231010000_mensajes_directos.sql`, casos 111-124). Dos tablas, `conversations` y `messages`. Hasta hoy, dos personas que se habían encontrado en Libbook no tenían forma de hablarse dentro de la app: los comentarios cuelgan de un evento y se leen en el círculo entero de su autor.
+20. **Mensajes directos** (20-12-2026, `supabase/migrations/20261231010000_mensajes_directos.sql`, casos 111-124). **Desde el 01-01-2027 exigen seguimiento MUTUO** (`private.nos_seguimos`, §4.24) en vez de contacto aceptado, que es lo que mantiene en pie las dos razones de abajo. Las cuatro reglas de comportamiento siguen intactas. Dos tablas, `conversations` y `messages`. Hasta hoy, dos personas que se habían encontrado en Libbook no tenían forma de hablarse dentro de la app: los comentarios cuelgan de un evento y se leen en el círculo entero de su autor.
     - **Solo entre contactos aceptados, decisión expresa, y por dos motivos.** El primero: **no hace falta ninguna excepción a la RLS de `profiles`**. Habría sido la séptima función `security definer` acotada del patrón de §4.13, §4.16, §4.17, §4.19 y §12; así no hay ninguna, porque `profiles_select` ya deja leer el perfil de un contacto. El segundo: **no hay moderación** (§4.16, a propósito), y abrir los mensajes a desconocidos sin una vía de reporte sería el camino corto para molestar a alguien.
     - **Esto SÍ copia contenido, y va dicho en voz alta.** El feed y las notificaciones no lo hacen nunca (§4.9): referencian, y el texto se compone al pintarlo, de modo que un bloqueo o un cambio de visibilidad dejan de enseñar lo que ya no se ve. Un mensaje no puede funcionar así, porque **el mensaje es el contenido**. Rompe esa simetría a la fuerza y **no es precedente para nada más**.
     - **Las cuatro reglas de comportamiento:**
@@ -799,6 +799,367 @@ mientras la batería entera siga parada (§9).
   (`#r-<workId>`) o que la fila desaparezca (`waitFor({state:'detached'})`),
   que además **es** lo que se quiere afirmar.
 
+## 4.24 Libbook abierto: de contactos mutuos a seguir (01-01-2027)
+
+Rama `instagram`, en preview, **sin tocar producción**. Migraciones
+`20270109000000_seguidor_enum.sql`, `20270109010000_seguir.sql` y
+`20270109020000_conversaciones_seguir.sql`. Suite pgTAP de 177 a **195** casos.
+
+Libbook nació cerrado: todo vínculo era **mutuo y aprobado** (`contacts`:
+solicitud + aceptación), y la interfaz solo ofrecía *Privado* y *Contactos*
+(§4.6). Eso tenía dos consecuencias **medidas**, no intuidas:
+
+- **El embudo se paraba en el primer libro** (§8, 29-12-2026): de 20 cuentas
+  reales, 10 no habían escrito nunca nada, y casi todas **sí** tenían un
+  contacto aceptado. Entrar y conectar funcionaba; descubrir, no.
+- **No se podía enseñar nada de nadie.** Como nadie tenía contenido visible
+  para un desconocido, no había «opiniones de lectores» en la ficha, ni libros
+  destacados en un perfil ajeno, ni feed público. Todo lo que se construyó
+  para descubrir —el directorio de personas (§4.23), «Lo más leído»— se
+  quedaba en **recuentos anónimos**, porque era lo único que la matriz de
+  permisos permitía. Está escrito dos veces como «hoy no es posible» en §4.23.
+
+Decisión del titular: **Libbook nace abierto al descubrimiento, no cerrado a
+los contactos que uno ya conoce.** Seguir es unilateral, el perfil es público
+por defecto, y la privacidad es una opción potente pero no una barrera de
+entrada.
+
+### La idea entera cabe en una función
+
+Toda la autorización pasa por **una** (§4.1, §4.2):
+`private.can_view(owner, vis)` — dueño > bloqueo > público > … > nada. El
+cambio está en su tramo del medio: `vis = 'contacts'` preguntaba
+`private.are_contacts(owner, viewer)`, que es **simétrica**, y pasa a
+preguntar `private.me_sigue(owner, viewer)`: *¿el que mira sigue al dueño, con
+el seguimiento aceptado?* **Direccional.**
+
+**NINGUNA POLÍTICA RLS CAMBIA DE FORMA**, porque todas llaman a `can_view`. Lo
+que cambia es qué contesta. Eso es lo que hace viable el resto.
+
+Los tres niveles vuelven a la interfaz, y **el enum NO se renombra**:
+
+| Enum | Etiqueta | Quién ve |
+|---|---|---|
+| `public` | **Público** | Cualquiera, con sesión o sin ella |
+| `contacts` | **Seguidores** | Quien te sigue y tú has aceptado |
+| `private` | **Privado** | Solo tú |
+
+`contacts` se queda como está en la base: renombrar un valor de enum obligaría
+a tocar 46 migraciones, 195 casos pgTAP y cada comparación de la app, **para
+no ganar nada que el usuario vea**. Lo que cambia es la etiqueta
+(`src/lib/visibilidad.ts`) y lo que significa.
+
+**Esto deroga §4.6**, que decía «la interfaz solo ofrece dos niveles». Se
+reescribe, no se silencia: ahora ofrece los tres, y el que no se ofrece ya no
+existe — antes era `public`, y ahora no hay ninguno escondido.
+
+### `public.follows`
+
+`(follower_id, followee_id)` como PK, `status` del enum `contact_status` que
+ya existía, `check` de no seguirse a uno mismo, índice por `followee_id`.
+
+- **El `status` lo pone un trigger, no la app.** `private.follows_status` lee
+  el `profile_visibility` del seguido: **público → `accepted` directo; privado
+  → `pending`**. Va en la base por lo mismo que §4.5 y §4.18: hay varios
+  caminos de escritura —el botón de seguir, el enlace `/i/{usuario}`, y el que
+  venga después— y acordarse en cada uno es acordarse de olvidarse en el
+  siguiente. **Pisa siempre** lo que llegue, así que mandarlo desde la app no
+  serviría de nada.
+- **Y un segundo trigger sobre `profiles`**: al pasar de privado a público,
+  los seguimientos pendientes **se aceptan solos**. Si no, quedarían colgando
+  de una puerta que ya no existe. No es teórico: en la apertura retroactiva
+  aceptó los 5 que había.
+- **Cuatro políticas.** Leer: las filas en las que eres el que sigue o el
+  seguido. Insertar: `follower_id = auth.uid()` y sin bloqueo de por medio.
+  Actualizar: solo el **seguido**, y solo de `pending` a `accepted`. Borrar:
+  cualquiera de los dos — dejar de seguir, y también **quitarte un seguidor**,
+  que hasta hoy no existía.
+
+### Qué pasa con `contacts`
+
+**Los datos se migran; la tabla se queda, inerte.** Es lo mismo que se hizo
+con `lists` (§12): borrarla es irreversible y no hace daño donde está.
+
+- Cada contacto **aceptado** → **dos** seguimientos aceptados. Cada solicitud
+  **pendiente** → **uno** pendiente.
+- **Esto no cambió lo que nadie ve.** Antes A veía el contenido `contacts` de
+  B si y solo si eran contactos aceptados; después, A lo ve si A sigue a B
+  aceptado, que es exactamente lo que crea la primera línea. La migración es
+  **neutra en permisos**; la que amplía es la de abajo, y va en otro bloque a
+  propósito.
+- **El traspaso va ANTES de crear el trigger de estado**, o ese trigger
+  reescribiría el `status` de cada fila copiada según el perfil de destino y
+  las pendientes se habrían aceptado solas.
+
+### La apertura retroactiva, y el censo
+
+Bloque aparte con su propio comentario. Los **cinco** `update` llevan
+`where … = 'contacts'`, así que **lo que alguien puso en `private` a mano no
+se movió**: «abrir» es mover lo que estaba en el valor por defecto que nadie
+eligió, no destruir una decisión expresa de privacidad.
+
+| | Antes | Después |
+|---|---|---|
+| perfiles `contacts` / `private` / `public` | 62 / 0 / — | 0 / 0 / **62** |
+| libros `contacts` / `public` | 201 / — | 0 / **201** |
+| lecturas `contacts` / `public` | 182 / — | 0 / **182** |
+| `follows` aceptados / pendientes | — | **45 / 0** |
+| `user_books` con `shared_to_feed = false` | 141 | **141** |
+| `reading_sessions` con `shared_to_feed = false` | 9 | **9** |
+
+- **45 = 40 + 5**: los 5 pendientes se aceptaron solos al abrirse los
+  perfiles, que es lo que busca el trigger de arriba.
+- **Los 141 y los 9 se preservaron exactamente**, con dos tablas temporales
+  antes de tocar nada: quien dijo «No, gracias» al feed durante la beta sigue
+  sin aparecer (§4.5). Era lo único que el `update` de visibilidad habría
+  repuesto por su cuenta, porque el trigger de compartir salta en cada
+  `update of visibility`.
+- **El orden importa**: `profiles.profile_visibility` va el ÚLTIMO, para que
+  al dispararse el trigger de aceptar pendientes los perfiles ya tengan su
+  valor nuevo.
+- **AVISO DADO ANTES DE APLICAR, y conviene que quede escrito: no había NI UNA
+  FILA PRIVADA.** Cero perfiles, cero libros, cero lecturas. O sea que la
+  salvaguarda de arriba no protegió a nadie y la apertura fue **total**: 19
+  personas vieron ampliada su exposición sin haberlo pedido. Es la decisión
+  del titular, se avisó, y lo que se haya visto mientras tanto, visto está.
+- `personal_note` **no se toca y no puede tocarse**: es privada siempre y es
+  independiente de la visibilidad (§3).
+- Los **defaults de columna** de `profile_visibility` y `default_visibility`
+  pasan a `'public'`.
+
+### La migración que faltaba, y por qué la cazó la suite
+
+`conversations_insert` llamaba a **`private.are_contacts` directamente**, no a
+través de los dos helpers de mensajes que sí se repuntaron. Se quedó sin
+migrar, y el efecto estaba mal **por los dos lados**: dos personas que se
+siguen no podían abrir conversación, y dos que fueron contactos y ya no se
+siguen sí podían.
+
+- **Lo cazó la suite pgTAP, no el repaso a mano**, y da exactamente el
+  síntoma que §3 advierte: el caso 111 devolvía `42501`, la conversación no se
+  creaba, y el que reventaba era el **113**, que inserta un mensaje en ella.
+  Leyendo solo la última línea del CLI no se habría visto nada.
+- Después se barrió el esquema vivo entero —`pg_policies`, `pg_proc`,
+  `pg_views`— buscando `are_contacts`: **esa era la única que quedaba**. El
+  barrido de `pg_proc` hay que filtrarlo con `p.prokind = 'f'`, o
+  `pg_get_functiondef` revienta con `42809` al llegar a un agregado.
+- Va en **migración aparte** porque la anterior ya estaba aplicada a
+  producción. `are_contacts` se queda en pie, sin usar, como `contacts`.
+
+### Lo que NO cambia, y conviene decirlo
+
+- **El bloqueo sigue tapando, no borrando** (§4.7): esconde el seguimiento en
+  los dos sentidos y desbloquear lo devuelve. No se copia el «bloquear elimina
+  el seguimiento» de Instagram, que es justo el error destructivo que se
+  corrigió el 19-12-2026.
+- **`can_view` sigue siendo la única fuente de verdad** (§4.1, §4.2) y su
+  orden no se toca.
+- **El feed sigue sin copiar contenido** (§4.9) y **la nota personal sigue
+  siendo privada siempre** (§3).
+- **Los mensajes exigen seguimiento MUTUO** (`private.nos_seguimos`), y es la
+  decisión que mantiene en pie las dos razones de §4.20: no hace falta
+  ninguna excepción nueva a la RLS de `profiles`, y **no hay moderación**, así
+  que abrirlos a desconocidos sería el camino corto para molestar a alguien.
+  Las cuatro reglas de §4.20 siguen intactas: dejar de seguiros **no borra el
+  historial**, solo impide escribir.
+- **Sin métricas ni tabla de eventos** (§4.23, decisión del 31-12-2026).
+
+### La matriz pgTAP: 177 → 195
+
+Es el trozo más grande y el que de verdad sujeta todo esto. **Ni una
+referencia a `public.contacts` queda en el fichero.**
+
+- **Los 19 títulos que afirmaban la regla derogada se reescriben, no se
+  silencian**, que es la regla de la casa. Entre ellos el 12 («Bloquear
+  elimina el contacto» ya reescrito una vez), el 53, el 57, el 62, el 69 y los
+  103-106.
+- **Casos nuevos 178-193**, con tres personajes más —Nora, pública; Omar,
+  privado; Pepe, que bloquea—: el seguimiento es **direccional** (seguir a
+  alguien no le deja ver lo tuyo); un perfil público acepta al insertar y uno
+  privado deja pendiente; al pasar de privado a público los pendientes se
+  aceptan; un bloqueo tapa en los dos sentidos y desbloquear devuelve; los
+  mensajes exigen mutuo; `contadores_de_perfil` no devuelve nombres;
+  `buscar_personas` da el vínculo correcto. **194-195** para `indexable`.
+- **OJO CON `wishlist_visibility`, que es lo que cazaron los casos 180 y 182
+  al primer intento.** `user_books_select` **no mira `visibility` cuando el
+  estado es `to_read`**: mira `wishlist_visibility`, que es independiente a
+  propósito (§3). Dejándola al default, esos libros nacían **públicos** —el
+  default sale del perfil, y un perfil nace público— y los dos casos daban
+  `1` en vez de `0` **sin probar nada de lo que dicen probar**. Se fijan las
+  dos columnas en el fixture, y queda escrito allí.
+- El número del plan, en `resumir.sed`, con ella.
+
+### La interfaz
+
+**«Contacto» desaparece de lo que lee el usuario**: Seguir · Siguiendo ·
+Seguidores · Dejar de seguir. Los nombres de fichero y de ruta **no** cambian,
+por lo mismo que el repositorio sigue diciendo «libralia» (cabecera de este
+documento): no se ven y renombrarlos rompe enlaces.
+
+- **`/contactos` SIGUE SIENDO LA RUTA**, y la pantalla se llama **Personas**.
+  Lo que cambia es el modelo, no la dirección, y hay enlaces repartidos por
+  los chats de la beta. Mismo criterio que conservó `?tab=avisos` y
+  `?tab=buscar` (§12). Cinco pestañas: **Siguiendo · Seguidores · Lo que leen
+  · Mensajes · Solicitudes**.
+  - **«Solicitudes» solo se pinta con el perfil en privado**, que es el único
+    caso en que hay algo que atender: con uno público el trigger acepta al
+    insertar y la pestaña estaría siempre vacía. **No cuesta un viaje**:
+    `perfilDeLaSesion` gana la columna `profile_visibility` en el `select` que
+    el layout raíz ya hace una vez por carga (§12).
+  - **Las que mandas tú y siguen pendientes NO se pierden**: salen en
+    «Siguiendo» como **«Solicitado»**, con el botón que las cancela. Es lo que
+    hace Instagram, y quita una consulta y una pestaña.
+  - **Siguiendo y Seguidores son DOS listas y no una** porque el vínculo dejó
+    de ser simétrico. Lo que comparten —la fila, el botón, el icono de
+    mensaje— vive en `lista-personas.tsx` para que no diverjan, que es lo que
+    le pasó a «Me lo apunto» (§12, 17-12-2026). El buscador va **solo** en
+    «Siguiendo»: buscar a quien te sigue no es una intención que tenga nadie.
+  - **UNA sola consulta** a `follows` sirve para las tres listas y para el
+    vínculo de cada fila. No hace falta ninguna función `security definer`
+    para **tus propias** listas: `follows_select` ya las deja ver.
+    `lista_seguimientos` existe para ver las de **otra** persona.
+- **El vínculo tiene SEIS estados**, no cuatro: `ninguno`, `pendiente`,
+  `sigo`, `me_sigue`, `me_pide`, `mutuo` (`src/lib/seguir.ts`). Los cinco
+  primeros sin `me_pide` son los que devuelve `public.buscar_personas`: allí
+  quien te ha pedido seguirte sale como `ninguno`, lo cual **no miente** —tú
+  no le sigues— y el botón correcto sigue siendo «Seguir»; atenderlo se hace
+  en su perfil y en «Solicitudes», que es donde cabe «Aceptar» y «Rechazar».
+- **`BotonSeguir` está escrito UNA VEZ** y lo pintan cinco pantallas. Contorno
+  lila cuando **hace** algo («Seguir») y contorno gris cuando solo informa de
+  lo que ya hay y sirve para deshacerlo («Siguiendo», «Solicitado»): en una
+  lista de veinte personas, veinte píldoras lilas idénticas no dicen en cuáles
+  queda algo por hacer.
+- **El icono de mensaje solo sale con vínculo MUTUO**, en las tres listas que
+  lo pintan. Ofrecerlo sin eso llevaría a una conversación que no deja
+  escribir.
+- **El perfil ajeno** gana el botón, los **dos contadores enlazados** y —lo
+  importante— su biblioteca visible si es público. La «tarjeta mínima» deja de
+  ser lo normal y pasa a ser lo que se ve de un perfil **privado** al que no
+  sigues.
+  - Los contadores van por `public.contadores_de_perfil`, `security definer`
+    acotada y **noveno** caso del patrón de §4.13, §4.16, §4.17, §4.19 y las
+    dos de §12: `follows_select` solo deja ver **tus** filas, así que contar
+    las de otro por la vía normal daría siempre cero. Devuelve dos enteros y
+    nada más: ni un id, ni un nombre.
+  - **Las dos listas viven en UNA sola ruta**, `/perfil/[username]/[lista]`,
+    porque son la misma pantalla con otro `p_tipo`. Quién puede verlas lo
+    decide `lista_seguimientos`: solo de un perfil **público** o del tuyo —de
+    uno privado su lista de seguidores es suya, el mismo criterio que su
+    biblioteca— y sin bloqueos. Aquí no se comprueba nada: si no vuelve nada,
+    no se enseña nada, y eso no distingue «no tiene» de «no puedes verlo».
+- **ESTA PANTALLA SE ABRE AHORA SIN CUENTA**, y eso había que arreglarlo: un
+  perfil público se lee sin sesión, así que aterriza gente de fuera y se
+  encontraba una **barra inferior de cinco pestañas que la mandaban a
+  `/login`**, que es una pared, no una navegación. Ahora hace lo mismo que
+  `Pantalla` desde el 26-12-2026: la marca arriba y, al pie, por dónde entrar.
+  `MarcaLibbook` y `PieSinSesion` **se exportan** en vez de copiarse, que es
+  el error que ya se pagó con el `<dialog>` de compartir (§12).
+- **Perfil → Editar gana el bloque «Privacidad de tu cuenta»** con los tres
+  interruptores reales, juntos: **tipo de perfil**, **salir en el directorio**
+  (`discoverable`) y **salir en buscadores** (`indexable`).
+  - **El tipo de perfil NO SE PODÍA CAMBIAR desde la app hasta hoy**: nacía en
+    `'contacts'` y ahí se quedaba. Al abrir Libbook hacía falta la puerta de
+    vuelta, o la apertura no tendría marcha atrás.
+  - La interfaz ofrece dos, `public` y `contacts`. `private` sigue en el enum
+    y en `can_view`, y si alguien lo tiene puesto desde la base se respeta:
+    sería un perfil que ni sus seguidores ven. Es **§4.6 invertido**.
+  - **Con el perfil privado, «salir en buscadores» va deshabilitado y se
+    guarda como `false` a la fuerza**, y no es cosmético: el navegador **no
+    manda los campos deshabilitados**, así que llegaría `off` de todas formas
+    — pero además es la verdad, porque un perfil privado no se puede leer sin
+    sesión y ningún robot la tiene. Así el valor guardado no depende de cómo
+    se pintó el formulario.
+  - **NO se añade «mantener mis notas personales privadas»**, que venía en la
+    propuesta: ya lo están siempre y no se puede desactivar (§3). **Un
+    interruptor que no se puede apagar es mentira.** Va en texto fijo.
+- **«Lo que dicen tus contactos» pasa a «Lo que dicen otros lectores»**, y
+  **sin tocar una línea de autorización**: `src/lib/resenas-contactos.ts` ya
+  consultaba con el cliente del usuario y ya resolvía los nombres con
+  `tarjetas_de_perfil` (§4.17) justo porque una lectura pública puede ser de
+  alguien que no es contacto tuyo. En cuanto hay lecturas públicas, aparecen
+  solas. **Es la idea que §4.23 dejó anotada como «hoy no es posible», y sale
+  gratis.**
+- **El enlace `/i/{usuario}` deja de mandar una solicitud y pasa a seguir**,
+  aceptado al momento si el perfil es público. Quien invita recibe «te sigue»
+  en vez de una solicitud que atender.
+- **El registro dice qué será público** antes del botón, junto al aviso de los
+  términos, y dice a la vez que se puede cerrar: un aviso sin salida es una
+  advertencia, no información (§9).
+- **La pestaña de la barra inferior pasa de «Contactos» a «Personas»**, y el
+  icono no cambia.
+
+### Actividad: Siguiendo y Descubrir
+
+Tres pestañas donde había dos. **`/actividad` a secas sigue siendo
+«Siguiendo»**, que es lo que había en esa URL: quien tenga la pestaña abierta
+no cambia de sitio. `?tab=avisos` intacto.
+
+- **Descubrir** es lo **público** y reciente de toda la app, de quien sea. Dos
+  vistas nuevas, `descubrir_altas` / `descubrir_lecturas`, gemelas de las del
+  feed con una condición cambiada: `visibility = 'public'` en vez de
+  seguimiento, y fuera lo propio y lo de quien ya sigues, que está en la otra
+  pestaña. **`security_invoker = true`**, como las de hoy, así que la RLS de
+  `user_books`/`reading_sessions` sigue decidiendo y la matriz no se mueve
+  (§4.8).
+- **Reaccionar y comentar funcionan igual sobre lo que salga ahí**, y ese es
+  **el único sitio de todo este cambio donde se amplía quién puede ESCRIBIR**:
+  `private.feed_alta_visible` / `feed_lectura_visible` ganan la rama pública,
+  con sus casos pgTAP. `can_view` sigue delante de todo, que es lo que corta
+  con un bloqueo.
+- **Hasta hoy una pestaña de descubrimiento habría salido vacía siempre**,
+  porque no existía nada público que enseñar. Es la mitad de lo que la
+  apertura hace posible.
+- El estado vacío de «Siguiendo» ya no lleva al directorio sino a
+  **Descubrir**: quien ve esa pantalla no tiene a quién seguir, y ahora hay
+  dónde encontrarlo sin buscar por nombre.
+
+### Buscadores
+
+- **`profiles.indexable boolean not null default true`**, con su interruptor.
+  Sin trigger de inmutabilidad: es una preferencia del dueño, el mismo
+  razonamiento que `discoverable` (§4.23).
+- **`src/app/robots.ts` y `src/app/sitemap.ts`, que no existían.** El sitemap
+  lleva las fichas de libro (catálogo, público de siempre) y los perfiles
+  **públicos e indexables**, y se consulta **con el cliente del usuario, no
+  con la clave de servicio**: para un robot es `anon`, así que RLS recorta.
+- **`robots: { index: false, follow: false }` por defecto en el layout raíz**,
+  y opt-in explícito en las cinco pantallas que se comparten: las cuatro
+  legales y la ficha de un libro. Hasta hoy **ninguna pantalla lo declaraba**,
+  y eso era un descuido que este cambio vuelve peligroso.
+- Las dos defensas **no se solapan**: `Disallow` impide entrar, el `noindex`
+  impide indexar la URL si el robot llega por un enlace de fuera. Lo que de
+  verdad protege sigue siendo RLS.
+
+### Textos legales, y el banner
+
+Un texto legal que no recoge lo que la app hace, miente (§9).
+
+- **`/privacidad`** cuenta los tres niveles, que lo público se ve **sin
+  cuenta** y puede salir en buscadores, los tres interruptores, **que las
+  cuentas existentes se abrieron** y que lo `private` siguió privado, y que
+  las notas personales no se publican nunca. El apartado del **art. 9 RGPD**
+  —lo que uno lee revela religión, ideología, orientación o salud— pasa de
+  importante a **crítico**, porque hasta hoy eso solo lo veían los contactos.
+- **`/terminos`** gana un párrafo sobre qué significa publicar en abierto.
+- **El banner de Inicio** (`banner-apertura.tsx`) lo cuenta y enlaza a los
+  ajustes. **No pregunta: informa.** Se descarta **para siempre**, al revés
+  que los otros dos, que vuelven a los 30 días: un aviso de un cambio que ya
+  ocurrió no tiene por qué repetirse. Cede el paso a los otros dos al revés
+  que de costumbre: este va **primero**.
+
+### Verificación
+
+Suite pgTAP **195 casos**, aplicada con `supabase db push --remote` y leída
+con `resumir.sed` (§3), nunca por la última línea del CLI. `npx tsc --noEmit`,
+`npx eslint src --max-warnings=0` y **`npm run build`**.
+
+**Lo que falta, y va dicho**: los scripts de Playwright. Ni los nuevos
+—seguir a un perfil público y a uno privado, dejar de seguir, quitarse un
+seguidor, Descubrir, «Lo que dicen otros lectores»— ni el repaso de los que
+dan por supuesto el vínculo mutuo (`smoke12`, `16`, `43`, `44`, `53`, `54`,
+`59`, `61`). La batería sigue parada de todas formas (§9), pero eso no es una
+excusa: estos se lanzarían de uno en uno.
+
 ## 5. Flujo principal de usuario
 
 1. Barra de búsqueda (título, autor o ISBN): buscar y dar de alta son el mismo flujo, no dos pantallas separadas.
@@ -946,7 +1307,7 @@ mientras la batería entera siga parada (§9).
      - **Primera medición real, 29-12-2026, sobre 20 cuentas**: **5 volvieron otro día** (y una es la del titular, así que **4 personas**), **5 usaron la app solo el día del alta** y **10 no han escrito nunca nada**. Las **seis** altas del 20-12 y las **tres** del 25-12 no dejaron ninguna activa.
      - **Dónde se cae el embudo, y es un dato, no una impresión**: casi todos los que no han escrito nada **sí tienen un contacto aceptado**, o sea que se registraron y aceptaron la invitación. Lo que no llegan a hacer es **añadir el primer libro**. El alta y el enlace de invitación funcionan; el paso siguiente no.
    - Importar CSV de Goodreads: **aplazado**, no se construye todavía. Antes de hacerlo, preguntar a la gente de la beta si usa Goodreads y si le serviría; solo se retoma si hay demanda real.
-3. **Social (hecho)**: perfiles públicos, solicitudes de contacto, ver bibliotecas de contactos, bloqueos, reportes (mínimo viable, sin email, se repasan en Supabase Studio) feed (altas + lecturas, con opt-in `share_activity`), reacciones a los eventos del feed (§4.13) notificaciones (§4.15) y comentarios en los eventos de Actividad (§4.16, 15-12-2026; sustituyen al "aplazado" que figuraba aquí), con **respuestas de un nivel** desde el 20-12-2026) **mensajes directos entre contactos** (§4.20, 20-12-2026; estaban en la fase 6 como "solo si la piden") y **avisos push** de mensaje, comentario y solicitud de contacto (§4.15, 21-12-2026). **Instagram** (§4.21, 30-12-2026) está en una rama aparte, en preview: entrar con Instagram e importar las reseñas ya escritas, y en esa misma rama va el **directorio de personas** (§4.23, 31-12-2026), que es lo primero que deroga la decisión de no poder buscar usuarios por coincidencia parcial. **"Ha cambiado su foto de perfil" como evento del feed: aplazado** (14-12-2026, decisión expresa). Pedía una tabla de eventos de perfil o una vista nueva sobre `profiles` con su matriz pgTAP, y el feed hoy solo referencia altas y lecturas; se retoma si la beta pide más movimiento en Actividad.
+3. **Social (hecho)**: perfiles públicos, solicitudes de contacto, ver bibliotecas de contactos, bloqueos, reportes (mínimo viable, sin email, se repasan en Supabase Studio) feed (altas + lecturas, con opt-in `share_activity`), reacciones a los eventos del feed (§4.13) notificaciones (§4.15) y comentarios en los eventos de Actividad (§4.16, 15-12-2026; sustituyen al "aplazado" que figuraba aquí), con **respuestas de un nivel** desde el 20-12-2026) **mensajes directos entre contactos** (§4.20, 20-12-2026; estaban en la fase 6 como "solo si la piden") y **avisos push** de mensaje, comentario y solicitud de contacto (§4.15, 21-12-2026). **Instagram** (§4.21, 30-12-2026) está en una rama aparte, en preview: entrar con Instagram e importar las reseñas ya escritas, y en esa misma rama va el **directorio de personas** (§4.23, 31-12-2026), que es lo primero que deroga la decisión de no poder buscar usuarios por coincidencia parcial. **Y el 01-01-2027 Libbook pasa a ser ABIERTO** (§4.24): seguir es unilateral, el perfil nace público, `can_view` deja de ser simétrica y Actividad gana la pestaña «Descubrir». Es lo que hace posible enseñar algo de alguien que no es contacto tuyo, que es lo que §4.23 había dejado anotado dos veces como «hoy no es posible». **"Ha cambiado su foto de perfil" como evento del feed: aplazado** (14-12-2026, decisión expresa). Pedía una tabla de eventos de perfil o una vista nueva sobre `profiles` con su matriz pgTAP, y el feed hoy solo referencia altas y lecturas; se retoma si la beta pide más movimiento en Actividad.
 4. Estadísticas, escáner de ISBN con cámara, foto con IA, normalización de géneros, reto anual. **El primer trozo de esto ya está, en la rama `instagram`**: dar de alta un libro contándolo con tus palabras (§4.22, 30-12-2026), que es un LLM leyendo lo que escribe el usuario, no inventando datos bibliográficos (§6).
 5. App móvil (Expo).
 6. Crecimiento: recomendaciones y clubes. (La **mensajería** salió de aquí el 20-12-2026: está hecha, en fase 3, §4.20.)
@@ -1115,7 +1476,7 @@ Consecuencias de entonces, ya resueltas:
     - **Lo que decía esta ficha el 28-12-2026 era falso y se reescribe, no se silencia**: culpaba al encadenado de scroll de los carruseles en WebKit y señalaba `viewport-fit=cover` como siguiente sospechoso. El usuario no usa iOS.
     - **`overflow-x: clip` en `html, body` se queda como cinturón, sabiendo lo que no hace**: con el fallo delante **no lo impedía** —se seguían desplazando los 118 px—, porque recorta lo que desborda por contenido, no atrapa a un absoluto fugado. El `overscroll-behavior-x: contain` de los carruseles también se queda: es correcto por su cuenta, aunque no fuera esto.
 - **La barra inferior tiene que estar desde el PRIMER pintado** (28-12-2026). En Inicio no se veía hasta un segundo después de abrir, y como lo normal es tocar la pantalla mientras tanto parecía que "no sale hasta que haces scroll". La causa: Inicio era la **única** pantalla que envolvía `<Pantalla>` entera —cara y barra incluidas— en un `<Suspense>`, así que mientras cargaban sus seis consultas no había marco. Biblioteca, Actividad y Contactos siempre lo han hecho al revés. Ahora `Home()` lee la sesión (memoizada, sin viaje nuevo), monta el marco y deja **solo el contenido** dentro del `<Suspense>`. **Regla**: el marco va fuera; lo que tarda, dentro.
-- Toda la navegación vive en la barra inferior fija (`src/components/barra-inferior.tsx`): **Inicio / Biblioteca / Buscar / Actividad / Contactos**. No hay menú superior (`NavInterna` está borrado).
+- Toda la navegación vive en la barra inferior fija (`src/components/barra-inferior.tsx`): **Inicio / Biblioteca / Buscar / Actividad / Personas** (la quinta se llamó "Contactos" hasta el 01-01-2027, §4.24; la ruta sigue siendo `/contactos`). No hay menú superior (`NavInterna` está borrado).
   - **Contactos ocupa desde el 15-12-2026 el quinto sitio, que era de Perfil.** Su icono son tres caras (`contactos` en `TRAZOS`): la del centro es el dibujo que tenía `perfil` al 80 %, y las de los lados son cabezas casi cerradas con el hueco mirando al centro, como si las tapara la de delante — dos arcos sueltos se leían como paréntesis. Va en un solo `d` con varios subtrazos: sin relleno equivale a varios `<path>`.
 - **A Perfil se entra por la cara, arriba a la izquierda, y está en todas las pantallas con navegación** (15-12-2026). `src/components/cara-perfil.tsx`: enlace a `/perfil` con `aria-label="Ir a mi perfil"` que enseña la foto si la hay y el monograma si no. La regla es "donde va la barra inferior, va la cara", así que la pintan `Pantalla` y, a mano porque llevan marco propio, `/perfil/[username]` y `/libros/nuevo`. **No** está en `/libros/[id]/leido`, que es un paso de un flujo y tampoco lleva barra inferior.
   - En Inicio va grande (44 px) y con la marca a su derecha, que `Pantalla` recibe en la prop `marca`; en el resto va pequeña (30 px), que es cromo y no debe comerse 44 px de alto en cada lista. Lo vigila `smoke38`, que la busca en las 16 pantallas y comprueba que no sale dos veces.

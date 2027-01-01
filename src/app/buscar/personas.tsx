@@ -3,10 +3,8 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Avatar } from "@/components/avatar";
-import { BotonEnvio } from "@/components/boton-accion";
 import { BotonPrincipal, EstadoVacio } from "@/components/pantalla";
 import { IconoBuscar } from "@/components/iconos";
-import { enviarSolicitud } from "@/lib/contactos-actions";
 import {
   buscarPersonas,
   MINIMO_TEXTO,
@@ -14,7 +12,7 @@ import {
   POR_PAGINA,
   type Persona,
 } from "@/lib/personas";
-import { BOTON_ACCION_LIBRO } from "@/components/botones";
+import { BotonSeguir } from "@/components/boton-seguir";
 
 // Buscar lectores. Vive dentro de /buscar y no en una pestaña propia de la
 // barra inferior: el documento de producto lo pide así y tiene razón, porque
@@ -66,7 +64,7 @@ export async function Personas({ q, pagina }: { q: string; pagina: number }) {
         <EstadoVacio
           titulo="Encuentra a otros lectores"
           texto="Escribe un nombre o un @usuario. También puedes invitar a quien todavía no esté en Libbook."
-          accion={<BotonPrincipal href="/contactos">Ver mis contactos</BotonPrincipal>}
+          accion={<BotonPrincipal href="/contactos">Ver a quien sigo</BotonPrincipal>}
         />
       )}
 
@@ -140,38 +138,21 @@ function FilaPersona({ persona, volverA }: { persona: Persona; volverA: string }
   );
 }
 
-// Qué se ofrece depende del vínculo que ya hay, que lo devuelve la propia
-// función de la base. Hasta el 20-12-2026 el buscador ofrecía "Enviar
-// solicitud" también a quien ya era contacto, y esa solicitud no llegaba a
-// ninguna parte: la rechazan la política y el `unique` de la tabla.
+// Qué se ofrece depende del vínculo, que lo devuelve la propia función de la
+// base en su columna `vinculo` (§4.23). Desde el 31-12-2026 son CINCO estados
+// y no cuatro, porque el vínculo es direccional: "le sigo" y "me sigue" son
+// cosas distintas y ofrecen botones distintos.
+//
+// El botón lo pinta `BotonSeguir`, que es el mismo de las otras cuatro
+// pantallas. Lo único propio de aquí es que a quien te ha pedido seguirte se
+// le ofrece ir a su perfil, que es donde se acepta.
 function Accion({ persona, volverA }: { persona: Persona; volverA: string }) {
-  if (persona.vinculo === "contacto") {
-    return (
-      <span className="flex-none text-[11px] font-semibold leading-[14px] text-[#6B7280]">
-        Ya es contacto
-      </span>
-    );
-  }
-  if (persona.vinculo === "enviada") {
-    return (
-      <span className="flex-none text-[11px] font-semibold leading-[14px] text-[#6B7280]">
-        Solicitud enviada
-      </span>
-    );
-  }
-  if (persona.vinculo === "recibida") {
-    return (
-      <Link
-        href={`/perfil/${persona.username}`}
-        className={`flex-none ${BOTON_ACCION_LIBRO}`}
-      >
-        Responder
-      </Link>
-    );
-  }
   return (
-    <form action={enviarSolicitud.bind(null, persona.id, persona.username, volverA)}>
-      <BotonEnvio className={`flex-none ${BOTON_ACCION_LIBRO}`}>Conectar</BotonEnvio>
-    </form>
+    <BotonSeguir
+      id={persona.id}
+      username={persona.username}
+      vinculo={persona.vinculo}
+      volverA={volverA}
+    />
   );
 }

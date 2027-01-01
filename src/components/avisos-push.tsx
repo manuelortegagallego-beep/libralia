@@ -25,12 +25,12 @@ const TEXTO: Record<EstadoPush, { titulo: string; cuerpo: string }> = {
   activo: {
     titulo: "Avisos activados en este dispositivo",
     cuerpo:
-      "Te avisaremos de los mensajes, los comentarios y las solicitudes de contacto. El aviso dice quién y dónde, nunca lo que te han escrito.",
+      "Te avisaremos de los mensajes, los comentarios y de quien pida seguirte. El aviso dice quién y dónde, nunca lo que te han escrito.",
   },
   inactivo: {
     titulo: "Avisos en este dispositivo",
     cuerpo:
-      "Que te suene el móvil cuando alguien te escriba, comente en tus libros o te pida ser tu contacto. El aviso no enseña el texto: para leerlo hay que abrir Libbook.",
+      "Que te suene el móvil cuando alguien te escriba, comente en tus libros o te pida seguirte. El aviso no enseña el texto: para leerlo hay que abrir Libbook.",
   },
   denegado: {
     titulo: "Avisos bloqueados",

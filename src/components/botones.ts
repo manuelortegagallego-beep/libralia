@@ -116,3 +116,19 @@ export const BOTON_MODAL = `${BOTON_MODAL_BASE} bg-white hover:bg-[#EDE7FB]`;
 // sobre el libro que el usuario ya eligió, no hay libros promocionados, y la
 // afiliación se declara en las cuatro páginas legales y bajo el botón.
 export const BOTON_MODAL_COMPRA = `${BOTON_MODAL_BASE} border-[#5B3FE0] bg-[#5B3FE0] text-white hover:bg-[#4B32C4]`;
+
+
+// SEGUIR / SIGUIENDO (31-12-2026). Son el mismo botón en dos estados, y la
+// diferencia de color dice cuál de los dos: contorno lila (BOTON_ACCION_LIBRO
+// y los de arriba) cuando el botón HACE algo nuevo —"Seguir"—, y contorno gris
+// cuando solo informa de lo que ya hay y sirve para deshacerlo —"Siguiendo",
+// "Solicitado"—.
+//
+// No es decoración: en una lista de veinte personas, la mitad seguidas, veinte
+// píldoras lilas idénticas no dicen en cuáles queda algo por hacer. El gris es
+// el mismo `#F3F4F6` de los bordes y separadores de toda la app (§12).
+export const BOTON_SEGUIR =
+  "inline-flex items-center justify-center whitespace-nowrap rounded-full border border-[#DAD2F8] px-[11px] py-[6px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] hover:bg-[#EDE7FB]";
+
+export const BOTON_SIGUIENDO =
+  "inline-flex items-center justify-center whitespace-nowrap rounded-full border border-[#F3F4F6] bg-[#FAFAFA] px-[11px] py-[6px] text-[11px] font-semibold leading-[14px] text-[#6B7280] hover:bg-[#F3F4F6]";

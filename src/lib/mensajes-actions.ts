@@ -91,7 +91,7 @@ export async function enviarMensaje(
 
   const conversacionId = await obtenerOCrearConversacion(supabase, userId, otro.id)
   if (!conversacionId) {
-    return { error: 'Solo puedes escribir a tus contactos.' }
+    return { error: 'Solo puedes escribir a quien sigues y te sigue.' }
   }
 
   const { data, error } = await supabase
@@ -104,7 +104,7 @@ export async function enviarMensaje(
     return {
       error:
         error.code === '42501'
-          ? 'Ya no puedes escribir aquí: habéis dejado de ser contactos.'
+          ? 'Ya no puedes escribir aquí: habéis dejado de seguiros.'
           : 'No se ha podido enviar el mensaje.',
     }
   }

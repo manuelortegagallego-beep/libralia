@@ -8,32 +8,39 @@ import { BotonPrincipal, EstadoVacio, Pantalla } from "@/components/pantalla";
 import { Avatar } from "@/components/avatar";
 import { firmarAvatares } from "@/lib/avatares";
 import {
-  aceptarSolicitud,
+  aceptarSeguidor,
   desbloquearUsuario,
-  eliminarContacto,
+  quitarSeguidor,
 } from "@/lib/contactos-actions";
+import { vinculoEntre, type FilaFollow } from "@/lib/seguir";
+import { perfilDeLaSesion } from "@/lib/perfil-sesion";
 import { BOTON_ACCION_LIBRO } from "@/components/botones";
 import { BotonInvitar } from "@/components/boton-invitar";
 import { LecturasDeContactos } from "./lecturas-contactos";
 import { ListaMensajes } from "./lista-mensajes";
-import { ListaContactos, type ContactoVista } from "./lista-contactos";
+import { ListaPersonas, type PersonaVista } from "./lista-personas";
 
-// La lista de contactos depende de quién ha iniciado sesión: nunca es estática.
+// La lista depende de quién ha iniciado sesión: nunca es estática.
 export const instant = false;
 
-// Contactos dejó de ser una pestaña de Perfil el 15-12-2026: tiene varias
-// secciones propias y no caben dos filas de pestañas en 390 px. Se llega
-// desde la barra inferior, desde el contador "Contactos" de Mi perfil y desde
-// Actividad.
+// PERSONAS (31-12-2026; se llamó "Contactos" hasta hoy).
 //
-// El 20-12-2026 desapareció la pestaña "Buscar": buscar a alguien y mirar a
-// quién ya tienes eran la misma intención partida en dos sitios, y había que
-// elegir pestaña antes de escribir. El buscador vive ahora dentro de
-// "Contactos" —que se llamó "Tus contactos" hasta el 21-12-2026— y el hueco
-// que dejó lo ocupa "Mensajes" (§4.20).
+// Dejó de ser una pestaña de Perfil el 15-12-2026: tiene varias secciones
+// propias y no caben dos filas de pestañas en 390 px. Se llega desde la barra
+// inferior, desde los contadores de Mi perfil y desde Actividad.
+//
+// LA RUTA SIGUE SIENDO `/contactos`, y eso es deliberado: lo que cambia es el
+// modelo, no la dirección, y hay enlaces repartidos por los chats de la beta.
+// Es el mismo criterio que conservó `?tab=avisos` cuando "Avisos" pasó a
+// llamarse "Notificaciones", y `?tab=buscar` cuando esa pestaña desapareció
+// (§12). Lo pegado en un chat no se corrige solo.
+//
+// Las dos listas son DOS y no una porque el vínculo dejó de ser simétrico: a
+// quien sigues y quien te sigue ya no son la misma gente.
 const SECCIONES = [
-  { valor: "contactos", etiqueta: "Contactos" },
-  { valor: "lecturas", etiqueta: "Sus lecturas" },
+  { valor: "siguiendo", etiqueta: "Siguiendo" },
+  { valor: "seguidores", etiqueta: "Seguidores" },
+  { valor: "lecturas", etiqueta: "Lo que leen" },
   { valor: "mensajes", etiqueta: "Mensajes" },
   { valor: "solicitudes", etiqueta: "Solicitudes" },
 ] as const;
@@ -42,37 +49,52 @@ type Valor = (typeof SECCIONES)[number]["valor"];
 
 type Props = { searchParams: Promise<{ tab?: string }> };
 
-export default async function ContactosPage({ searchParams }: Props) {
+export default async function PersonasPage({ searchParams }: Props) {
   const { tab } = await searchParams;
-  // `?tab=buscar` ya no existe, pero hay enlaces repartidos (y gente con la
-  // pestaña abierta): cae en "Contactos", que es donde está ahora el
-  // buscador. Mismo criterio que con `?tab=avisos` en Actividad (§12).
-  const actual: Valor = SECCIONES.find((s) => s.valor === tab)?.valor ?? "contactos";
+  // `?tab=buscar` y `?tab=contactos` ya no existen, pero hay enlaces
+  // repartidos (y gente con la pestaña abierta): caen en "Siguiendo", que es
+  // donde está ahora el buscador.
+  const actual: Valor = SECCIONES.find((s) => s.valor === tab)?.valor ?? "siguiendo";
+
+  // "Solicitudes" SOLO con perfil privado, que es el único caso en que hay
+  // algo que atender: con uno público el trigger acepta el seguimiento al
+  // insertar, así que la pestaña estaría siempre vacía y una pestaña vacía es
+  // ruido. Las que mandas tú y siguen pendientes no se pierden: salen en
+  // "Siguiendo" como "Solicitado", con el botón que las cancela.
+  //
+  // No cuesta un viaje: `perfilDeLaSesion` está memoizada dentro de la
+  // petición y el layout raíz ya la ha pedido (§12), y `privado` es una
+  // columna más de ese mismo `select`.
+  const yo = await perfilDeLaSesion();
+  const privado = yo?.privado ?? false;
+  const visibles = SECCIONES.filter((s) => s.valor !== "solicitudes" || privado);
+  // Con perfil público, un enlace a ?tab=solicitudes no debe dejar la pantalla
+  // sin ninguna pestaña activa.
+  const seccion: Valor = actual === "solicitudes" && !privado ? "siguiendo" : actual;
 
   return (
     <Pantalla
-      titulo="Contactos"
-      subtitulo="Tu círculo lector."
-      tabs={SECCIONES.map((s) => ({
-        href: s.valor === "contactos" ? "/contactos" : `/contactos?tab=${s.valor}`,
+      titulo="Personas"
+      subtitulo="A quién sigues y quién te sigue."
+      tabs={visibles.map((s) => ({
+        href: s.valor === "siguiendo" ? "/contactos" : `/contactos?tab=${s.valor}`,
         etiqueta: s.etiqueta,
-        activa: s.valor === actual,
+        activa: s.valor === seccion,
       }))}
     >
       <Suspense fallback={<p className="text-gray-500">Cargando…</p>}>
-        {actual === "lecturas" ? (
+        {seccion === "lecturas" ? (
           <LecturasDeContactos />
-        ) : actual === "mensajes" ? (
+        ) : seccion === "mensajes" ? (
           <ListaMensajes />
         ) : (
-          <Listas seccion={actual} />
+          <Listas seccion={seccion} />
         )}
       </Suspense>
     </Pantalla>
   );
 }
 
-type ContactoFila = { requester_id: string; addressee_id: string; status: string };
 type PerfilMini = {
   id: string;
   username: string;
@@ -92,7 +114,11 @@ type Reporte = {
 // una lista lo que se quiere es seguir despachándola (§12, 17-12-2026).
 const VOLVER_SOLICITUDES = "/contactos?tab=solicitudes";
 
-async function Listas({ seccion }: { seccion: "contactos" | "solicitudes" }) {
+async function Listas({
+  seccion,
+}: {
+  seccion: "siguiendo" | "seguidores" | "solicitudes";
+}) {
   await connection();
   const supabase = await createClient();
   const {
@@ -102,15 +128,22 @@ async function Listas({ seccion }: { seccion: "contactos" | "solicitudes" }) {
     redirect("/login");
   }
 
-  const { data: contactos } = await supabase
-    .from("contacts")
-    .select("requester_id, addressee_id, status")
-    .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`)
-    .returns<ContactoFila[]>();
+  // UNA sola consulta para las tres listas y para el vínculo de cada fila.
+  // `follows_select` deja ver las filas en las que eres el que sigue o el
+  // seguido, así que esto es todo lo tuyo y nada más: no hace falta ninguna
+  // función `security definer` para tus propias listas. `lista_seguimientos`
+  // existe para ver las de OTRA persona, que es otra pregunta.
+  const { data: follows } = await supabase
+    .from("follows")
+    .select("follower_id, followee_id, status")
+    .or(`follower_id.eq.${user.id},followee_id.eq.${user.id}`)
+    .returns<FilaFollow[]>();
 
-  const filas = contactos ?? [];
+  const filas = follows ?? [];
   const otrosIds = Array.from(
-    new Set(filas.map((f) => (f.requester_id === user.id ? f.addressee_id : f.requester_id)))
+    new Set(
+      filas.map((f) => (f.follower_id === user.id ? f.followee_id : f.follower_id))
+    )
   );
 
   const { data: perfiles } = otrosIds.length
@@ -143,11 +176,11 @@ async function Listas({ seccion }: { seccion: "contactos" | "solicitudes" }) {
   // El cast es porque database.types.ts no conoce todavía estas dos, como ya
   // pasa con `tarjetas_de_perfil` en notificaciones.ts.
   //
-  // Se piden ANTES que las listas porque desde el 19-12-2026 bloquear ya no
-  // borra el vínculo de contacto: la fila sigue ahí, tapada por `can_view`,
-  // para que desbloquear la devuelva. Sin este filtro, un bloqueado saldría
-  // a la vez en "Contactos" (como "alguien", porque su perfil no se
-  // puede leer) y en "Contactos bloqueados".
+  // Se piden ANTES que las listas porque bloquear no borra el vínculo
+  // (§4.7, 19-12-2026): la fila sigue ahí, tapada por `can_view`, para que
+  // desbloquear la devuelva. Sin este filtro, un bloqueado saldría a la vez
+  // en "Siguiendo" (como "alguien", porque su perfil no se puede leer) y en
+  // "Personas bloqueadas".
   const [{ data: bloqueadosRaw }, { data: reportesRaw }] = await Promise.all([
     supabase.rpc("mis_bloqueados"),
     supabase.rpc("mis_reportes"),
@@ -155,64 +188,74 @@ async function Listas({ seccion }: { seccion: "contactos" | "solicitudes" }) {
   const bloqueados = (bloqueadosRaw ?? []) as unknown as Bloqueado[];
   const reportes = (reportesRaw ?? []) as unknown as Reporte[];
   const estaBloqueado = (id: string) => bloqueados.some((b) => b.id === id);
-  const elOtro = (f: ContactoFila) =>
-    f.requester_id === user.id ? f.addressee_id : f.requester_id;
   // Un bloqueo en cualquiera de los dos sentidos saca la fila de aquí: lo que
   // devuelve `mis_bloqueados()` son los que has bloqueado tú, y a quien te ha
   // bloqueado a ti tampoco se le puede leer el perfil, así que saldría como
   // "alguien". Las dos cosas se resuelven con el mismo filtro.
-  const visible = (f: ContactoFila) =>
-    !estaBloqueado(elOtro(f)) && usernamePor(elOtro(f)) !== "";
+  const visible = (id: string) => !estaBloqueado(id) && usernamePor(id) !== "";
 
-  const aceptados = filas.filter((f) => f.status === "accepted" && visible(f));
+  const aVista = (id: string): PersonaVista => ({
+    id,
+    username: usernamePor(id),
+    nombre: nombrePor(id),
+    foto: fotoPor(id),
+    vinculo: vinculoEntre(filas, user.id, id),
+  });
+
+  // "Siguiendo" incluye lo que has pedido y aún no te han aceptado, marcado
+  // como "Solicitado": es tu intención de seguir a alguien, y si no saliera
+  // aquí no habría dónde cancelarla. Es además lo que hace Instagram.
+  const siguiendo = filas
+    .filter((f) => f.follower_id === user.id && visible(f.followee_id))
+    .map((f) => f.followee_id);
+  const seguidores = filas
+    .filter(
+      (f) => f.followee_id === user.id && f.status === "accepted" && visible(f.follower_id)
+    )
+    .map((f) => f.follower_id);
   const recibidas = filas.filter(
-    (f) => f.status === "pending" && f.addressee_id === user.id && visible(f)
-  );
-  const enviadas = filas.filter(
-    (f) => f.status === "pending" && f.requester_id === user.id && visible(f)
+    (f) => f.followee_id === user.id && f.status === "pending" && visible(f.follower_id)
   );
 
   if (seccion === "solicitudes") {
-    if (recibidas.length === 0 && enviadas.length === 0) {
+    if (recibidas.length === 0) {
       return (
         <EstadoVacio
           titulo="Nada pendiente"
-          texto={<>Aquí verás las solicitudes que te lleguen y las que mandes tú.</>}
-          accion={<BotonPrincipal href="/contactos">Buscar contactos</BotonPrincipal>}
+          texto={<>Aquí verás a quien te pida seguirte, porque tu perfil es privado.</>}
+          accion={<BotonPrincipal href="/buscar?tipo=personas">Buscar lectores</BotonPrincipal>}
         />
       );
     }
     return (
       <div className="flex flex-col gap-6">
-        <Grupo titulo="Recibidas" vacio="No tienes solicitudes pendientes.">
+        <Grupo titulo="Quieren seguirte" vacio="">
           {recibidas.map((f) => (
             <Fila
-              key={f.requester_id}
-              nombre={nombrePor(f.requester_id)}
-              username={usernamePor(f.requester_id)}
-              foto={fotoPor(f.requester_id)}
+              key={f.follower_id}
+              nombre={nombrePor(f.follower_id)}
+              username={usernamePor(f.follower_id)}
+              foto={fotoPor(f.follower_id)}
               accion={
-                // Hasta el 31-12-2026 esta lista no ofrecía NADA: para
-                // aceptar había que entrar en el perfil, y para rechazar no
-                // había forma desde aquí. Sin confirmación, al revés que
-                // eliminar un contacto ya aceptado (§12): una solicitud
-                // pendiente no se pierde, se puede volver a mandar.
+                // Sin confirmación, al revés que dejar de seguir a alguien
+                // (§12): una solicitud pendiente no se pierde, se puede
+                // volver a mandar.
                 <div className="flex flex-none items-center gap-2">
                   <form
-                    action={aceptarSolicitud.bind(
+                    action={aceptarSeguidor.bind(
                       null,
-                      f.requester_id,
-                      usernamePor(f.requester_id),
+                      f.follower_id,
+                      usernamePor(f.follower_id),
                       VOLVER_SOLICITUDES
                     )}
                   >
                     <BotonEnvio className={BOTON_ACCION_LIBRO}>Aceptar</BotonEnvio>
                   </form>
                   <form
-                    action={eliminarContacto.bind(
+                    action={quitarSeguidor.bind(
                       null,
-                      f.requester_id,
-                      usernamePor(f.requester_id),
+                      f.follower_id,
+                      usernamePor(f.follower_id),
                       VOLVER_SOLICITUDES
                     )}
                   >
@@ -225,47 +268,34 @@ async function Listas({ seccion }: { seccion: "contactos" | "solicitudes" }) {
             />
           ))}
         </Grupo>
-
-        <Grupo titulo="Enviadas" vacio="No has enviado ninguna solicitud.">
-          {enviadas.map((f) => (
-            <Fila
-              key={f.addressee_id}
-              nombre={nombrePor(f.addressee_id)}
-              username={usernamePor(f.addressee_id)}
-              foto={fotoPor(f.addressee_id)}
-              accion={
-                <form
-                  action={eliminarContacto.bind(
-                    null,
-                    f.addressee_id,
-                    usernamePor(f.addressee_id),
-                    VOLVER_SOLICITUDES
-                  )}
-                >
-                  <BotonEnvio className="flex-none rounded-full px-3 py-2 text-xs font-semibold leading-[15px] text-[#6B7280] transition hover:bg-gray-50">
-                    Cancelar
-                  </BotonEnvio>
-                </form>
-              }
-            />
-          ))}
-        </Grupo>
       </div>
     );
   }
 
-  // "Contactos" ya no tiene estado vacío con ilustración: su sitio lo
-  // ocupan el buscador y el botón de invitar, que es lo que de verdad saca a
-  // alguien de tener cero contactos. El botón que había llevaba a
-  // `?tab=buscar`, una pestaña que ya no existe.
-  const vista: ContactoVista[] = aceptados.map((f) => {
-    const id = elOtro(f);
-    return { id, username: usernamePor(id), nombre: nombrePor(id), foto: fotoPor(id) };
-  });
+  if (seccion === "seguidores") {
+    return (
+      <div className="flex flex-col gap-6">
+        <ListaPersonas
+          personas={seguidores.map(aVista)}
+          vacio="Todavía no te sigue nadie."
+        />
+        <Suspense fallback={null}>
+          <BotonInvitar />
+        </Suspense>
+      </div>
+    );
+  }
 
+  // "Siguiendo" no tiene estado vacío con ilustración: su sitio lo ocupan el
+  // buscador y el botón de invitar, que es lo que de verdad saca a alguien de
+  // no seguir a nadie.
   return (
     <div className="flex flex-col gap-6">
-      <ListaContactos contactos={vista} />
+      <ListaPersonas
+        personas={siguiendo.map(aVista)}
+        buscador
+        vacio="Todavía no sigues a nadie."
+      />
 
       <Suspense fallback={null}>
         <BotonInvitar />
@@ -274,7 +304,7 @@ async function Listas({ seccion }: { seccion: "contactos" | "solicitudes" }) {
       {/* Sin ninguno, no se pinta ni el titular: un título sobre un hueco
           sugiere que falta algo por cargar. */}
       {bloqueados.length > 0 && (
-        <Grupo titulo="Contactos bloqueados" vacio="">
+        <Grupo titulo="Personas bloqueadas" vacio="">
           {bloqueados.map((b) => (
             <Fila
               key={b.id}
@@ -290,7 +320,7 @@ async function Listas({ seccion }: { seccion: "contactos" | "solicitudes" }) {
       )}
 
       {reportes.length > 0 && (
-        <Grupo titulo="Contactos reportados" vacio="">
+        <Grupo titulo="Personas reportadas" vacio="">
           {reportes.map((r) => (
             <Fila
               key={r.id}

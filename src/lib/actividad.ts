@@ -35,19 +35,32 @@ const CAMPOS_ALTA =
 const CAMPOS_LECTURA =
   "event_id, actor_username, actor_display_name, work_id, titulo, outcome, rating, review, contains_spoilers, event_at";
 
+// `fuente` elige la pestaña (31-12-2026): "siguiendo" es el feed de siempre y
+// "descubrir" es lo PÚBLICO y reciente de quien no sigues.
+//
+// Las cuatro vistas son `security_invoker = true`, así que la RLS de
+// `user_books`/`reading_sessions` sigue decidiendo qué filas pasan y la matriz
+// de permisos no se mueve (§4.8). Las de descubrir son gemelas de las del feed
+// con una condición cambiada: `visibility = 'public'` en vez de seguimiento, y
+// fuera lo de quien ya sigues, que está en la otra pestaña.
+export type FuenteFeed = "siguiendo" | "descubrir";
+
 export async function cargarEventos(
   supabase: SupabaseClient,
-  limite: number
+  limite: number,
+  fuente: FuenteFeed = "siguiendo"
 ): Promise<Evento[]> {
+  const vistaAltas = fuente === "descubrir" ? "descubrir_altas" : "feed_altas";
+  const vistaLecturas = fuente === "descubrir" ? "descubrir_lecturas" : "feed_lecturas";
   const [{ data: altas }, { data: lecturas }] = await Promise.all([
     supabase
-      .from("feed_altas")
+      .from(vistaAltas)
       .select(CAMPOS_ALTA)
       .order("event_at", { ascending: false })
       .limit(limite)
       .returns<Alta[]>(),
     supabase
-      .from("feed_lecturas")
+      .from(vistaLecturas)
       .select(CAMPOS_LECTURA)
       .order("event_at", { ascending: false })
       .limit(limite)

@@ -95,10 +95,17 @@ export async function Pantalla({
   );
 }
 
+// Las dos piezas de abajo se exportan porque hay dos pantallas con marco
+// propio que también se abren sin cuenta: la ficha de un libro (desde el
+// 26-12-2026) y el perfil de alguien (desde el 31-12-2026, cuando un perfil
+// público pasó a leerse sin sesión). Escribirlas otra vez allí sería el error
+// que ya se pagó con el `<dialog>` de compartir, del que había dos copias y
+// solo una llevaba el `m-auto` que lo centra (§12).
+
 // La marca, arriba a la izquierda, en lugar de la cara: sin sesión no hay
 // cara que enseñar, y un círculo vacío que no lleva a ninguna parte sería
 // peor que nada. De paso dice dónde ha aterrizado quien abre el enlace.
-function MarcaLibbook() {
+export function MarcaLibbook() {
   return (
     <Link href="/" className="flex items-center gap-[7px] transition hover:opacity-70">
       <LogoLibro tam={30} />
@@ -115,7 +122,7 @@ function MarcaLibbook() {
 // contenido a propósito: quien llega por un enlace viene a ver un libro, no a
 // registrarse, y pedírselo antes de enseñárselo es el modo más rápido de que
 // cierre la pestaña.
-function PieSinSesion() {
+export function PieSinSesion() {
   return (
     <section className="mt-2 flex flex-col items-center gap-[10px] rounded-[20px] border border-[#F3D9BE] bg-[#FDEFE2] px-[18px] py-[17px] text-center">
       <p className="text-[14px] font-bold leading-[18px] tracking-[-0.2px] text-[#2B2440]">

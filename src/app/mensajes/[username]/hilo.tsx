@@ -188,7 +188,7 @@ export function Hilo({
         // El historial no se borra al dejar de ser contactos (§4.20): se lee,
         // pero no se escribe. Decirlo evita que parezca que la app falla.
         <p className="rounded-2xl border border-[#F3F4F6] bg-[#FAFAFA] p-[11px] text-xs leading-4 text-[#555064]">
-          Ya no sois contactos, así que no puedes escribir aquí. Lo que os
+          Ya no os seguís los dos, así que no puedes escribir aquí. Lo que os
           escribisteis sigue estando.
         </p>
       )}

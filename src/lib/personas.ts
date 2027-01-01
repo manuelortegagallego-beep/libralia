@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { firmarAvatares } from "@/lib/avatares";
-import type { Vinculo } from "@/lib/contactos-actions";
+import type { Vinculo } from "@/lib/seguir";
 
 // Buscar lectores por una parte de su nombre (31-12-2026).
 //

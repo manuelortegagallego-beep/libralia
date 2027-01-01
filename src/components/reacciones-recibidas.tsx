@@ -24,7 +24,7 @@ export function ReaccionesRecibidas({
   return (
     <div className="flex flex-col gap-[5px]">
       <p className="text-[13px] font-bold leading-4 text-[#2B2440]">
-        Reacciones de tus contactos
+        Reacciones de quien te sigue
       </p>
       {lineas.map((l) => (
         <p

@@ -26,7 +26,7 @@ export function ElegirUsuarioForm({ sugerencia }: { sugerencia: string }) {
 
       <TarjetaAcceso
         titulo="Elige tu nombre de usuario"
-        subtitulo="Es con lo que te encontrarán tus contactos."
+        subtitulo="Es con lo que te encontrarán otros lectores."
       >
         <form action={action} className="flex w-full flex-col gap-[10px]">
           <div className="flex flex-col gap-[6px]">

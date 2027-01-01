@@ -28,17 +28,18 @@ export async function GET(
     data: { user },
   } = await supabase.auth.getUser()
 
-  // Quien ya tiene sesión no necesita registrarse: se manda la solicitud en
-  // el acto y se le deja en el perfil de quien le invita.
+  // Quien ya tiene sesión no necesita registrarse: empieza a seguirle en el
+  // acto y se le deja en su perfil. Con un perfil público el seguimiento
+  // entra ya aceptado (lo decide `private.follows_status`, no esto).
   if (user) {
     const { data } = await supabase.rpc('find_user_by_username', { p_username: username })
     const encontrado = (data as { id: string }[] | null)?.[0]
     if (encontrado) {
-      // Si ya hay vínculo (aceptado o pendiente) el índice único lo rechaza:
-      // no es un error que haya que enseñar, ya están en contacto.
+      // Si ya le sigue (aceptado o pendiente) la clave primaria lo rechaza:
+      // no es un error que haya que enseñar, ya está hecho.
       await supabase
-        .from('contacts')
-        .insert({ requester_id: user.id, addressee_id: encontrado.id, status: 'pending' })
+        .from('follows')
+        .insert({ follower_id: user.id, followee_id: encontrado.id })
       return NextResponse.redirect(`${origin}/perfil/${username}`)
     }
     return NextResponse.redirect(`${origin}/contactos`)

@@ -66,7 +66,7 @@ export default function CookiesPage() {
               </code>,
               "Cookie técnica",
               "Propia",
-              "Recuerda quién te invitó cuando llegas por un enlace de invitación y todavía no te has registrado, para enviarle la solicitud de contacto al terminar.",
+              "Recuerda quién te invitó cuando llegas por un enlace de invitación y todavía no te has registrado, para empezar a seguirle al terminar.",
               "7 días",
             ],
             [

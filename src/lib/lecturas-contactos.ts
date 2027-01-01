@@ -30,23 +30,28 @@ type FilaLibro = {
   } | null;
 };
 
-// Ids de los contactos aceptados de quien pregunta.
+// Ids de la gente a la que sigues, aceptado.
+//
+// Desde el 31-12-2026 se cuenta A QUIÉN SIGUES y no quién te sigue, y no es
+// indiferente: "Lo que leen" es lo que leen los que tú has elegido leer. Si
+// contara a tus seguidores, la pantalla se llenaría con los libros de gente a
+// la que no sigues.
+//
+// Quién aparece de verdad sigue decidiéndolo RLS, no esta lista: el recuento
+// se hace con el cliente del usuario, así que `can_view` ya ha quitado lo que
+// no puede ver (§4.9).
 export async function idsDeMisContactos(
   supabase: SupabaseClient,
   userId: string
 ): Promise<string[]> {
   const { data } = await supabase
-    .from("contacts")
-    .select("requester_id, addressee_id")
+    .from("follows")
+    .select("followee_id")
     .eq("status", "accepted")
-    .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`)
-    .returns<{ requester_id: string; addressee_id: string }[]>();
+    .eq("follower_id", userId)
+    .returns<{ followee_id: string }[]>();
 
-  return Array.from(
-    new Set(
-      (data ?? []).map((f) => (f.requester_id === userId ? f.addressee_id : f.requester_id))
-    )
-  );
+  return Array.from(new Set((data ?? []).map((f) => f.followee_id)));
 }
 
 export async function librosMasLeidosPorContactos(

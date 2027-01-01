@@ -21,6 +21,12 @@ export type PerfilSesion = {
   username: string;
   displayName: string | null;
   foto: string | null;
+  // Si tu perfil es privado (31-12-2026). Va aquí y no en una consulta propia
+  // porque es una columna más del mismo `select`, que ya se hace una vez por
+  // carga: cero viajes nuevos. Lo usa Personas para decidir si pinta la
+  // pestaña "Solicitudes", que con perfil público no tiene nada que atender
+  // —el trigger acepta el seguimiento al insertar—.
+  privado: boolean;
 };
 
 export const perfilDeLaSesion = cache(async (): Promise<PerfilSesion | null> => {
@@ -38,7 +44,7 @@ export const perfilDeLaSesion = cache(async (): Promise<PerfilSesion | null> => 
 
   const { data: perfil } = await supabase
     .from("profiles")
-    .select("username, display_name, avatar_url")
+    .select("username, display_name, avatar_url, profile_visibility")
     .eq("id", user.id)
     .single();
   if (!perfil) return null;
@@ -47,5 +53,6 @@ export const perfilDeLaSesion = cache(async (): Promise<PerfilSesion | null> => 
     username: perfil.username,
     displayName: perfil.display_name,
     foto: await firmarAvatar(supabase, perfil.avatar_url),
+    privado: perfil.profile_visibility !== "public",
   };
 });

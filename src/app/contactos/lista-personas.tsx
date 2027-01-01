@@ -5,17 +5,25 @@ import { useActionState, useState } from "react";
 import { Avatar } from "@/components/avatar";
 import { IconoMensaje } from "@/components/iconos";
 import { BotonEnvio } from "@/components/boton-accion";
-import { aceptarSolicitud, buscarUsuario, enviarSolicitud } from "@/lib/contactos-actions";
+import { buscarUsuario } from "@/lib/contactos-actions";
+import type { Vinculo } from "@/lib/seguir";
+import { BotonSeguir } from "@/components/boton-seguir";
 
-// "Contactos", con su buscador (20-12-2026; la pestaña se llamó "Tus
-// contactos" hasta el 21-12-2026).
+// La lista de personas, que sirve para "Siguiendo" y para "Seguidores"
+// (31-12-2026; antes era solo "Contactos", con su buscador, del 20-12-2026).
 //
-// UN SOLO CAMPO QUE HACE DOS COSAS. Hasta hoy había dos pestañas, "Tus
-// contactos" y "Buscar", y había que decidir a cuál ibas ANTES de escribir
-// nada: si buscabas a alguien que ya tenías, acababas en la pestaña
-// equivocada y encima te ofrecía mandarle una solicitud. Ahora se escribe en
-// un sitio: filtra los que ya tienes según tecleas y, si no encaja ninguno y
-// lo escrito es un nombre de usuario válido, ofrece buscarlo en Libbook.
+// Son dos listas y no una porque el vínculo dejó de ser simétrico: a quien
+// sigues y quien te sigue ya no son la misma gente. Lo que comparten —la
+// fila, el botón, el icono de mensaje— está aquí para que no diverjan, que es
+// lo que le pasó a "Me lo apunto" (§12, 17-12-2026).
+//
+// EL BUSCADOR SOLO VA EN "SIGUIENDO", y ahí hace dos cosas con un solo campo.
+// Hasta el 20-12-2026 había dos pestañas, "Tus contactos" y "Buscar", y había
+// que decidir a cuál ibas ANTES de escribir nada: si buscabas a alguien que ya
+// tenías, acababas en la equivocada y encima te ofrecía mandarle una
+// solicitud. Ahora se escribe en un sitio: filtra los que ya sigues según
+// tecleas y, si no encaja ninguno y lo escrito es un nombre de usuario válido,
+// ofrece buscarlo en Libbook.
 //
 // El filtrado es en memoria sobre lo que el servidor ya ha traído. Buscar
 // fuera sigue siendo la búsqueda EXACTA de siempre (`find_user_by_username`),
@@ -26,16 +34,29 @@ import { aceptarSolicitud, buscarUsuario, enviarSolicitud } from "@/lib/contacto
 // @usuario". Debajo se ofrece además el directorio, que es lo único que sirve
 // cuando lo escrito no es un nombre de usuario ("mari paz").
 
-export type ContactoVista = {
+export type PersonaVista = {
   id: string;
   username: string;
   nombre: string;
   foto: string | null;
+  vinculo: Vinculo;
 };
 
 const USERNAME_RE = /^[a-z0-9_]{3,30}$/;
 
-export function ListaContactos({ contactos }: { contactos: ContactoVista[] }) {
+export function ListaPersonas({
+  personas,
+  // "Siguiendo" trae el buscador; "Seguidores" no. Buscar a quien te sigue no
+  // es una intención que tenga nadie, y el campo robaría la primera pantalla
+  // a la lista que se ha venido a ver.
+  buscador = false,
+  vacio,
+}: {
+  personas: PersonaVista[];
+  buscador?: boolean;
+  vacio: string;
+}) {
+  const contactos = personas;
   const [q, setQ] = useState("");
   const [state, buscarAction] = useActionState(buscarUsuario, undefined);
 
@@ -56,9 +77,10 @@ export function ListaContactos({ contactos }: { contactos: ContactoVista[] }) {
 
   return (
     <div className="flex flex-col gap-3">
+      {buscador && (
       <div className="flex flex-col gap-1">
         <label htmlFor="q" className="text-sm font-medium text-gray-700">
-          Buscar en tus contactos o por nombre de usuario
+          Buscar entre quienes sigues, o por nombre de usuario
         </label>
         <input
           id="q"
@@ -71,6 +93,7 @@ export function ListaContactos({ contactos }: { contactos: ContactoVista[] }) {
           className="rounded-xl border border-[#F3F4F6] bg-[#FAFAFA] p-[10px] focus:border-[#5B3FE0] focus:outline-none"
         />
       </div>
+      )}
 
       {filtrados.length > 0 ? (
         <ul className="flex flex-col divide-y divide-[#F3F4F6] rounded-2xl border border-[#F3F4F6] px-[11px]">
@@ -92,20 +115,25 @@ export function ListaContactos({ contactos }: { contactos: ContactoVista[] }) {
               </Link>
               {/* Escribirle sin pasar por su perfil: es lo más frecuente, y
                   dos pantallas para una frase sobraban. Solo el icono, que a
-                  390 px es lo que cabe al lado del nombre. */}
-              <EnlaceMensaje username={c.username} nombre={c.nombre} />
+                  390 px es lo que cabe al lado del nombre.
+
+                  SOLO CON VÍNCULO MUTUO desde el 31-12-2026: escribir exige
+                  que os sigáis los dos (§4.20), así que ofrecerlo sin eso
+                  llevaría a una conversación que no deja escribir. */}
+              {c.vinculo === "mutuo" && (
+                <EnlaceMensaje username={c.username} nombre={c.nombre} />
+              )}
+              <BotonSeguir id={c.id} username={c.username} vinculo={c.vinculo} />
             </li>
           ))}
         </ul>
       ) : (
         <p className="text-sm text-gray-500">
-          {limpio
-            ? "Ninguno de tus contactos encaja con eso."
-            : "Todavía no tienes contactos."}
+          {limpio ? "Nadie de esa lista encaja con eso." : vacio}
         </p>
       )}
 
-      {buscarFuera && (
+      {buscador && buscarFuera && (
         <form action={buscarAction}>
           <input type="hidden" name="username" value={limpio} />
           <BotonEnvio className="w-full rounded-full border border-[#DAD2F8] px-4 py-2 text-sm font-semibold text-[#5B3FE0] transition hover:bg-[#EDE7FB]">
@@ -122,7 +150,7 @@ export function ListaContactos({ contactos }: { contactos: ContactoVista[] }) {
 
       {/* Y si lo escrito no da con nadie de los tuyos, el directorio, que
           busca por coincidencia parcial y por nombre, no solo por @usuario. */}
-      {limpio.length >= 3 && filtrados.length === 0 && (
+      {buscador && limpio.length >= 3 && filtrados.length === 0 && (
         <Link
           href={`/buscar?tipo=personas&q=${encodeURIComponent(limpio)}`}
           className="self-center text-xs font-semibold text-[#5B3FE0] hover:underline"
@@ -139,6 +167,10 @@ export function ListaContactos({ contactos }: { contactos: ContactoVista[] }) {
 // Lo que se ofrece sobre alguien que acabas de encontrar depende de lo que ya
 // tengas con él. Antes se ofrecía siempre "Enviar solicitud", también a un
 // contacto, y esa solicitud no llegaba a ninguna parte.
+//
+// Desde el 31-12-2026 el botón es el mismo `BotonSeguir` de las otras cuatro
+// pantallas, así que los cinco estados del vínculo se leen igual aquí que en
+// el directorio.
 function Encontrado({
   state,
 }: {
@@ -166,26 +198,16 @@ function Encontrado({
         </div>
       </Link>
 
-      {state.vinculo === "contacto" ? (
-        // Ya lo tienes: lo único que falta aquí es poder escribirle.
-        <EnlaceMensaje username={r.username} nombre={nombre} />
-      ) : state.vinculo === "enviada" ? (
-        <span className="flex-none text-[11px] leading-[14px] text-gray-500">
-          Solicitud enviada
-        </span>
-      ) : state.vinculo === "recibida" ? (
-        <form action={aceptarSolicitud.bind(null, r.id, r.username, null)}>
-          <BotonEnvio className="flex-none rounded-full bg-[#5B3FE0] px-[11px] py-[6px] text-[11px] font-semibold leading-[14px] text-white hover:bg-[#4B32C4]">
-            Aceptar
-          </BotonEnvio>
-        </form>
-      ) : (
-        <form action={enviarSolicitud.bind(null, r.id, r.username, null)}>
-          <BotonEnvio className="flex-none rounded-full bg-[#5B3FE0] px-[11px] py-[6px] text-[11px] font-semibold leading-[14px] text-white hover:bg-[#4B32C4]">
-            Enviar solicitud
-          </BotonEnvio>
-        </form>
-      )}
+      {/* El icono de mensaje SOLO con vínculo mutuo, y no es cosmético: desde
+          el 31-12-2026 escribir exige que os sigáis los dos
+          (`private.nos_seguimos`, §4.20). Ofrecerlo sin eso llevaría a una
+          conversación que no deja escribir. */}
+      <div className="flex flex-none items-center gap-2">
+        {state.vinculo === "mutuo" && (
+          <EnlaceMensaje username={r.username} nombre={nombre} />
+        )}
+        <BotonSeguir id={r.id} username={r.username} vinculo={state.vinculo ?? "ninguno"} />
+      </div>
     </div>
   );
 }

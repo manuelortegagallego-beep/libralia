@@ -4,16 +4,9 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { volverA as rutaDeVuelta } from '@/lib/volver'
+import { vinculoCon, type Vinculo } from '@/lib/seguir'
 
 export type ResultadoBusqueda = { id: string; username: string; display_name: string }
-
-// Qué relación tienes ya con quien acabas de buscar. Hasta el 20-12-2026 no
-// se miraba, así que el buscador ofrecía "Enviar solicitud" sobre alguien que
-// YA era contacto tuyo: la solicitud no llegaba a ninguna parte (la política
-// `contacts_insert` y el `unique` de la tabla la rechazan) y no se entendía
-// por qué. Se lee con el cliente del usuario, porque RLS ya le deja ver sus
-// propias filas de `contacts`: no hace falta ninguna función nueva.
-export type Vinculo = 'ninguno' | 'enviada' | 'recibida' | 'contacto'
 
 export type ContactoState =
   | {
@@ -26,13 +19,15 @@ export type ContactoState =
 
 const USERNAME_RE = /^[a-z0-9_]{3,30}$/
 
-// Búsqueda exacta por username: no hay autocompletado (ver find_user_by_username
-// en el esquema), así evitamos enumerar usuarios del sistema.
+// Búsqueda EXACTA por username. Desde el 31-12-2026 hay ademas un directorio
+// que busca por coincidencia parcial (§4.23), y esta no sobra: encuentra
+// también a quien se ha quitado del directorio, que es lo que hace que ese
+// interruptor signifique "no salgo en las búsquedas por nombre" y no "soy
+// inencontrable para quien ya sabe mi @usuario".
 //
-// /perfil/{username} usa esta misma función como reserva cuando la ficha
-// completa no es visible todavía (perfil con profile_visibility='contacts',
-// el valor por defecto, y sin ningún vínculo previo): así un enlace al perfil
-// de alguien sirve también de invitación, con los mismos datos mínimos.
+// /perfil/{username} la usa como reserva cuando la ficha completa no es
+// visible: un perfil PRIVADO al que no sigues. Hasta el 31-12-2026 ese era el
+// caso normal —el valor por defecto era 'contacts'— y ahora es la excepción.
 export async function buscarUsuario(
   _prevState: ContactoState,
   formData: FormData
@@ -57,25 +52,9 @@ export async function buscarUsuario(
     data: { user },
   } = await supabase.auth.getUser()
 
-  let vinculo: Vinculo = 'ninguno'
-  if (user) {
-    const { data: fila } = await supabase
-      .from('contacts')
-      .select('requester_id, status')
-      .or(
-        `and(requester_id.eq.${user.id},addressee_id.eq.${encontrado.id}),and(requester_id.eq.${encontrado.id},addressee_id.eq.${user.id})`
-      )
-      .maybeSingle<{ requester_id: string; status: string }>()
-
-    if (fila) {
-      vinculo =
-        fila.status === 'accepted'
-          ? 'contacto'
-          : fila.requester_id === user.id
-            ? 'enviada'
-            : 'recibida'
-    }
-  }
+  const vinculo: Vinculo = user
+    ? await vinculoCon(supabase, user.id, encontrado.id)
+    : 'ninguno'
 
   return { resultado: encontrado, vinculo }
 }
@@ -91,87 +70,85 @@ async function uidActual() {
   return user.id
 }
 
-// `volverA` existe desde el 31-12-2026, para el directorio de personas: desde
-// una lista de resultados lo que se quiere es seguir mirando la lista, no
-// acabar en el perfil del último al que has escrito. Se filtra con
-// `rutaInternaSegura` aunque hoy lo componga el servidor: si mañana llega de
-// la URL, un `?volverA=https://otracosa` sería un open redirect de manual
-// (§5.8, el mismo motivo por el que se filtra `volver`).
-export async function enviarSolicitud(
+// Hay que revalidar LA RUTA DE DESTINO, no solo la lista: al volver a la
+// misma de la que se salio, el `redirect` con ancla solo mueve el scroll, asi
+// que la fila seguiria ofreciendo el boton de antes. Es el aviso de §12 que ya
+// mordió con "Me lo apunto" el 17-12-2026, y lo cazó smoke59.
+async function volverYRevalidar(volverA: string | null, porDefecto: string): Promise<never> {
+  const aDonde = rutaDeVuelta(volverA, porDefecto)
+  revalidatePath(aDonde.split('#')[0].split('?')[0])
+  revalidatePath('/contactos')
+  redirect(aDonde)
+}
+
+// SEGUIR. El `status` NO se manda: lo pone `private.follows_status`, que mira
+// el `profile_visibility` del seguido —público acepta al momento, privado deja
+// pendiente—. Va en la base porque hay varios caminos de escritura (este boton,
+// el enlace de invitacion, y el que venga después) y acordarse en cada uno es
+// acordarse de olvidarse en el siguiente (§4.5, §4.18).
+//
+// `volverA` es obligatorio aunque casi siempre sea `null`: con un parametro
+// opcional al final, `action={seguir.bind(null, id, usuario)}` queda tipado
+// como `(volverA?: string) => ...`, que React no acepta como acción de
+// formulario (espera recibir el `FormData`). Lo cazó `tsc`.
+export async function seguir(
   targetId: string,
   targetUsername: string,
-  // Obligatorio, aunque casi siempre sea `null`: con un parámetro opcional al
-  // final, `action={enviarSolicitud.bind(null, id, usuario)}` queda tipado como
-  // `(volverA?: string) => …`, que React no acepta como acción de formulario
-  // (espera recibir el `FormData`). Bindeando los tres no hay ambigüedad.
   volverA: string | null
 ) {
   const supabase = await createClient()
   const myId = await uidActual()
-  await supabase
-    .from('contacts')
-    .insert({ requester_id: myId, addressee_id: targetId, status: 'pending' })
-  // Hay que revalidar LA RUTA DE DESTINO, no solo /contactos, y no es
-  // decorativo: al volver a la misma lista de la que se salió, el `redirect`
-  // solo mueve el scroll, así que seguiría ofreciendo "Conectar" sobre
-  // alguien a quien acabas de escribir. Es el mismo aviso de §12 que ya
-  // mordió con "Me lo apunto" el 17-12-2026, y lo cazó smoke59.
-  const aDonde = rutaDeVuelta(volverA, `/perfil/${targetUsername}`)
-  revalidatePath(aDonde.split('#')[0].split('?')[0])
-  revalidatePath('/contactos')
-  redirect(aDonde)
+  await supabase.from('follows').insert({ follower_id: myId, followee_id: targetId })
+  await volverYRevalidar(volverA, `/perfil/${targetUsername}`)
 }
 
-// Como `enviarSolicitud`, con la ruta de vuelta obligatoria por lo mismo: un
-// parámetro opcional al final deja el `.bind` tipado de forma que React no lo
-// acepta como acción de formulario.
-export async function aceptarSolicitud(
-  requesterId: string,
-  requesterUsername: string,
+// DEJAR DE SEGUIR, y también CANCELAR una solicitud pendiente: las dos cosas
+// son borrar tu propia fila, así que son la misma acción. Direccional: no
+// toca lo que el otro haya decidido sobre ti.
+export async function dejarDeSeguir(
+  targetId: string,
+  targetUsername: string,
+  volverA: string | null
+) {
+  const supabase = await createClient()
+  const myId = await uidActual()
+  await supabase.from('follows').delete().eq('follower_id', myId).eq('followee_id', targetId)
+  await volverYRevalidar(volverA, `/perfil/${targetUsername}`)
+}
+
+// ACEPTAR a quien te ha pedido seguirte. Solo aparece con perfil privado: con
+// uno público el trigger ya lo aceptó al insertar y no hay nada que atender.
+export async function aceptarSeguidor(
+  followerId: string,
+  followerUsername: string,
   volverA: string | null
 ) {
   const supabase = await createClient()
   const myId = await uidActual()
   await supabase
-    .from('contacts')
+    .from('follows')
     .update({ status: 'accepted' })
-    .eq('requester_id', requesterId)
-    .eq('addressee_id', myId)
-  // Hay que revalidar LA RUTA DE DESTINO, no solo /contactos, y no es
-  // decorativo: al volver a la misma lista de la que se salió, el `redirect`
-  // solo mueve el scroll, así que seguiría ofreciendo "Conectar" sobre
-  // alguien a quien acabas de escribir. Es el mismo aviso de §12 que ya
-  // mordió con "Me lo apunto" el 17-12-2026, y lo cazó smoke59.
-  const aDonde = rutaDeVuelta(volverA, `/perfil/${requesterUsername}`)
-  revalidatePath(aDonde.split('#')[0].split('?')[0])
-  revalidatePath('/contactos')
-  redirect(aDonde)
+    .eq('follower_id', followerId)
+    .eq('followee_id', myId)
+  await volverYRevalidar(volverA, `/perfil/${followerUsername}`)
 }
 
-// Sirve tanto para rechazar una solicitud pendiente como para eliminar un
-// contacto ya aceptado: cualquiera de las dos partes puede borrar el vínculo.
-export async function eliminarContacto(
-  otherId: string,
-  otherUsername: string,
+// QUITARTE UN SEGUIDOR, y también RECHAZAR una solicitud: las dos son borrar
+// su fila hacia ti. Hasta el 31-12-2026 no existía —`contacts` guardaba una
+// sola fila, así que no había forma de cortar un sentido sin cortar el otro—.
+export async function quitarSeguidor(
+  followerId: string,
+  followerUsername: string,
   volverA: string | null
 ) {
   const supabase = await createClient()
   const myId = await uidActual()
   await supabase
-    .from('contacts')
+    .from('follows')
     .delete()
-    .or(
-      `and(requester_id.eq.${myId},addressee_id.eq.${otherId}),and(requester_id.eq.${otherId},addressee_id.eq.${myId})`
-    )
-  // Hay que revalidar LA RUTA DE DESTINO, no solo /contactos, y no es
-  // decorativo: al volver a la misma lista de la que se salió, el `redirect`
-  // solo mueve el scroll, así que seguiría ofreciendo "Conectar" sobre
-  // alguien a quien acabas de escribir. Es el mismo aviso de §12 que ya
-  // mordió con "Me lo apunto" el 17-12-2026, y lo cazó smoke59.
-  const aDonde = rutaDeVuelta(volverA, `/perfil/${otherUsername}`)
-  revalidatePath(aDonde.split('#')[0].split('?')[0])
-  revalidatePath('/contactos')
-  redirect(aDonde)
+    .eq('follower_id', followerId)
+    .eq('followee_id', myId)
+  await volverYRevalidar(volverA, `/perfil/${followerUsername}`)
 }
 
 export async function bloquearUsuario(otherId: string, otherUsername: string) {

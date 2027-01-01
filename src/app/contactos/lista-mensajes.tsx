@@ -39,7 +39,7 @@ export async function ListaMensajes() {
             mensaje de tu lista de contactos.
           </>
         }
-        accion={<BotonPrincipal href="/contactos">Ver tus contactos</BotonPrincipal>}
+        accion={<BotonPrincipal href="/contactos">Ver a quien sigo</BotonPrincipal>}
       />
     );
   }

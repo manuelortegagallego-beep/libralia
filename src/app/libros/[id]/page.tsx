@@ -528,7 +528,7 @@ async function MiEstado({
       {userBook && comentariosRecibidos.length > 0 && (
         <div className="flex flex-col gap-[5px]">
           <p className="text-[13px] font-bold leading-4 text-[#2B2440]">
-            Comentarios de tus contactos
+            Comentarios de otros lectores
           </p>
           <Comentarios
             fuente={ultima ? "lectura" : "alta"}

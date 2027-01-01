@@ -22,11 +22,14 @@ export async function BotonInvitar({
   if (!user) return null;
 
   if (maximoContactos !== undefined) {
+    // A cuánta gente sigue. Desde el 31-12-2026 el vínculo es direccional, y
+    // el que cuenta aquí es este: invitar sirve para tener a quien leer, no
+    // para tener quien te lea.
     const { count } = await supabase
-      .from("contacts")
-      .select("requester_id", { count: "exact", head: true })
-      .eq("status", "accepted")
-      .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`);
+      .from("follows")
+      .select("followee_id", { count: "exact", head: true })
+      .eq("follower_id", user.id)
+      .eq("status", "accepted");
     if ((count ?? 0) >= maximoContactos) return null;
   }
 

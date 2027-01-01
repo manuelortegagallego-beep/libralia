@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { vinculoEntre, type FilaFollow } from "@/lib/seguir";
 
 // Mensajes directos (20-12-2026). Ver CLAUDE.md §4.20.
 //
@@ -182,9 +183,14 @@ export async function cargarConversacion(
 
   const [a, b] = parOrdenado(userId, otro.id);
 
-  // Si no sois contactos no hay fila en `contacts`; el `maybeSingle` de abajo
-  // decide si se puede escribir, no esta consulta: la de verdad la hace la
-  // política `messages_insert`, que lo vuelve a comprobar (§4.1).
+  // Escribir exige seguimiento MUTUO desde el 31-12-2026
+  // (`private.nos_seguimos`, §4.20), así que hay que mirar las dos filas y no
+  // una. Esto solo decide qué se pinta: la autorización la hace la política
+  // `messages_insert`, que lo vuelve a comprobar (§4.1).
+  //
+  // El historial NO depende de esto: dejar de seguiros deja la conversación
+  // en pie y solo impide escribir, que es la primera de las cuatro reglas de
+  // §4.20. Por eso los mensajes se leen igual abajo.
   const [{ data: conv }, { data: vinculo }] = await Promise.all([
     supabase
       .from("conversations")
@@ -193,12 +199,12 @@ export async function cargarConversacion(
       .eq("user_b", b)
       .maybeSingle<{ id: string }>(),
     supabase
-      .from("contacts")
-      .select("status")
+      .from("follows")
+      .select("follower_id, followee_id, status")
       .or(
-        `and(requester_id.eq.${userId},addressee_id.eq.${otro.id}),and(requester_id.eq.${otro.id},addressee_id.eq.${userId})`
+        `and(follower_id.eq.${userId},followee_id.eq.${otro.id}),and(follower_id.eq.${otro.id},followee_id.eq.${userId})`
       )
-      .maybeSingle<{ status: string }>(),
+      .returns<FilaFollow[]>(),
   ]);
 
   let mensajes: Mensaje[] = [];
@@ -223,6 +229,6 @@ export async function cargarConversacion(
     otro,
     conversacionId: conv?.id ?? null,
     mensajes,
-    puedoEscribir: vinculo?.status === "accepted",
+    puedoEscribir: vinculoEntre(vinculo ?? [], userId, otro.id) === "mutuo",
   };
 }

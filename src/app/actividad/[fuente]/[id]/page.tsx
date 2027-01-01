@@ -67,7 +67,7 @@ async function Hilo({ fuente, id }: { fuente: "alta" | "lectura"; id: string }) 
 
   // Las vistas del feed no enseñan lo tuyo, así que un evento propio llega
   // aquí como null. No es un fallo: es que su sitio es la ficha de tu libro,
-  // donde ya están "Reacciones de tus contactos" y "Comentarios de tus
+  // donde ya están "Reacciones de quien te sigue" y "Comentarios de otros
   // contactos" y donde además puedes moderar.
   if (!evento) {
     const mio = await obraSiEsMia(supabase, fuente, id, user.id);
