@@ -55,7 +55,10 @@ async function aceptarSeguidor(page, BASE, username, opts = {}) {
   const { timeout = 15000 } = opts;
 
   await page.goto(`${BASE}/contactos?tab=solicitudes`, { waitUntil: 'networkidle' });
-  const fila = page.locator('li', { hasText: `@${username}` }).first();
+  // Por el nombre a secas, NO por `@usuario`: la fila no siempre pinta la
+  // arroba, y exigirla dejaba el helper sin encontrar una solicitud que si
+  // estaba ahi.
+  const fila = page.locator('li', { hasText: username }).first();
   await fila.waitFor({ timeout }).catch(() => {
     throw new Error(`No hay solicitud de @${username} que aceptar`);
   });

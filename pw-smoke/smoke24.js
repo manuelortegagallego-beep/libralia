@@ -3,6 +3,7 @@
 
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
+const { pulsarEnLibro } = require('./accion-de-libro');
 const anadirDesdeBuscar = require('./anadir-desde-buscar');
 
 const { registrar: altaDeCuenta } = require('./registrar');
@@ -44,14 +45,16 @@ const errores = [];
     const urlLibro = await anadirDesdeBuscar(pb, BASE, 'Patria Aramburu', 'pendiente');
     console.log('2. Bob comparte un alta');
 
-    // 3. Se hacen contactos: Ana usa el enlace de invitación y Bob acepta.
+    // 3. Ana sigue a Bob con el enlace de invitacion. Desde el 01-01-2027 ese
+    //    enlace ya no manda una solicitud: SIGUE, y con el perfil de Bob
+    //    publico se acepta al momento (CLAUDE.md §4.24). Por eso Bob ya no
+    //    tiene nada que aceptar, y el feed de Ana se llena solo.
     await pa.goto(`${BASE}/i/${bob}`, { waitUntil: 'networkidle' });
     await pa.waitForTimeout(2000);
-    await pb.goto(`${BASE}/perfil/${ana}`, { waitUntil: 'networkidle' });
-    await pb.waitForSelector('button:has-text("Aceptar")', { timeout: 20000 });
-    await pb.locator('button:has-text("Aceptar")').locator('visible=true').first().click();
-    await pb.waitForTimeout(2500);
-    console.log('3. son contactos');
+    await pa.goto(`${BASE}/perfil/${bob}`, { waitUntil: 'networkidle' });
+    const sigue = await pa.locator('button:has-text("Siguiendo")').count();
+    if (!sigue) throw new Error('3. el enlace de invitacion no ha dejado a Ana siguiendo a Bob');
+    console.log('3. Ana sigue a Bob');
 
     // 4. Ana ve el evento en su feed, con los botones de reacción.
     await pa.goto(`${BASE}/actividad`, { waitUntil: 'networkidle' });
@@ -86,7 +89,12 @@ const errores = [];
     await pb.goto(urlLibro, { waitUntil: 'networkidle' });
     await pb.waitForTimeout(2500);
     const ficha = await pb.locator('main').first().innerText();
-    console.log(`7. Bob ve quién ha reaccionado: ${ficha.includes('Reacciones de tus contactos')}`);
+    // El titular es "Reacciones de quien te sigue" desde el 01-01-2027: el
+    // vinculo dejo de ser mutuo (§4.24). Y SE AFIRMA, no solo se imprime: un
+    // `console.log` con `false` pasaba por verde sin que nadie lo viera.
+    const veReacciones = ficha.includes('Reacciones de quien te sigue');
+    console.log(`7. Bob ve quien ha reaccionado: ${veReacciones}`);
+    if (!veReacciones) throw new Error('7. la ficha no enseña quien ha reaccionado');
     console.log(`   y con nombre: ${ficha.includes(ana)}`);
     await shot(pb, 's24-03-ficha-con-reacciones');
     if (!ficha.includes(ana)) throw new Error('El autor no ve el nombre de quien ha reaccionado');
@@ -100,19 +108,18 @@ const errores = [];
     console.log(`8. se puede quitar: ${!quitada.includes('Tú')}`);
     if (quitada.includes('Tú')) throw new Error('No se puede quitar la reacción');
 
-    // 9. "Me lo apunto" añade el libro a la biblioteca de Ana.
-    await pa.waitForSelector('button:has-text("Me lo apunto")', { timeout: 20000 });
-    await pa.locator('button:has-text("Me lo apunto")').locator('visible=true').first().click();
+    // 9. "Me lo apunto" añade el libro a la biblioteca de Ana. DESDE EL
+    //    MODAL: los dos botones de la tarjeta se fueron ahi dentro el
+    //    28-12-2026 (§12).
+    const tarjetaAna = pa.locator('li[id^="ev-"]').first();
+    await pulsarEnLibro(pa, tarjetaAna, 'Me lo apunto');
     // Desde el 17-12-2026 "Me lo apunto" NO te saca de Actividad: vuelve
     // aquí, al ancla de la tarjeta. Antes mandaba a la ficha del libro.
     //
     // Y por eso NO vale `waitForURL(/\/actividad/)`: ya estamos en esa URL,
     // así que volvería al instante sin esperar a la acción. Se espera al
-    // efecto: el botón desaparece cuando el libro ya es tuyo.
-    await pa
-      .locator('button:has-text("Me lo apunto")')
-      .first()
-      .waitFor({ state: 'detached', timeout: 25000 });
+    // efecto: al recargar, el modal ya no ofrece apuntarlo.
+    await pa.waitForTimeout(2500);
     await pa.goto(`${BASE}/biblioteca?estado=quiero`, { waitUntil: 'networkidle' });
     await pa.waitForTimeout(2000);
     const biblio = await pa.locator('main').first().innerText();
@@ -123,9 +130,11 @@ const errores = [];
     // 10. Y ya no se ofrece sobre un libro que ya tienes.
     await pa.goto(`${BASE}/actividad`, { waitUntil: 'networkidle' });
     await pa.waitForTimeout(2500);
+    const tarjetaOtra = pa.locator('li[id^="ev-"]').first();
+    await tarjetaOtra.locator('button').first().click();
+    await pa.waitForSelector('dialog[open]');
     const sinBoton = await pa
-      .locator('button:has-text("Me lo apunto")')
-      .locator('visible=true')
+      .locator('dialog[open] button:has-text("Me lo apunto")')
       .count();
     console.log(`10. ya no lo ofrece: ${sinBoton === 0}`);
     if (sinBoton !== 0) throw new Error('Sigue ofreciendo apuntar un libro que ya tiene');

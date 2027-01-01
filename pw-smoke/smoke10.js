@@ -1,6 +1,6 @@
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
-const pedirContacto = require('./pedir-contacto');
+const { seguirA, aceptarSeguidor, perfilPrivado } = require('./seguir-a');
 const apagarCompartir = require('./apagar-compartir');
 
 const { registrar: altaDeCuenta } = require('./registrar');
@@ -58,10 +58,19 @@ const titulo = `Libro social ${rand}`;
     await registrar(aliceUser, aliceEmail);
     await logout();
 
-    // 2. Bob se registra, pone su visibilidad por defecto en "contactos" y
-    //    crea un libro "leído" con reseña: libro y lectura heredan ese
-    //    valor por defecto, así que ambos quedan visibles para contactos.
+    // 2. Bob se registra, se pone el PERFIL EN PRIVADO y la visibilidad por
+    //    defecto en "Seguidores", y crea un libro "leido" con resena: libro y
+    //    lectura heredan ese valor, asi que los dos quedan visibles solo para
+    //    quien el haya aceptado.
+    //
+    //    EL PERFIL EN PRIVADO ES LO QUE MANTIENE EN PIE ESTA PRUEBA
+    //    (01-01-2027, CLAUDE.md §4.24). Lo que mide es que antes de aceptar
+    //    Alice NO ve su libro, y con un perfil publico eso ya no se sostiene:
+    //    el trigger acepta el seguimiento al insertarlo y no hay un "antes".
+    //    O sea que no es un rodeo para que pase, es el unico caso en el que
+    //    la regla que prueba sigue existiendo.
     await registrar(bobUser, bobEmail);
+    await perfilPrivado(page, BASE);
     await page.goto(`${BASE}/perfil?editar=1`, { waitUntil: 'networkidle' });
     await page
       .locator('label:has(input[name="default_visibility"][value="contacts"])')
@@ -98,17 +107,19 @@ const titulo = `Libro social ${rand}`;
     await shot('32-libro-de-bob-visible-contactos');
     await logout();
 
-    // 3. Alice entra, busca a Bob. Antes de ser contactos no puede ver su
-    //    ficha completa (profile_visibility por defecto es "contacts"), así
-    //    que la búsqueda se resuelve con una tarjeta mínima + botón, no con
-    //    una redirección a /perfil/{username}.
+    // 3. Alice entra y pide seguir a Bob. Como su perfil es privado, queda
+    //    PENDIENTE, y mientras tanto no puede ver su ficha completa: la
+    //    busqueda se resuelve con una tarjeta minima + boton, no con una
+    //    redireccion a /perfil/{username}.
     await login(aliceEmail);
-    await pedirContacto(page, BASE, bobUser);
+    const vinculo = await seguirA(page, BASE, bobUser);
     await shot('33-resultado-busqueda-bob');
-    await page.waitForSelector('text=Solicitud enviada', { timeout: 10000 });
+    if (vinculo !== 'pendiente') {
+      throw new Error(`Seguir a un perfil privado deberia quedar pendiente, quedo "${vinculo}"`);
+    }
     let body = await page.innerText('body');
     if (body.includes(titulo)) {
-      throw new Error('Alice ve el libro de Bob antes de que acepte la solicitud');
+      throw new Error('Alice ve el libro de Bob antes de que acepte su solicitud');
     }
     await shot('34-solicitud-enviada');
     await logout();
@@ -116,17 +127,11 @@ const titulo = `Libro social ${rand}`;
     // 5. Bob entra, ve la solicitud en /contactos y la acepta.
     await login(bobEmail);
     await page.goto(`${BASE}/contactos?tab=solicitudes`, { waitUntil: 'networkidle' });
-    await page.waitForSelector('h2:has-text("Recibidas")', { timeout: 10000 });
     body = await page.innerText('body');
     if (!body.includes(aliceUser)) {
       throw new Error('Bob no ve la solicitud de Alice en /contactos');
     }
-    await page.click(`a:has-text("${aliceUser}")`);
-    await page.waitForSelector('text=Te ha enviado una solicitud', { timeout: 10000 });
-    await Promise.all([
-      page.waitForSelector('text=Contacto', { timeout: 10000 }),
-      page.click('button:has-text("Aceptar")'),
-    ]);
+    await aceptarSeguidor(page, BASE, aliceUser);
     await shot('35-bob-acepta-a-alice');
     await logout();
 
@@ -135,13 +140,17 @@ const titulo = `Libro social ${rand}`;
     await page.goto(`${BASE}/perfil/${bobUser}`, { waitUntil: 'networkidle' });
     body = await page.innerText('body');
     if (!body.includes(titulo)) {
-      throw new Error('Alice, ya contacto, sigue sin ver el libro de Bob');
+      throw new Error('Alice, ya aceptada, sigue sin ver el libro de Bob');
     }
     // Desde el 18-12-2026 la valoración de la estantería ajena se pinta con el
     // componente de estrellas (moradas, con su "4,0 / 5"), no con los ★ grises
     // que ADEMÁS la repetían debajo de la fila.
-    if (!body.includes('4,0 / 5')) {
-      throw new Error('No se ve la valoración de Bob');
+    // El chip "4,0 / 5" se fue de la estanteria ajena el 28-12-2026, al pasar
+    // esa lista a rejilla de tres: a 104 px se comia el ancho y quedaron solo
+    // las estrellas, con el numero en un `sr-only` (§12). Esta linea buscaba
+    // el chip; ahora mira lo que quedo.
+    if (!body.includes('4,0 de 5')) {
+      throw new Error('No se anuncia la valoracion de Bob');
     }
     if (!body.includes('Reseña de Bob')) {
       throw new Error('No se ve la reseña de Bob');
