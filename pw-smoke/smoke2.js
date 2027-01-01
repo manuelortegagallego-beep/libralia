@@ -64,10 +64,17 @@ const titulo = `Libro de prueba ${rand}`;
     await shot('07-ficha-libro-leido');
 
     // 3. Comprobar que aparece en "Mi biblioteca" con ese estado
+    // EL ESTADO YA NO SE LEE EN LA FILA. Biblioteca paso a rejilla de tres el
+    // 28-12-2026 (§12) y en 104 px no cabe el chip, asi que buscar la palabra
+    // "Leido" en la pagina no prueba nada. Lo que SI prueba el estado es en
+    // que pestana cae el libro: en "Mis lecturas" si, y en "Los quiero" no.
     await page.goto(`${BASE}/biblioteca`, { waitUntil: 'networkidle' });
     await page.waitForSelector(`text=${titulo}`, { timeout: 10000 });
     const bodyBiblioteca = await page.innerText('body');
-    if (!bodyBiblioteca.includes(titulo) || !bodyBiblioteca.includes('Leído')) {
+    await page.goto(`${BASE}/biblioteca?estado=quiero`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(1200);
+    const enLosQuiero = (await page.innerText('body')).includes(titulo);
+    if (!bodyBiblioteca.includes(titulo) || enLosQuiero) {
       throw new Error('El libro no aparece en Mi biblioteca con el estado correcto');
     }
     await shot('08-mi-biblioteca');

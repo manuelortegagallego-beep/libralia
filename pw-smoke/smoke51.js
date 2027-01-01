@@ -19,6 +19,8 @@
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 const { seguirA } = require('./seguir-a');
+const anadirDesdeBuscar = require('./anadir-desde-buscar');
+const { pulsarEnLibro } = require('./accion-de-libro');
 
 const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = process.env.BASE || 'http://localhost:3000';
@@ -29,6 +31,7 @@ const bob = `inib_${rand}`;
 const password = 'ClaveSegura123';
 const pendiente = `Alta pendiente ${rand}`;
 const leido = `Lectura terminada ${rand}`;
+const suyo = `Libro de alice ${rand}`;
 
 const RUIDO = /Failed to execute 'measure' on 'Performance'/;
 
@@ -107,6 +110,21 @@ const RUIDO = /Failed to execute 'measure' on 'Performance'/;
     // y la pestana "Solicitudes" ni se pinta (CLAUDE.md §4.24).
     await logout();
     await login(alice);
+
+    // Alice necesita UN LIBRO SUYO, y no es decorado. Desde el 31-12-2026
+    // (§4.23) Inicio distingue dos estados vacios: con la biblioteca vacia,
+    // "Estas leyendo" cede su sitio a las puertas de alta ("Añade tu primer
+    // libro"), porque un titular sobre un hueco no es un estado vacio. Sin
+    // esto, la prueba pedia una seccion que Inicio hace bien en no pintar.
+    await page.goto(`${BASE}/libros/nuevo`, { waitUntil: 'networkidle' });
+    await page.fill('#original_title', suyo);
+    await page.check('input[name="estado"][value="pendiente"]');
+    await page.click('button[type="submit"]');
+    await page.waitForURL(/\/libros\/[0-9a-f-]+$/, { timeout: 25000 });
+    // El alta manual solo ofrece tres estados; "Leyendo" se pone en la ficha.
+    await page.click('button:has-text("Leyendo")');
+    await page.waitForTimeout(2500);
+
     console.log('1. alice y bob ya son contactos');
 
     // ---- La portada ----
@@ -173,12 +191,8 @@ const RUIDO = /Failed to execute 'measure' on 'Performance'/;
     await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
     // La fila del libro PENDIENTE, no la primera de la lista: ahora en la
     // portada conviven altas y lecturas y la más reciente es la otra.
-    await page
-      .locator(`li:has-text("${pendiente}")`)
-      .locator('button:has-text("Me lo apunto")')
-      .first()
-      .click();
-    await page.waitForTimeout(3500);
+    // Desde el 28-12-2026 ese boton vive DENTRO del modal del libro (§12).
+    await pulsarEnLibro(page, page.locator(`li:has-text("${pendiente}")`).first(), 'Me lo apunto');
     await shot('51-2-tras-apuntarse');
     await page.goto(`${BASE}/biblioteca?estado=quiero`, { waitUntil: 'networkidle' });
     const bib = await page.innerText('body');
@@ -190,27 +204,13 @@ const RUIDO = /Failed to execute 'measure' on 'Performance'/;
     // Y la portada completa: con un libro propio terminado aparecen tambien
     // "Ultimos leidos" y "Recomendado para ti", que es la pantalla de cinco
     // secciones que se pidio el 18-12-2026.
-    await page.goto(`${BASE}/buscar?q=${encodeURIComponent('Ken Follett')}&estado=leido`, {
-      waitUntil: 'networkidle',
+    // El alta desde /buscar ya no despliega un formulario en la lista: la
+    // tarjeta abre el modal y "Lo he leido" guarda de un toque (§4.23). Eso
+    // lo sabe `anadirDesdeBuscar`, que ademas pone la valoracion despues, en
+    // la ficha, sobre la lectura recien creada.
+    await anadirDesdeBuscar(page, BASE, 'Ken Follett', 'leido', {
+      estrellas: '5,0 de 5 estrellas',
     });
-    // El alta se hace desde la propia lista, sin salir de /buscar
-    // (19-12-2026).
-    await page.waitForSelector('button:has-text("Añadir")', { timeout: 30000 });
-    const idFila = await page
-      .locator('li:has(button:has-text("Añadir"))')
-      .first()
-      .getAttribute('id');
-    const filaFollett = page.locator(`li[id="${idFila}"]`);
-    await filaFollett.locator('button:has-text("Añadir")').click();
-    await filaFollett.locator('input[name="rating_estrellas"]').first().waitFor({ timeout: 20000 });
-    await filaFollett.locator('label:has-text("5,0 de 5 estrellas")').click();
-    await filaFollett.locator('button:has-text("Guardar lectura")').click();
-    // Cuando el libro ya es tuyo, su fila deja de ofrecer el boton. No vale
-    // esperar el texto "En tu biblioteca": el propio formulario lleva un
-    // <legend> que dice lo mismo, asi que se cumpliria sin haber guardado.
-    await filaFollett
-      .locator('button:has-text("Cerrar")')
-      .waitFor({ state: 'detached', timeout: 30000 });
 
     await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
     await page.waitForSelector('h2:has-text("Recomendado para ti")', { timeout: 20000 });

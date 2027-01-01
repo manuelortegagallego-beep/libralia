@@ -74,6 +74,17 @@ export async function empezarConexionInstagram() {
   // always show both the Facebook and Instagram login options. Without it, a
   // client who is already logged in to Facebook continues as that account.»
   url.searchParams.set("prompt", "login");
+  // Y ESTE ES EL QUE DE VERDAD ENSEÑA LOS DOS BOTONES (01-01-2027, medido).
+  // Sin `display=popup`, Meta sirve en `business.facebook.com/business/
+  // loginpage/` una pagina de propaganda de Meta Business —"Empieza a usar
+  // las herramientas de Meta para empresas"— donde NO hay forma de entrar
+  // con Instagram. Con el, la misma URL devuelve la pantalla buena:
+  // "Continuar con Facebook" y "Continuar con Instagram".
+  //
+  // Medido con las tres variantes sobre un Pixel 7 emulado: sin `display`,
+  // sin opciones; `display=touch`, tampoco; `display=popup`, las dos. La
+  // guia de Unified Login lo lista como opcional, y resulta no serlo.
+  url.searchParams.set("display", "popup");
   url.searchParams.set("state", estado);
 
   redirect(url.toString());
