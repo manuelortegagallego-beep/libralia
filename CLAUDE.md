@@ -1129,6 +1129,22 @@ no cambia de sitio. `?tab=avisos` intacto.
 - Las dos defensas **no se solapan**: `Disallow` impide entrar, el `noindex`
   impide indexar la URL si el robot llega por un enlace de fuera. Lo que de
   verdad protege sigue siendo RLS.
+- **Y FUERA DEL DOMINIO CANÓNICO LOS DOS SE CIERRAN ENTEROS**: `robots.txt`
+  devuelve `Disallow: /` y el sitemap, nada. Hacía falta y lo creó este mismo
+  cambio: un preview de Vercel tiene su propia URL y **desde el 30-12-2026
+  está sin protección de despliegue** (§2), porque había que dejar entrar al
+  OAuth de Meta. Sin la guarda serviría `Allow: /` y un sitemap con **586
+  URLs, los perfiles de gente real incluidos**, bajo un dominio que nadie ha
+  elegido — y dos copias de cada ficha compitiendo con la buena en Google.
+  - **Se mira el host, no `VERCEL_ENV`**, y no es indiferente: esa variable se
+    queda en `production` en un despliegue de producción de **cualquier** rama,
+    y lo que distingue al canónico es la dirección, que es justo lo que se
+    está escribiendo ahí.
+  - **Resto conocido**: las cinco pantallas con `index: true` lo siguen
+    declarando también en un preview, así que un robot que llegara a una por
+    un enlace externo podría indexarla. Cerrarlo del todo pide condicionar el
+    `index` en seis ficheros o mover `metadataBase` al canónico; con nadie
+    enlazando URLs de preview, no sale a cuenta hoy.
 
 ### Textos legales, y el banner
 

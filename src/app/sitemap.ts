@@ -21,6 +21,12 @@ const TOPE_PERFILES = 5000;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
   const origen = await origenPublico();
+
+  // Fuera del dominio canónico, sitemap vacío. Es la otra mitad de la guarda
+  // de `robots.ts`: un preview está sin protección desde el 30-12-2026 (§2),
+  // y listarle los perfiles de gente real bajo una URL que nadie ha elegido
+  // sería publicar dos veces lo mismo, una de ellas donde no toca.
+  if (!new URL(origen).hostname.endsWith("libbook.app")) return [];
   const supabase = await createClient();
 
   const [obras, perfiles] = await Promise.all([

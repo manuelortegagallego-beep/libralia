@@ -12,8 +12,25 @@ import { origenPublico } from "@/lib/origen";
 // un `Disallow` no evita. Y lo que de verdad protege no es ninguna de las
 // dos, sino RLS: un robot no tiene sesión, así que estas rutas le
 // contestarían con el login.
+// EL CANÓNICO, y lo que no sea él se cierra entero. Un preview de Vercel
+// tiene su propia URL (§2) y desde el 30-12-2026 está SIN protección de
+// despliegue, porque había que dejar entrar al OAuth de Meta. O sea que es
+// público, y sin esto serviría `Allow: /` y un sitemap con los perfiles de
+// gente real bajo un dominio que nadie ha elegido — y dos copias de cada
+// ficha compitiendo con la buena en Google.
+//
+// Se mira el host y no una variable de entorno a propósito: `VERCEL_ENV` se
+// queda en "production" en un despliegue de producción de CUALQUIER rama, y
+// lo que distingue al canónico es la dirección, que es justo lo que se está
+// escribiendo aquí.
+const CANONICO = "libbook.app";
+
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const origen = await origenPublico();
+
+  if (!new URL(origen).hostname.endsWith(CANONICO)) {
+    return { rules: { userAgent: "*", disallow: "/" } };
+  }
 
   return {
     rules: {
