@@ -6,14 +6,19 @@ const { censo, marcarNuevas } = require('./marcar-de-prueba');
 
 // smoke14 (listas) y smoke25 (escaneo de ISBN en vivo) se borraron el
 // 14-12-2026, junto con las propias funciones.
-const scripts = ['smoke.js', ...Array.from({ length: 60 }, (_, i) => `smoke${i + 2}.js`)].filter(
-  (s) => fs.existsSync(path.join(__dirname, s))
-);
+// El rango se quedo en smoke61 y desde entonces han entrado el 62, el 63, el
+// 64 y el 65 (01-01-2027). `smoke58-safe-area.js` no sigue el patron del
+// numero y tambien se quedaba fuera: va aparte.
+const scripts = [
+  'smoke.js',
+  ...Array.from({ length: 70 }, (_, i) => `smoke${i + 2}.js`),
+  'smoke58-safe-area.js',
+].filter((s) => fs.existsSync(path.join(__dirname, s)));
 
 function run(s) {
   return new Promise((resolve) => {
     const t0 = Date.now();
-    execFile(process.execPath, [path.join(__dirname, s)], { timeout: 300000 }, (err, stdout) => {
+    execFile(process.execPath, [path.join(__dirname, s)], { timeout: 600000 }, (err, stdout) => {
       const seg = ((Date.now() - t0) / 1000).toFixed(0);
       const ok = !err && !/FALLO:/.test(stdout);
       const resumen = (stdout.split('\n').find((l) => l.startsWith('OK:') || l.startsWith('FALLO:')) || '').trim();

@@ -108,7 +108,7 @@ async function porQueNoMarcar(id, idsNuevos) {
     return `entra con ${proveedores.filter((p) => p !== 'email').join('+')}`;
   }
 
-  // La segunda salvaguarda mira CON QUIÉN tiene contacto, no si lo tiene.
+  // La segunda salvaguarda mira CON QUIÉN se relaciona, no si se relaciona.
   //
   // La primera versión decía "tiene contactos, no la marco", y la batería
   // demostró el mismo día que era inservible: la mitad de los scripts crean
@@ -121,15 +121,22 @@ async function porQueNoMarcar(id, idsNuevos) {
   // scripts se crean su propio mundo. Una persona que llega por una
   // invitación tiene contacto con alguien QUE YA ESTABA — justamente con
   // quien le invitó. Esa es la señal, y no se parece a ninguna otra.
-  const { data: contactos } = await db
-    .from('contacts')
-    .select('requester_id, addressee_id')
-    .or(`requester_id.eq.${id},addressee_id.eq.${id}`);
+  // MIRA `follows`, NO `contacts` (01-01-2027). Esta consulta iba contra
+  // `contacts`, que quedo INERTE con el modelo de seguir (CLAUDE.md §4.24):
+  // la app ya no escribe ahi. O sea que la salvaguarda devolvia siempre
+  // vacio y no protegia a nadie — una persona que llegara por una invitacion
+  // y empezara a seguir a quien le invito se habria marcado como de prueba, y
+  // la siguiente limpieza se la lleva. Es el tipo de fallo que no se ve hasta
+  // que borra algo, que es justo para lo que esta el doble chivato.
+  const { data: vinculos } = await db
+    .from('follows')
+    .select('follower_id, followee_id')
+    .or(`follower_id.eq.${id},followee_id.eq.${id}`);
 
-  const ajenos = (contactos ?? [])
-    .map((c) => (c.requester_id === id ? c.addressee_id : c.requester_id))
+  const ajenos = (vinculos ?? [])
+    .map((f) => (f.follower_id === id ? f.followee_id : f.follower_id))
     .filter((otro) => !idsNuevos.has(otro));
-  if (ajenos.length) return `tiene contacto con ${ajenos.length} cuenta(s) de antes`;
+  if (ajenos.length) return `sigue o le sigue ${ajenos.length} cuenta(s) de antes`;
 
   return null;
 }
