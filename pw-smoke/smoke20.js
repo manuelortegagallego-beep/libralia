@@ -3,6 +3,7 @@
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 
+const { pulsarEnLibro } = require('./accion-de-libro');
 const { registrar } = require('./registrar');
 const BASE = 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
@@ -44,24 +45,33 @@ const LIBROS = [
       // Desde que la búsqueda complementa, lo que ya está en Libbook sale
       // arriba y Google no lo repite: hay que elegir la fila del libro que
       // toca, no "la primera", que puede ser otro libro distinto.
-      await page.waitForSelector('li', { timeout: 25000 });
-      const idFila = await page
-        .locator('li')
+      // LA TARJETA ABRE UN MODAL (§12, 28-12-2026): ya no hay boton "Añadir"
+      // ni formulario desplegado en la lista. Se elige la fila del libro que
+      // toca, no "la primera", porque lo de casa sale arriba y puede ser otro.
+      await page.waitForSelector('li[id^="r-"]', { timeout: 25000 });
+      const fila = page
+        .locator('li[id^="r-"]')
         .filter({ hasText: new RegExp(libro.clave, 'i') })
-        .filter({ has: page.locator('button:has-text("Añadir")') })
-        .first()
-        .getAttribute('id');
-      if (!idFila) throw new Error(`No hay fila con botón para "${libro.busca}"`);
-      const fila = page.locator(`li[id="${idFila}"]`);
-      // El formulario se despliega en la propia lista (19-12-2026).
-      await fila.locator('button:has-text("Añadir")').click();
-      await fila.locator('button:has-text("Guardar lectura")').waitFor({ timeout: 25000 });
-      await fila.locator('button:has-text("Guardar lectura")').click();
-      await fila
-        .locator('button:has-text("Cerrar")')
-        .waitFor({ state: 'detached', timeout: 30000 });
-
-      const urlFicha = BASE + '/libros/' + new URL(page.url()).hash.replace('#r-', '');
+        .first();
+      if ((await fila.count()) === 0) throw new Error(`No hay fila para "${libro.busca}"`);
+      await pulsarEnLibro(page, fila, 'Lo he leído');
+      // "Lo he leido" guarda de un toque, salvo que el libro ya tenga una
+      // lectura terminada, en cuyo caso lleva al formulario (§5.10).
+      // De donde sale la ficha depende del camino: de un toque se vuelve a
+      // /buscar con el ancla `#r-<id>`, y por el formulario se aterriza ya
+      // en la ficha, sin hash.
+      let urlFicha;
+      if (/\/leido$/.test(new URL(page.url()).pathname)) {
+        await page.click('button:has-text("Guardar lectura")');
+        await page.waitForURL((u) => !/\/leido/.test(u.toString()), { timeout: 25000 });
+        urlFicha = page.url().split('#')[0];
+      } else {
+        // El ancla con la clave definitiva la pone el SERVIDOR al volver, y
+        // tarda un poco mas que el POST: sin esperarla, la URL todavia no
+        // tiene hash y la ficha sale como /libros/ a secas.
+        await page.waitForFunction(() => /#r-/.test(location.hash), null, { timeout: 25000 });
+        urlFicha = BASE + '/libros/' + new URL(page.url()).hash.replace('#r-', '');
+      }
       await page.goto(urlFicha, { waitUntil: 'networkidle' });
       await page.waitForSelector('text=Tu estado:', { timeout: 20000 });
       const texto = await page.locator('main').first().innerText();
@@ -81,14 +91,19 @@ const LIBROS = [
 
     await shot('s20-01-ficha-con-categoria');
 
-    // Biblioteca: la categoría se ve en cada fila.
-    await page.goto(`${BASE}/biblioteca`, { waitUntil: 'networkidle' });
+    // LA CATEGORIA YA NO SE VE EN CADA FILA DE BIBLIOTECA. Esa lista paso a
+    // rejilla de tres el 28-12-2026 y el chip no cabe en 104 px (§12): es lo
+    // unico que la rejilla no pudo llevarse. Lo que SI sigue funcionando, y
+    // es lo que de verdad importa, es el filtro por categoria.
+    const categoria = LIBROS.map((l) => l.espera).find(Boolean);
+    await page.goto(`${BASE}/biblioteca?categoria=${encodeURIComponent(categoria)}`, {
+      waitUntil: 'networkidle',
+    });
     await page.waitForTimeout(2000);
     const biblio = await page.locator('main').first().innerText();
-    const enBiblioteca = LIBROS.filter((l) => biblio.includes(l.espera));
-    console.log(`biblioteca muestra categoría en ${enBiblioteca.length} de ${LIBROS.length}`);
-    if (enBiblioteca.length === 0) {
-      throw new Error('La biblioteca no muestra ninguna categoría');
+    console.log(`el filtro por categoría «${categoria}» se aplica: ${biblio.includes('Quitar filtro')}`);
+    if (!biblio.includes('Quitar filtro')) {
+      throw new Error(`El filtro por categoría no se aplica: ${biblio.slice(0, 200)}`);
     }
     await shot('s20-02-biblioteca-con-categorias');
 

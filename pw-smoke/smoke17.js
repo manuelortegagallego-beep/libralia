@@ -1,6 +1,8 @@
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 const apagarCompartir = require('./apagar-compartir');
+const anadirDesdeBuscar = require('./anadir-desde-buscar');
+const { pulsarEnLibro, cerrarModal } = require('./accion-de-libro');
 
 const { registrar } = require('./registrar');
 const BASE = 'http://localhost:3000';
@@ -42,65 +44,77 @@ const password = 'ClaveSegura123';
     await page.goto(`${BASE}/buscar?q=${encodeURIComponent('Patria Aramburu')}`, {
       waitUntil: 'domcontentloaded',
     });
-    await page.waitForSelector('button:has-text("Añadir")', { timeout: 30000 });
+    // LA TARJETA ES EL DISPARADOR DE UN MODAL desde el 28-12-2026 (§12).
+    // Este script probaba el formulario que se desplegaba dentro de la lista
+    // (19-12-2026), que se DEROGO ese dia: /buscar paso a rejilla con modal,
+    // igual que el resto de la app, porque era la unica lista con su propia
+    // manera de anadir un libro. Se reescribe, no se silencia.
+    const tarjetas = page.locator('li[id^="r-"]');
+    await tarjetas.first().waitFor({ timeout: 30000 });
     const cuerpo2 = await page.innerText('body');
     if (/En Libbook|catálogo de Google Books/.test(cuerpo2)) {
       throw new Error('La busqueda sigue separando los resultados por su fuente');
     }
-    const nResultados = await page.locator('button:has-text("Añadir")').count();
+    const nResultados = await tarjetas.count();
     if (nResultados === 0) throw new Error('No hubo ningun resultado para "Patria Aramburu"');
     await shot('s17-02-lista-unica');
 
-    // 3. "Anadir" despliega el formulario COMPLETO ahi mismo, sin cargar
-    //    otra pagina: antes eran dos pantallas (ficha y luego /leido).
-    //    Se escoge un resultado con portada: Google no la da para todos los
-    //    volumenes, y eso es dato, no fallo.
-    const candidata = page.locator('li:has(button:has-text("Añadir")):has(img)').first();
+    // 3. Pulsar la tarjeta abre el modal, con los cuatro destinos de un
+    //    toque, el boton de compra y la salida a la ficha completa.
+    const candidata = page.locator('li[id^="r-"]:has(img)').first();
     if ((await candidata.count()) === 0) {
       throw new Error('Ningun resultado de la busqueda trae portada');
     }
-    // El boton pasa a decir "Cerrar" al desplegarse, asi que la fila hay que
-    // fijarla por su id antes de pulsar.
-    const idFila = await candidata.getAttribute('id');
-    const conPortada = page.locator(`li[id="${idFila}"]`);
     const urlAntes = page.url();
-    await conPortada.locator('button:has-text("Añadir")').click();
-    await page.waitForSelector('input[name="rating_estrellas"]', { timeout: 15000 });
+    await candidata.locator('button').first().click();
+    const modal = page.locator('dialog[open]');
+    await modal.waitFor({ state: 'visible', timeout: 20000 });
     if (page.url() !== urlAntes) {
-      throw new Error(`Anadir ha navegado a otra pagina: ${page.url()}`);
+      throw new Error(`Abrir el modal ha navegado a otra pagina: ${page.url()}`);
     }
-    const inline = await conPortada.innerText();
-    for (const campo of ['Reseña', 'Nota personal', 'Quién ve esta lectura']) {
-      if (!inline.includes(campo)) {
-        throw new Error(`El formulario desplegado no trae "${campo}"`);
+    const dentro = await modal.innerText();
+    for (const opcion of ['Lo he leído', 'Lo tengo pendiente', 'Me lo apunto', 'Ver ficha completa']) {
+      if (!dentro.includes(opcion)) {
+        throw new Error(`El modal del resultado no ofrece "${opcion}": ${dentro.slice(0, 200)}`);
       }
     }
-    await shot('s17-03-form-desplegado');
+    // Y el formulario de seis campos NO se ha perdido: baja a este enlace.
+    if (!dentro.includes('Añadir valoración y reseña')) {
+      throw new Error('El modal no ofrece el formulario de valoración');
+    }
+    await shot('s17-03-modal-resultado');
+    await cerrarModal(page);
 
-    // 4. Al guardar se vuelve a /buscar y la fila ya dice "En tu biblioteca"
-    await conPortada.locator('button:has-text("Guardar lectura")').click();
-    // Cuando el libro ya es tuyo, su fila deja de ofrecer el boton. No vale
-    // esperar el texto "En tu biblioteca": el propio formulario lleva un
-    // <legend> que dice lo mismo, asi que se cumpliria sin haber guardado.
-    await conPortada
-      .locator('button:has-text("Cerrar")')
-      .waitFor({ state: 'detached', timeout: 30000 });
-    if (!/\/buscar\?/.test(page.url())) {
+    // 4. Guardar desde la busqueda deja el libro en la biblioteca y vuelve
+    //    a /buscar, al ancla de su fila.
+    await anadirDesdeBuscar(page, BASE, 'Patria Aramburu', 'leido');
+    // QUE libro se ha anadido lo dice el propio helper. Escribir "Patria" a
+    // mano no vale: el buscador devuelve varias obras con ese titulo y la
+    // primera no tiene por que ser la que se guardo (§5.2, el desempate).
+    const anadido = anadirDesdeBuscar.titulo;
+    if (!/\/buscar\?/.test(page.url()) && !/\/libros\//.test(page.url())) {
       throw new Error(`Al guardar no se ha vuelto a /buscar: ${page.url()}`);
     }
-    await page.waitForSelector('text=En tu biblioteca', { timeout: 20000 });
     await shot('s17-04-guardado-vuelve-a-buscar');
 
     // 5. Buscar lo mismo otra vez: se avisa de que ya lo tienes ANTES de
-    //    entrar en la ficha, y ese resultado ya no ofrece "Anadir".
+    //    entrar en la ficha, y ese resultado ya no ofrece anadirlo.
     await page.goto(`${BASE}/buscar?q=${encodeURIComponent('Patria')}`, {
       waitUntil: 'domcontentloaded',
     });
-    await page.waitForSelector('text=En tu biblioteca', { timeout: 30000 });
-    const fila = page.locator('li:has-text("En tu biblioteca")').first();
-    if ((await fila.locator('button:has-text("Añadir")').count()) > 0) {
-      throw new Error('Un libro que ya esta en la biblioteca sigue ofreciendo "Anadir"');
+    // OJO: no vale `waitForSelector('text=En tu biblioteca')`. Ese texto
+    // existe ya en el DOM, OCULTO, dentro de cada modal cerrado ("Ya está en
+    // tu biblioteca"), asi que la espera resuelve sobre un nodo invisible y
+    // no distingue nada. Se abre el modal del libro y se mira dentro.
+    await page.locator('li[id^="r-"]').first().waitFor({ timeout: 30000 });
+    const fila = page.locator(`li[id^="r-"]:has-text("${anadido.slice(0, 30)}")`).first();
+    await fila.locator('button').first().click();
+    await page.locator('dialog[open]').waitFor({ state: 'visible', timeout: 20000 });
+    const suyo = await page.locator('dialog[open]').innerText();
+    if (!suyo.includes('Ya está en tu biblioteca')) {
+      throw new Error(`Un libro que ya es tuyo sigue ofreciendo anadirlo: ${suyo.slice(0, 200)}`);
     }
+    await cerrarModal(page);
     await shot('s17-05-ya-en-mi-biblioteca');
 
     // 6. Desde una pestana de la biblioteca: el destino llega hasta el
@@ -113,26 +127,24 @@ const password = 'ClaveSegura123';
       { waitUntil: 'domcontentloaded' }
     );
     await page.waitForSelector('text="Lo que elijas se añadirá a"', { timeout: 30000 });
-    const idPrimero = await page
-      .locator('li:has(button:has-text("Añadir"))')
-      .first()
-      .getAttribute('id');
-    const primero = page.locator(`li[id="${idPrimero}"]`);
-    await primero.locator('button:has-text("Añadir")').click();
-    await primero.locator('textarea[name="review"], p:has-text("Se guardará en tu biblioteca")').first().waitFor({ timeout: 15000 });
-    // Los radios de estado van sr-only (accesibles con teclado), asi que se
-    // comprueba el estado, no la visibilidad.
-    const marcado = primero.locator('input[type="radio"][name="estado"][value="lo_quiero"]');
+    // El `estado=` viaja hasta el formulario de "Leido" y lo deja marcado
+    // (§12): eso no se perdio al pasar al modal.
+    await pulsarEnLibro(page, page.locator('li[id^="r-"]').first(), 'Añadir valoración y reseña');
+    await page.waitForURL(/\/libros\/[0-9a-f-]+\/leido/, { timeout: 25000 });
+    const marcado = page.locator('input[type="radio"][name="estado"][value="lo_quiero"]');
     if (!(await marcado.isChecked())) {
       throw new Error('El destino de la busqueda no deja marcado "Lo quiero"');
     }
     await shot('s17-06-destino-lo-quiero');
-    await primero.locator('button:has-text("Guardar en mi biblioteca")').click();
-    // Guardar como "pendiente" tambien tiene que revalidar /buscar: si no, la
-    // fila seguiria ofreciendo "Anadir" sobre un libro que ya es tuyo.
-    await primero
-      .locator('button:has-text("Cerrar")')
-      .waitFor({ state: 'detached', timeout: 30000 });
+    // El boton cambia de nombre segun el destino: "Guardar lectura" cuando
+    // se guarda como leido y "Guardar en mi biblioteca" cuando no, que es
+    // este caso (`estado=lo_quiero`).
+    await page
+      .locator('button:has-text("Guardar en mi biblioteca"), button:has-text("Guardar lectura")')
+      .first()
+      .click();
+    await page.waitForURL((u) => !/\/leido/.test(u.toString()), { timeout: 25000 });
+
     await page.goto(`${BASE}/biblioteca?estado=quiero`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('text=sombra del viento', { timeout: 20000 });
     const quiero = await page.innerText('body');
