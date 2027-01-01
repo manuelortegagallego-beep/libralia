@@ -63,7 +63,14 @@ export async function entrarConInstagram(cuenta: CuentaInstagram, token: string)
       email_confirm: true,
       user_metadata: { instagram_username: cuenta.username },
     });
-    if (error || !data.user) return { ok: false, error: "sesion" };
+    if (error || !data.user) {
+      // AL LOG DEL SERVIDOR, igual que el `catch` del callback desde el
+      // 30-12-2026: los tres fallos de aquí devuelven "sesion" a secas, así
+      // que sin esto no hay forma de saber cuál de los tres fue ni por qué,
+      // y el usuario solo ve "no hemos podido entrar".
+      console.error("[ig] createUser:", error?.message ?? "sin usuario");
+      return { ok: false, error: "sesion" };
+    }
     userId = data.user.id;
 
     // La vinculación la escribe la clave de servicio, como en el callback: un
@@ -118,7 +125,10 @@ export async function entrarConInstagram(cuenta: CuentaInstagram, token: string)
     email: correoSintetico(cuenta.igUserId),
   });
   const hash = enlace?.properties?.hashed_token;
-  if (errorEnlace || !hash) return { ok: false, error: "sesion" };
+  if (errorEnlace || !hash) {
+    console.error("[ig] generateLink:", errorEnlace?.message ?? "sin hashed_token");
+    return { ok: false, error: "sesion" };
+  }
 
   // Este cliente es el que escribe las cookies de sesión.
   const supabase = await createClient();
@@ -126,7 +136,10 @@ export async function entrarConInstagram(cuenta: CuentaInstagram, token: string)
     token_hash: hash,
     type: "magiclink",
   });
-  if (errorOtp) return { ok: false, error: "sesion" };
+  if (errorOtp) {
+    console.error("[ig] verifyOtp:", errorOtp.message);
+    return { ok: false, error: "sesion" };
+  }
 
   return { ok: true, nuevo, userId };
 }
