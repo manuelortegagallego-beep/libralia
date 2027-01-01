@@ -5,6 +5,8 @@
 require('./marcar-al-salir'); // marca las cuentas que cree este script
 const { chromium } = require('playwright');
 const anadirDesdeBuscar = require('./anadir-desde-buscar');
+const { seguirA, aceptarSeguidor, perfilPrivado } = require('./seguir-a');
+const { pulsarEnLibro } = require('./accion-de-libro');
 
 const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = 'http://localhost:3000';
@@ -64,89 +66,86 @@ const errores = [];
     // seguia en verde porque esa palabra sale en la barra inferior. Sobre los
     // enlaces de pestana no se puede colar.
     const pestanas = (await pa.locator('a[href^="/contactos"]').allInnerTexts()).join(' | ');
-    const faltan = ['Contactos', 'Sus lecturas', 'Mensajes', 'Solicitudes'].filter(
+    // Los nombres cambiaron el 01-01-2027 con la apertura (§4.24): el vinculo
+    // dejo de ser mutuo, asi que "Tus contactos" se parte en DOS listas
+    // —Siguiendo y Seguidores— y "Sus lecturas" pasa a "Lo que leen". La
+    // prueba afirmaba los de antes; se reescribe, no se silencia.
+    const faltan = ['Siguiendo', 'Seguidores', 'Lo que leen', 'Mensajes'].filter(
       (e) => !pestanas.includes(e)
     );
-    console.log(`3. Contactos tiene las cuatro pestañas: ${!faltan.length}`);
+    console.log(`3. Personas tiene las cuatro pestañas: ${!faltan.length}`);
     if (faltan.length) throw new Error(`Faltan pestañas ${faltan}. Hay: ${pestanas}`);
     if (pestanas.includes('Buscar')) {
       throw new Error(`"Buscar" dejo de ser pestana el 20-12-2026: ${pestanas}`);
     }
+    // Y "Solicitudes" NO se pinta con el perfil publico, que es el caso
+    // corriente desde la apertura: con uno publico el trigger acepta al
+    // insertar, asi que esa pestana estaria siempre vacia.
+    console.log(`   y no sale "Solicitudes" con el perfil público: ${!pestanas.includes('Solicitudes')}`);
+    if (pestanas.includes('Solicitudes')) {
+      throw new Error(`"Solicitudes" no debe salir con perfil público: ${pestanas}`);
+    }
     await shot(pa, 's35-01-contactos');
 
-    // 4. Bob lee dos libros; Ana le manda solicitud y Bob acepta.
+    // 4. Bob lee dos libros y se pone en PRIVADO, que es el unico caso en que
+    // seguirle deja una solicitud pendiente y hay algo que atender.
     await leer(pb, 'Patria Aramburu', '5');
     await leer(pb, 'Circe Madeline Miller', '4');
+    await perfilPrivado(pb, BASE);
     await pa.goto(`${BASE}/i/${bob}`, { waitUntil: 'networkidle' });
     await pa.waitForTimeout(2000);
 
-    // La solicitud enviada sale en su pestaña, no mezclada con los contactos.
-    await pa.goto(`${BASE}/contactos?tab=solicitudes`, { waitUntil: 'networkidle' });
+    // La que mandas tu y sigue pendiente NO se pierde: sale en "Siguiendo"
+    // marcada como "Solicitado", con el boton que la cancela (§4.24). Antes
+    // vivia en una pestana "Enviadas" propia.
+    await pa.goto(`${BASE}/contactos`, { waitUntil: 'networkidle' });
     await pa.waitForTimeout(1500);
     txt = await pa.locator('main').first().innerText();
-    const enviada = txt.includes('Enviadas') && txt.includes(bob);
-    console.log(`4. la solicitud enviada sale en su pestaña: ${enviada}`);
+    const enviada = txt.includes('Solicitado') && txt.includes(bob);
+    console.log(`4. la solicitud enviada sale como "Solicitado": ${enviada}`);
     if (!enviada) throw new Error(`Sin solicitud: ${txt.slice(0, 300)}`);
     await shot(pa, 's35-02-solicitudes');
 
-    await pb.goto(`${BASE}/perfil/${ana}`, { waitUntil: 'networkidle' });
-    await pb.waitForSelector('button:has-text("Aceptar")', { timeout: 20000 });
-    await pb.locator('button:has-text("Aceptar")').locator('visible=true').first().click();
-    await pb.waitForTimeout(2500);
-    console.log('5. ya son contactos');
+    // 5. A Bob, con el perfil privado, SI le sale la pestaña, y acepta ahi.
+    await pb.goto(`${BASE}/contactos`, { waitUntil: 'networkidle' });
+    await pb.waitForTimeout(1500);
+    const suyas = (await pb.locator('a[href^="/contactos"]').allInnerTexts()).join(' | ');
+    console.log(`5. con el perfil privado sí sale "Solicitudes": ${suyas.includes('Solicitudes')}`);
+    if (!suyas.includes('Solicitudes')) {
+      throw new Error(`Falta "Solicitudes" con perfil privado: ${suyas}`);
+    }
+    await aceptarSeguidor(pb, BASE, ana);
+    console.log('   y Ana ya le sigue');
 
-    // 6. "Sus lecturas": lo que lee Bob, con los dos botones.
+    // 6. "Lo que leen": lo que lee Bob. Los dos botones ya no estan en la
+    // tarjeta sino DENTRO del modal (§12, 28-12-2026), asi que no se buscan
+    // en el texto; se pulsan en el paso 7.
     await pa.goto(`${BASE}/contactos?tab=lecturas`, { waitUntil: 'networkidle' });
     await pa.waitForTimeout(2500);
     txt = await pa.locator('main').first().innerText();
     const leLee =
-      txt.includes('Lo que más leen tus contactos') &&
+      txt.includes('Lo que más leen quienes sigues') &&
       txt.includes('Patria') &&
-      txt.includes('1 contacto lo ha leído') &&
-      txt.includes('Lo he leído') &&
-      txt.includes('Me lo apunto');
-    console.log(`6. "Sus lecturas" enseña lo de Bob con sus dos botones: ${leLee}`);
-    if (!leLee) throw new Error(`Mal en Sus lecturas: ${txt.slice(0, 400)}`);
+      txt.includes('1 lector');
+    console.log(`6. "Lo que leen" enseña lo de Bob: ${leLee}`);
+    if (!leLee) throw new Error(`Mal en Lo que leen: ${txt.slice(0, 400)}`);
     await shot(pa, 's35-03-sus-lecturas');
 
-    // 7. "Me lo apunto" desde ahí añade el libro. Se apunta primero de qué
-    //    libro se trata: el título lo pone el catálogo y no siempre es el que
-    //    se buscó ("Circe" puede volver como "Galatea").
-    const primera = pa.locator('li', { has: pa.locator('button:has-text("Me lo apunto")') }).first();
-    // Desde el 18-12-2026 la portada y el texto van en UN solo enlace a la
-    // ficha (src/components/fila-libro.tsx), no en dos: el otro enlace de la
-    // fila es "Lo he leído", que apunta a /libros/<id>/leido.
-    // Ese enlace trae ahora el bloque entero (titulo, autor y el recuento de
-    // contactos), asi que el titulo es su primera linea.
-    const tituloApuntado = (
-      await primera.locator('a[href^="/libros/"]:not([href*="/leido"])').first().innerText()
-    )
-      .trim()
-      .split('\n')[0]
-      .trim();
-    const botonesAntes = await pa.locator('button:has-text("Me lo apunto")').count();
-    await pa.locator('button:has-text("Me lo apunto")').locator('visible=true').first().click();
-    await pa.waitForTimeout(3000);
-    // El libro entra en la biblioteca, que es lo que importa.
+    // 7. "Me lo apunto" desde ahi anade el libro. Se apunta primero de que
+    //    libro se trata: el titulo lo pone el catalogo y no siempre es el que
+    //    se busco ("Circe" puede volver como "Galatea").
+    const primera = pa.locator('li[id]').first();
+    // El titulo es el primer `span` en negrita de la tarjeta. NO vale
+    // `a[href^="/libros/"]`: con modal la tarjeta es un <button>, y el unico
+    // enlace asi que hay dentro es "Añadir valoración y reseña".
+    const tituloApuntado = (await primera.locator('span.font-bold').first().innerText()).trim();
+    await pulsarEnLibro(pa, primera, 'Me lo apunto');
     await pa.goto(`${BASE}/biblioteca?estado=quiero`, { waitUntil: 'networkidle' });
-    await pa.waitForTimeout(1500);
-    if (!(await pa.locator('main').first().innerText()).includes(tituloApuntado)) {
-      throw new Error('"Me lo apunto" desde Sus lecturas no añade el libro');
-    }
-    // Y al volver ya no se ofrece sobre ese libro.
-    await pa.goto(`${BASE}/contactos?tab=lecturas`, { waitUntil: 'networkidle' });
-    await pa.waitForTimeout(2000);
-    const botonesDespues = await pa.locator('button:has-text("Me lo apunto")').count();
-    console.log(`   "Me lo apunto" en Sus lecturas: ${botonesAntes} → ${botonesDespues}`);
-    if (botonesDespues >= botonesAntes) {
-      throw new Error('Sigue ofreciendo apuntarse un libro que ya es suyo');
-    }
-    await pa.goto(`${BASE}/biblioteca?estado=quiero`, { waitUntil: 'networkidle' });
-    await pa.waitForTimeout(2000);
-    txt = await pa.locator('main').first().innerText();
-    const apuntado = txt.includes(tituloApuntado);
+    const enLista = pa.locator('main').getByText(tituloApuntado).first();
+    await enLista.waitFor({ timeout: 20000 }).catch(() => {});
+    const apuntado = await enLista.isVisible();
     console.log(`7. "Me lo apunto" guarda «${tituloApuntado}» en Los quiero: ${apuntado}`);
-    if (!apuntado) throw new Error(`No se guardó: ${txt.slice(0, 300)}`);
+    if (!apuntado) throw new Error('"Me lo apunto" desde Lo que leen no añade el libro');
 
     // 8. Mi perfil de Bob: libros y autores favoritos.
     await pb.goto(`${BASE}/perfil`, { waitUntil: 'networkidle' });

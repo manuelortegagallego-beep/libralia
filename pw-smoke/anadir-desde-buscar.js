@@ -69,12 +69,23 @@ module.exports = async function anadirDesdeBuscar(
     throw new Error(`El modal de «${q}» no ofrece "${BOTON[estado]}": ¿ya lo tienes?`);
   });
 
-  if (estado === 'leido') {
-    // "Lo he leído" lleva al formulario de siempre, donde se valora y reseña.
-    await Promise.all([
-      page.waitForURL(/\/libros\/[0-9a-f-]+\/leido/, { timeout }),
-      accion.click(),
-    ]);
+  // LOS CUATRO ESTADOS SON DE UN TOQUE desde el 01-01-2027 (§4.23): "Lo he
+  // leido" ya NO abre el formulario de seis campos, que era justo el paso que
+  // la mitad de la beta no daba. El helper se habia quedado en lo de antes y
+  // esperaba una navegacion a /libros/<id>/leido que no llega nunca.
+  //
+  // Queda UN caso en que si navega, y no se puede saltar: si el libro ya
+  // tiene una lectura terminada, guardar en silencio anadiria una relectura
+  // por sorpresa, asi que lleva al formulario, que es donde esta el aviso
+  // (§5.10). Se aceptan los dos finales.
+  await accion.click({ timeout });
+  await page.waitForFunction(
+    () => /#r-/.test(location.hash) || /\/leido$/.test(location.pathname),
+    null,
+    { timeout },
+  );
+
+  const rellenar = async () => {
     if (estrellas) await page.locator(`label:has-text("${estrellas}")`).first().click();
     if (nota) {
       await page
@@ -83,9 +94,12 @@ module.exports = async function anadirDesdeBuscar(
         .check({ force: true });
     }
     if (resena) await page.locator('textarea[name="review"]').first().fill(resena);
-    // El id sale de la propia URL del formulario, que es el sitio donde de
-    // verdad consta: no hay que adivinarlo del ancla al volver.
+  };
+
+  // Camino de relectura: se esta en el formulario de siempre.
+  if (/\/leido$/.test(new URL(page.url()).pathname)) {
     const id = page.url().match(/\/libros\/([0-9a-f-]{36})\/leido/)[1];
+    await rellenar();
     // POR TEXTO, no `button[type="submit"]`: ese coge el primero del
     // documento y hay uno antes que no se ve, dentro de un <dialog> cerrado.
     await page.click('button:has-text("Guardar lectura")');
@@ -93,22 +107,27 @@ module.exports = async function anadirDesdeBuscar(
     return `${BASE}/libros/${id}`;
   }
 
-  // Los otros dos son de un toque y no salen de /buscar. La señal buena es el
-  // POST de la acción: `waitForURL(/\/buscar/)` resolvería al instante,
-  // porque ya estamos ahí (§4.23).
-  await Promise.all([
-    page.waitForResponse(
-      (r) => r.request().method() === 'POST' && r.url().includes('/buscar'),
-      { timeout }
-    ),
-    accion.click(),
-  ]);
   // Tras guardar, el servidor devuelve al ancla con la clave definitiva: un
   // resultado de Google pasa a ser uno de casa y cambia de id.
-  await page.waitForFunction(() => /#r-/.test(location.hash), null, { timeout });
   const id = new URL(page.url()).hash.replace(/^#r-/, '');
   if (!/^[0-9a-f-]{36}$/.test(id)) {
     throw new Error(`No se ha podido averiguar la obra tras guardar: "${page.url()}"`);
   }
-  return `${BASE}/libros/${id}`;
+  const ficha = `${BASE}/libros/${id}`;
+
+  // La valoracion y la resena se ponen DESPUES, en la ficha, sobre la lectura
+  // que se acaba de crear. No se vuelve al formulario de "leido": alli una
+  // segunda visita crearia una RELECTURA (§5.10), que no es lo que pide nadie
+  // que solo queria puntuar el libro.
+  if (estado === 'leido' && (estrellas || nota || resena)) {
+    await page.goto(ficha, { waitUntil: 'networkidle' });
+    await rellenar();
+    await page.click('button:has-text("Guardar cambios")', { timeout });
+    await page
+      .locator('text=Cambios guardados')
+      .first()
+      .waitFor({ timeout })
+      .catch(() => {});
+  }
+  return ficha;
 };

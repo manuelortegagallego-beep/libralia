@@ -152,7 +152,18 @@ export function TarjetaLibro({
         >
           {cuerpo}
         </button>
-      ) : conModal && workId ? (
+      ) : conModal ? (
+        // SIN `&& workId`, y no es un detalle. Un resultado de Google todavía
+        // no es una obra nuestra, así que no tiene `workId`: con esa condición
+        // caía al <Link> de la vista previa y sus cuatro acciones —las que
+        // §4.23 añadió el 31-12-2026, por ser "la mitad que más importa: un
+        // libro que todavía no está en nuestro catálogo es el caso corriente
+        // de quien añade su primero"— no se pintaban NUNCA, porque solo las
+        // pinta el modal. O sea que el código estaba escrito y era
+        // inalcanzable, y añadir un libro que no tenemos volvía a costar
+        // entrar en la vista previa, que es justo el paso que se quitó.
+        // `ModalLibro` ya aceptaba `workId` nulo y ya se protege (no pide la
+        // sinopsis sin él), así que no hacía falta nada más.
         <ModalLibro
           workId={workId}
           titulo={titulo}
