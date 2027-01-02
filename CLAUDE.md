@@ -158,7 +158,7 @@ Resumen del modelo:
     - **Qué NO devuelve**: ni un id de usuario, ni un nombre, ni una reseña. Solo `work_id` y un entero. El título, la portada y el autor los pide la app a `works`/`editions`/`work_contributors`, que son catálogo y los lee cualquiera (`works_select` y `editions_select` son `using (true)`). Así la excepción a RLS se queda en lo mínimo: **el recuento, y nada más**. **Ninguna política cambia**: esto es un recuento, nunca un permiso.
     - **Un bloqueo no la filtra**, al revés que en §4.13/§4.16/§4.17 y por el mismo motivo que en §12 (bloqueados y reportados): si el número cambiara según quién mira, comparar dos pantallas diría quién ha bloqueado a quién. Y aquí nadie "ve" a nadie: no sale ni un nombre.
     - **La semana es natural y cerrada**: de lunes a domingo en hora de Madrid, y se enseña desde el lunes siguiente. Durante toda la semana en curso se ve la anterior, así el número no se mueve mientras lo miras. **Efecto conocido y aceptado**: la primera semana devuelve cero filas y la sección no se pinta.
-    - **Aviso dado y decisión tomada**: con 10-20 personas en la beta, un "top 5" sale con recuentos de 1 o 2 — un ranking de unos. Se propuso quitar la ventana ("Lo más leído en Libbook") hasta que haya volumen y **se decidió mantener la semana tal cual**. Cambiarlo más adelante es tocar el `where` de la función y el titular, nada más.
+    - **Aviso dado y decisión tomada**: con 10-20 personas en la beta, un "top 5" sale con recuentos de 1 o 2 — un ranking de unos. Se propuso quitar la ventana ("Lo más leído en Libbook") hasta que haya volumen y **se decidió mantener la semana tal cual**. **El 02-01-2027 se decidió lo contrario sobre el NÚMERO, no sobre la ventana (§4.25): el recuento deja de enseñarse y las obras pasan de 5 a 10.** La función no cambió —salvo el parámetro del límite—; cambió la pantalla. Cambiar la ventana más adelante sigue siendo tocar el `where` de la función y el titular, nada más.
 
 20. **Mensajes directos** (20-12-2026, `supabase/migrations/20261231010000_mensajes_directos.sql`, casos 111-124). **Desde el 01-01-2027 exigen seguimiento MUTUO** (`private.nos_seguimos`, §4.24) en vez de contacto aceptado, que es lo que mantiene en pie las dos razones de abajo. Las cuatro reglas de comportamiento siguen intactas. Dos tablas, `conversations` y `messages`. Hasta hoy, dos personas que se habían encontrado en Libbook no tenían forma de hablarse dentro de la app: los comentarios cuelgan de un evento y se leen en el círculo entero de su autor.
     - **Solo entre contactos aceptados, decisión expresa, y por dos motivos.** El primero: **no hace falta ninguna excepción a la RLS de `profiles`**. Habría sido la séptima función `security definer` acotada del patrón de §4.13, §4.16, §4.17, §4.19 y §12; así no hay ninguna, porque `profiles_select` ya deja leer el perfil de un contacto. El segundo: **no hay moderación** (§4.16, a propósito), y abrir los mensajes a desconocidos sin una vía de reporte sería el camino corto para molestar a alguien.
@@ -453,8 +453,10 @@ estrellas, habla de cómo los tiempos cambian, lo leí en el 2024»*. Migración
   `resumir.sed`, con ella).
 
 - **La caja va dentro de `/buscar`** (§5.1: buscar y dar de alta son el mismo
-  flujo), plegada tras «O cuéntamelo con tus palabras» para no competir con la
-  búsqueda por título. **Sin `ANTHROPIC_API_KEY` no se pinta**: el extractor
+  flujo). ~~Plegada tras «O cuéntamelo con tus palabras» para no competir con
+  la búsqueda por título.~~ **DEROGADO el 02-01-2027 (§4.25): va siempre
+  desplegada**, y el rótulo dice cuándo sirve («¿No lo encuentras?»): plegada
+  no la encontraba nadie, que es justo a quien iba dirigida. **Sin `ANTHROPIC_API_KEY` no se pinta**: el extractor
   devolvería `null` y la ficha quedaría vacía — una pantalla que promete y no
   cumple es peor que no estar.
 
@@ -599,7 +601,11 @@ sea que el marco se monta antes del `<Suspense>` y lo que tarda sigue dentro
   *Lo he leído*, *Lo estoy leyendo*, *Lo tengo pendiente* y *Me lo apunto*.
   Hasta hoy solo "Me lo apunto" lo era, y "Lo he leído" abría un formulario de
   seis campos — ese es el paso que la mitad de la beta no daba.
-- **El formulario no se ha ido**: baja a **"Añadir valoración y reseña"**,
+- ~~**El formulario no se ha ido**: baja a **"Añadir valoración y reseña"**.~~
+  **DEROGADO el 02-01-2027 (§4.25): ese enlace se retiró del modal** —eran seis
+  botones donde se decide de un toque— y su sitio lo ocupa el pie, que sobre un
+  libro que ya es tuyo dice **"Reseña y valoración"**. Lo de entonces: baja a
+  "Añadir valoración y reseña",
   debajo, que es donde tiene sentido — después de haber guardado el libro, y
   solo si se quiere.
 - **`marcarLeidoRapido` NO es una acción nueva de verdad, y es deliberado**:
@@ -1086,7 +1092,8 @@ documento): no se ven y renombrarlos rompe enlaces.
   términos, y dice a la vez que se puede cerrar: un aviso sin salida es una
   advertencia, no información (§9).
 - **La pestaña de la barra inferior pasa de «Contactos» a «Personas»**, y el
-  icono no cambia.
+  icono no cambia. **El 02-01-2027 pasa a «Comunidad» (§4.25)**, y la ruta
+  sigue siendo `/contactos` por lo mismo.
 
 ### Actividad: Siguiendo y Descubrir
 
@@ -1157,8 +1164,10 @@ Un texto legal que no recoge lo que la app hace, miente (§9).
   —lo que uno lee revela religión, ideología, orientación o salud— pasa de
   importante a **crítico**, porque hasta hoy eso solo lo veían los contactos.
 - **`/terminos`** gana un párrafo sobre qué significa publicar en abierto.
-- **El banner de Inicio** (`banner-apertura.tsx`) lo cuenta y enlaza a los
-  ajustes. **No pregunta: informa.** Se descarta **para siempre**, al revés
+- ~~**El banner de Inicio** (`banner-apertura.tsx`) lo cuenta y enlaza a los
+  ajustes.~~ **BORRADO el 02-01-2027 (§4.25), tras un día**: cuenta cómo estaba
+  Libbook antes, que solo le interesa a quien estaba. Lo que decía: **no
+  pregunta: informa.** Se descarta **para siempre**, al revés
   que los otros dos, que vuelven a los 30 días: un aviso de un cambio que ya
   ocurrió no tiene por qué repetirse. Cede el paso a los otros dos al revés
   que de costumbre: este va **primero**.
@@ -1223,6 +1232,211 @@ libro **privado no se puede fabricar desde la ficha**. La visibilidad de un
 libro sale del perfil al darlo de alta y ya no se cambia desde la app (§12);
 el toggle de la ficha es el de la **lectura**. Hay que bajar
 `default_visibility` a privado, dar el alta, y volver a subirlo.
+
+## 4.25 Menos números, menos pasos: el repaso del 02-01-2027
+
+Rama `instagram`, en preview, **sin tocar producción**. Migración
+`20270110000000_semana_y_sugerencias.sql`. Suite pgTAP de 195 a **201** casos.
+**Ninguna política existente cambia**; lo que se añade es una función acotada
+más y un parámetro a otra.
+
+### Los recuentos públicos se retiran de la pantalla, no de la base
+
+«Libros de la semana» (§4.19) y «Lo más leído» (§4.23) enseñaban **cuánta
+gente** había terminado cada libro. Se quita.
+
+- **El motivo es el mismo que ya se avisó el 18-12-2026 al construirlo**: con
+  20 personas en la beta, un «top» sale con recuentos de 1 y 2, y un «leído
+  por 1 persona» debajo de una portada dice que aquí no hay nadie. Entonces se
+  decidió mantenerlo; hoy, con los números delante, se decide lo contrario.
+  **Más adelante, con volumen, puede volver**: es una prop de
+  `src/components/mas-leidos.tsx`, no una migración.
+- **El número sigue viajando y eso es deliberado**: es lo que ordena la lista.
+  Lo que se fue es `cuantosLoLeyeron`, el helper que lo convertía en texto.
+- **Las dos funciones de la base no se tocan** (`libros_de_la_semana`,
+  `libros_mas_leidos`): siguen devolviendo `work_id` y un entero, siguen sin
+  devolver ni un id de usuario ni un nombre, y un bloqueo sigue sin filtrarlas
+  (§4.19). Esto es una decisión de pantalla.
+
+### `libros_de_la_semana(p_limite)` y diez libros en vez de cinco
+
+Cinco portadas en un carrusel se acaban antes de empezar a mirar. Ahora son
+**10**, con el mismo tope de 50 que su hermana.
+
+- **Se borró y se recreó, no se añadió el parámetro con `default`.** Añadirlo
+  habría dejado **dos funciones vivas** —la de cero argumentos y la de uno— y
+  la llamada sin argumentos sería ambigua. Mismo cuidado que con
+  `private.notificar` el 15-12-2026 y con `comentarios_de_eventos` el 20-12.
+- El **caso 102** de la suite comprobaba la firma y pasa a
+  `'public.libros_de_la_semana(int)'`: se reescribe, no se silencia.
+
+### `public.personas_sugeridas(p_limite)`: a quién seguir
+
+**Décimo** caso del patrón de §4.13, §4.16, §4.17, §4.19, §4.23 y las dos de
+§12: `security definer`, escrita y probada en la base, nunca una excepción en
+el frontend. Devuelve `username`, `display_name`, `bio`, la **ruta** del
+avatar, el **vínculo** que ya tienes y `en_comun`.
+
+- **Por qué hace falta una función y no una consulta.** El directorio de
+  personas (§4.23) solo sirve a quien ya sabe a quién busca: hay que escribir
+  tres letras. Quien acaba de llegar no tiene tres letras que escribir. Y
+  contar libros en común exige leer la biblioteca de otros, que RLS acota: por
+  la vía normal el número sería siempre el de uno mismo.
+- **Los mismos límites que `buscar_personas`**: fuera uno mismo, fuera quien
+  ya sigues, fuera quien se ha quitado del directorio (`discoverable`) y fuera
+  los bloqueos **en los dos sentidos**. Sin parámetro de identidad: solo
+  cuántas filas.
+- **`en_comun` dice cuántas, nunca cuáles**, y solo cuenta obras con
+  `visibility <> 'private'`. Es la misma vara que los recuentos públicos
+  (§4.19): un número agregado no es una ventana a la estantería de nadie.
+- **El orden es `en_comun` y luego azar estable por día**
+  (`md5(id || uid || current_date)`). **`random()` no vale**: la función es
+  `stable` y ahí no se puede llamar. El azar por día hace además que la lista
+  no se baraje al recargar, que es lo que haría imposible volver a encontrar a
+  alguien que se vio hace un minuto.
+- **Qué NO devuelve**: ni correo, ni `profile_visibility`, ni
+  `default_visibility`, ni `share_activity`, ni nada de su biblioteca.
+- **Dónde se pinta**: en `/buscar?tipo=personas` sin texto escrito (antes ahí
+  no había nada), debajo cuando la búsqueda no encuentra a nadie, y en la
+  pestaña **«Siguiendo»** de Comunidad **solo con menos de 10 seguidos** — en
+  cuanto hay gente, su sitio lo ocupa la lista. Una sola fila
+  (`FilaPersona`) compartida por las dos pantallas, para que no diverjan, que
+  es lo que le pasó a «Me lo apunto» (§12).
+- Casos **196-201**: no se sugiere a uno mismo; no sale quien ya sigues; se
+  respeta `discoverable` y vuelve al volver a encenderlo; un bloqueo filtra en
+  los dos sentidos; `anon` no puede ejecutarla.
+
+### El modal de un libro: cuatro estados en rejilla y una × arriba
+
+- **Los cuatro estados van en rejilla 2×2 con su icono** (`REJILLA_ESTADOS` y
+  `BOTON_ESTADO`, `src/components/botones.ts`): Lo he leído (check), Lo estoy
+  leyendo (libro abierto), Lo tengo pendiente (reloj), Me lo apunto (corazón).
+  Eran cuatro píldoras apiladas, y apiladas no se distinguen de un vistazo:
+  hay que leerlas. `IconoCheck` es nuevo; los otros tres ya estaban.
+- **Se fue «Añadir valoración y reseña»**, que era un quinto botón y llevaba a
+  otra pantalla. Eran **seis** botones en un modal que existe para decidir de
+  un toque (§4.23).
+- **El pie dice «Reseña y valoración» cuando el libro ya es tuyo** y «Ver
+  ficha completa» cuando no. Es la misma ficha y el mismo enlace: lo que
+  cambia es **a qué vas**. Sobre un libro que no tienes, a mirarlo; sobre uno
+  que ya tienes, a contar qué te pareció — que es justo lo que el botón
+  retirado hacía, devuelto al sitio donde no estorba.
+- **La × va arriba a la derecha, en los CUATRO `<dialog>` de la app**
+  (`src/components/cerrar-modal.tsx`): el del libro, compartir, invitar y
+  «Lleva Libbook contigo». El botón «Cerrar» del pie se retira: ocupaba una
+  fila entera de la pila de acciones para no hacer nada que la × no haga.
+  Escrito **una vez** y no cuatro, que es el error que ya se pagó con el
+  `m-auto` (§12).
+  - **No es un icono dibujado, es el carácter ×** a 19 px. Se llegó a escribir
+    un `IconoCerrar` en `iconos.tsx` y se borró: dos líneas cruzadas en SVG es
+    exactamente lo que ese carácter ya es.
+- **El `cerrarModal` de la batería** pasa a buscar por `aria-label`
+  (`getByRole('button', {name:'Cerrar'})`), que es lo que sigue siendo verdad
+  con la × sin texto.
+
+### «Cuéntamelo con tus palabras» ya no se pliega
+
+La caja de §4.22 vivía plegada tras un enlace, y plegada no la encuentra
+nadie: quien no da con su libro por el título se va sin añadirlo, que es el
+cuello de botella que esa caja vino a atacar (§8).
+
+- **Siempre desplegada**, con el rótulo «¿No lo encuentras? Cuéntamelo con tus
+  palabras» — que dice **cuándo** sirve, no solo qué es. Se fue el estado
+  plegado y el «Ahora no».
+- **El ejemplo del `placeholder` va entero**: estaba cortado a media frase y
+  un ejemplo a medias no enseña el formato. Ahora dice las cuatro cosas que el
+  extractor sabe sacar: libro, autor, valoración, de qué va y cuándo se leyó.
+- **El micrófono es el del teclado del móvil y el texto lo dice.** No hay
+  botón de micrófono en Libbook y no lo va a haber (§4.22: el audio no sale
+  del teléfono y la app nunca lo ve). Lo que faltaba era decirlo: quien no ve
+  un micrófono en su teclado está en un ordenador, y ahí ese botón no existe
+  — no es un fallo de la app y ahora se explica en vez de dejar buscando.
+
+### Comunidad, no Personas
+
+La pestaña de la barra inferior y el título de la pantalla pasan de
+**«Personas»** a **«Comunidad»**. Es el tercer nombre de esa pestaña
+—«Contactos» hasta el 01-01-2027, «Personas» ese día— y **la ruta sigue
+siendo `/contactos`**, por lo mismo de siempre: hay enlaces repartidos por los
+chats de la beta y lo pegado en un chat no se corrige solo (§4.24, §12).
+
+### «Mis autores favoritos» en círculos
+
+Era una lista con un botón «Buscar más títulos» al lado de cada nombre. Pasa a
+**carrusel de círculos**, como las caras de las personas, con el nombre a dos
+líneas y «N libros» debajo, y **la cara entera enlaza** a `/buscar?q=<autor>`
+— que es lo que hacía el botón, así que el botón sobra.
+
+- **NO hay fotos de autor y no las va a haber hoy**: `persons` guarda nombre y
+  país, nada más, y §6 prohíbe descargar imágenes en masa. Queda el monograma,
+  que es lo mismo que se ve de una persona sin foto. Si algún día entra una
+  fuente de retratos, el componente ya está.
+
+### Actividad: «Comentar» a la derecha
+
+El disparador de comentar iba debajo de las reacciones, en su propia línea.
+Ahora comparte fila con ellas y se va **a la derecha** (`ml-auto`), con el
+bocadillo de `IconoMensaje` delante. Al abrirse, la caja se queda la fila
+entera (`w-full`), que es lo que ya hacía en las notificaciones (§4.15).
+
+- `Comentarios` gana una prop `aLaIzquierda` en la que `EventoActividad` le
+  pasa las reacciones, en vez de pintarlas fuera: así las dos piezas comparten
+  una sola fila y no hay que coordinar dos componentes hermanos para que no se
+  pisen. En `compacta` (la portada) las reacciones siguen solas, porque ahí no
+  hay caja de comentar.
+
+### Lo demás, corto
+
+- **El banner de la apertura se borró** (`banner-apertura.tsx`, §4.24, y sus
+  dos usos). Duró un día. Explicaba cómo estaba Libbook **antes**, y eso solo
+  le interesa a quien estaba; a quien llega hoy le cuenta un cambio que no ha
+  vivido. Los otros dos banners recuperan su turno sin tocar nada, porque era
+  este el que iba primero.
+- **`/instagram` gana abajo «Libros de la semana» y «Lo más leído»**
+  (`SeccionesDescubrimiento`, un solo componente que las pinta las dos y
+  descuenta lo repetido). Esa pantalla se quedaba en un callejón: conectas,
+  importas, y ya. Y el subtítulo pasa a decir qué hace —«Transfiere
+  automáticamente a Libbook tus reseñas de libros de Instagram»— en vez de
+  nombrar la integración.
+- **En «Lleva Libbook contigo» se invierten los dos botones** (§12): instalar
+  la app en morado de marca y «Activar notificaciones» en gris. Instalar es el
+  paso que habilita al otro —en iPhone literalmente (§4.15)—, así que el
+  énfasis va donde está el primer paso.
+- **El banner de destino de `/buscar` dice otra cosa.** Decía «Lo que elijas
+  se añadirá a X», que dejó de ser verdad el 31-12-2026, cuando los cuatro
+  estados pasaron a guardarse de un toque desde el modal (§4.23): ya no hay
+  una lista predeterminada. Ahora dice «Vienes de X. Al guardar un libro
+  eliges en qué lista entra.»
+
+### Las tres trampas de la batería, que no eran del producto
+
+- **`pulsarEnLibro` esperaba el POST de `obtenerSinopsis`.** Esa acción de
+  servidor (§12, 28-12-2026) sale **de la misma URL y con el mismo método**
+  que la acción que guarda el libro, así que un `waitForResponse` por URL
+  casaba con la primera que pasara. El libro **sí** se guardaba; la prueba
+  seguía antes. Se apuntan las peticiones en vuelo **antes** del clic y se
+  descartan. Mordió en `smoke48` y en `smoke63`, y en este último además hizo
+  pasar por verde un caso que no probaba nada.
+- **La suite pgTAP reventaba entera por 22 perfiles `bob_*` en producción**,
+  dejados por la batería: `buscar_personas('bob')` devolvía más de una fila y
+  el subquery del caso fallaba con `21000`. Los casos **165-169** pasan a
+  acotarse por el **id del fixture**, no por el texto. Una suite que corre
+  contra una base llena no puede afirmar nada sobre «la fila que devuelve».
+  Por lo mismo, el caso **199** tuvo que darle a Alice un libro de Omar: con
+  20 filas de tope, el fixture tenía que subir por `en_comun` para salir.
+- **`npm start` seguía sirviendo el build anterior.** Media hora buscando en
+  el código un texto que sí estaba escrito. Tras `npm run build` hay que
+  **matar el servidor y relanzarlo**; si no, lo que se prueba es lo de antes,
+  y el síntoma —un selector que no encuentra nada— no apunta a eso ni de
+  lejos.
+
+### Verificación
+
+`npx tsc --noEmit`, `npx eslint src --max-warnings=0` y **`npm run build`**,
+los tres limpios. Migración aplicada con `npx supabase db push --remote`.
+Suite pgTAP **201 casos**, leída con `resumir.sed` (§3) y **todos en verde**.
+Scripts afectados y comprobados uno a uno: `smoke17`, `19`, `29`, `40`, `45`,
+`47`, `48`, `55`, `56`, `57`, `60`, `62` y `63`.
 
 ## 5. Flujo principal de usuario
 
