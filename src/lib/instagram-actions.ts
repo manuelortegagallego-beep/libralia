@@ -87,7 +87,37 @@ export async function empezarConexionInstagram() {
   url.searchParams.set("display", "popup");
   url.searchParams.set("state", estado);
 
-  redirect(url.toString());
+  // EL `#weblink` ES CONTRA LA APP DE META EN ANDROID (02-01-2027), y va
+  // dicho de entrada: NO ESTÁ DOCUMENTADO POR META. Es un apaño de terceros
+  // que se prueba porque es gratis, no porque se sepa que funciona.
+  //
+  // EL PROBLEMA, medido: en un Android con la app de Meta Business Suite
+  // instalada, pulsar "Continuar con Instagram" abre esa app y NO vuelve
+  // nunca al navegador. En un portátil sin ella, funciona. La causa es que
+  // esta URL no se queda en `facebook.com`: Meta redirige a
+  // `business.facebook.com/business/loginpage/`, y ese dominio lo reclama la
+  // app como App Link verificado, así que Android le entrega la URL antes de
+  // que Chrome cargue nada.
+  //
+  // POR ESO NINGÚN PARÁMETRO PUEDE ARREGLARLO, y conviene no perder el
+  // tiempo intentándolo: la decisión la toma Android ANTES de que la
+  // petición llegue a Meta. Se leyó su referencia entera —Facebook Login,
+  // Login for Business, manual-flow, el checklist de seguridad y la
+  // plataforma de Instagram— y el app-switch solo está documentado para SDK
+  // NATIVOS (Android SSO, Fast App Switch de iOS), nunca para web móvil.
+  // `display` no tiene ningún valor con ese efecto.
+  //
+  // La salida de verdad, si esto no basta, es CAMBIAR DE ENDPOINT a
+  // `https://www.instagram.com/oauth/authorize` (Business Login for
+  // Instagram), que no pasa por `facebook.com` en ningún momento —
+  // comprobado: con nuestro mismo client_id devuelve 200 y lleva a
+  // `instagram.com/accounts/login/`—. Pero es OTRO PRODUCTO: otro App ID,
+  // otro secreto, scope `instagram_business_basic`, host `graph.instagram.com`
+  // y OTRO APP REVIEW. Ver §4.21.
+  //
+  // El fragmento NO VIAJA AL SERVIDOR, así que no puede romper nada: ni Meta
+  // ni nuestro callback lo ven. Si se comprueba que no sirve, se quita.
+  redirect(`${url.toString()}#weblink`);
 }
 
 // Desconectar. Se borra el token y la vinculación del perfil, pero NO las
