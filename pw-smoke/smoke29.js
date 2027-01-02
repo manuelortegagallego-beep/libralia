@@ -7,6 +7,7 @@ const { chromium } = require('playwright');
 const anadirDesdeBuscar = require('./anadir-desde-buscar');
 
 const { seguirA } = require('./seguir-a');
+const { pulsarEnLibro, cerrarModal } = require('./accion-de-libro');
 const { registrar: altaDeCuenta } = require('./registrar');
 const BASE = 'http://localhost:3000';
 const DIR = 'C:/Users/m.ortega.gallego/AppData/Local/Temp/claude/s/814414216555/scratchpad/pw-smoke';
@@ -100,46 +101,42 @@ const errores = [];
     if ((await tambien.count()) === 0) throw new Error('No sale "Lo he leído"');
     if ((await apunto.count()) === 0) throw new Error('No sale "Me lo apunto"');
 
-    // 7. Y el formulario de siempre sigue ahi, en "Añadir valoración y
-    //    reseña": desde §4.23 "Lo he leído" guarda DE UN TOQUE y ya no abre
-    //    seis campos, que era el paso que la mitad de la beta no daba. Lo que
-    //    no se ha perdido es el formulario, ni el evento colgado de la URL,
-    //    que es lo que permite avisar a quien lo publicó (§4.15).
-    await modal.locator('a:has-text("Añadir valoración y reseña")').first().click();
-    await pa.waitForURL(/\/libros\/[0-9a-f-]+\/leido\?/, { timeout: 20000 });
-    const query = new URL(pa.url()).search;
-    console.log(`7. abre el formulario de leído: ${query}`);
-    if (!/[?&]de=/.test(query) || !/[&?]ev=/.test(query)) {
-      throw new Error(`El formulario pierde el evento de origen: ${query}`);
+    // 7. EL MODAL YA NO OFRECE EL FORMULARIO (02-01-2027). "Añadir valoración
+    //    y reseña" se retiro: el modal es para decidir, y resenar es trabajo
+    //    de la ficha. Esta prueba exigia ese enlace, asi que se reescribe y
+    //    pasa a exigir lo contrario y a seguir el camino nuevo.
+    if ((await modal.locator('a:has-text("Añadir valoración y reseña")').count()) > 0) {
+      throw new Error('El modal sigue ofreciendo el formulario');
     }
+    console.log('7. el modal ya no abre el formulario: se resena en la ficha');
 
-    // 8. Están los campos de siempre: valoración, reseña, nota y visibilidad.
+    // 8. "Lo he leído" guarda DE UN TOQUE (§4.23) y avisa a quien lo publico
+    //    (§4.15), que es lo que de verdad prueba este script.
+    // El modal del paso 6 sigue abierto y su `::backdrop` tapa la pagina:
+    // hay que cerrarlo antes de volver a pulsar la tarjeta.
+    await cerrarModal(pa);
+    await pulsarEnLibro(pa, pa.locator('li[id^="ev-"]').first(), 'Lo he leído');
+    await pa.waitForTimeout(2000);
+    await shot(pa, 's29-02-guardado-de-un-toque');
+
+    // 9. Y la valoracion, la resena y la nota se ponen EN LA FICHA, que es
+    //    donde el modal lleva ahora —y donde el pie pasa a decir "Reseña y
+    //    valoración" en cuanto el libro es tuyo—.
+    await pa.goto(`${BASE}/biblioteca`, { waitUntil: 'networkidle' });
+    await pa.locator('main button:has-text("Patria")').first().click();
+    await pa.locator('dialog[open]').waitFor({ state: 'visible', timeout: 20000 });
+    const pie = await pa.locator('dialog[open] a[href^="/libros/"]').first().innerText();
+    if (pie.trim() !== 'Reseña y valoración') {
+      throw new Error(`El pie del modal de un libro propio dice "${pie.trim()}"`);
+    }
+    await pa.locator('dialog[open] a[href^="/libros/"]').first().click();
+    await pa.waitForURL(/\/libros\/[^/]+$/, { timeout: 20000 });
     await pa.waitForSelector('textarea[name="review"]', { timeout: 20000 });
-    const campos = {
-      valoracion: await pa.locator('input[name="rating"]').count(),
-      resena: await pa.locator('textarea[name="review"]').count(),
-      nota: await pa.locator('textarea[name="personal_note"]').count(),
-      visibilidad: await pa.locator('input[name="visibility"]').count(),
-    };
-    console.log(`8. el formulario completo: ${JSON.stringify(campos)}`);
-    if (!campos.valoracion || !campos.resena || !campos.nota || !campos.visibilidad) {
-      throw new Error('Falta algún campo del formulario de leído');
-    }
-    await shot(pa, 's29-02-formulario-leido');
-
-    // 9. Ana rellena valoración y nota, y guarda.
-    // Las medias estrellas son radios `rating_estrellas`; `rating` es el
-    // campo oculto que viaja al servidor.
     await pa.locator('input[name="rating_estrellas"][value="4"]').first().check({ force: true });
     await pa.fill('textarea[name="review"]', 'Me lo recomendó un contacto.');
     await pa.fill('textarea[name="personal_note"]', 'Lo leí en dos tardes.');
-    await pa.locator('button:has-text("Guardar lectura")').locator('visible=true').first().click();
-    await pa.waitForURL((u) => !u.pathname.endsWith('/leido'), { timeout: 25000 });
-    if (pa.url().includes('/compartir')) {
-      console.log('9. pasa por la pantalla de compartir, como cualquier alta');
-      await pa.locator('button:has-text("No")').locator('visible=true').first().click();
-      await pa.waitForTimeout(2500);
-    }
+    await pa.locator('button:has-text("Guardar cambios")').first().click();
+    await pa.waitForSelector('text=Cambios guardados', { timeout: 25000 });
 
     // 10. El libro está en sus leídos, con la valoración puesta.
     await pa.goto(`${BASE}/biblioteca`, { waitUntil: 'networkidle' });
@@ -155,7 +152,9 @@ const errores = [];
     // por "Ver ficha completa".
     await pa.locator('main button:has-text("Patria")').first().click();
     await pa.locator('dialog[open]').waitFor({ state: 'visible', timeout: 20000 });
-    await pa.locator('dialog[open] a:has-text("Ver ficha completa")').first().click();
+    // El pie del modal se llama "Reseña y valoración" cuando el libro ya es
+    // tuyo (02-01-2027), asi que se busca por el enlace y no por el texto.
+    await pa.locator('dialog[open] a[href^="/libros/"]').first().click();
     await pa.waitForURL(/\/libros\/[^/]+$/, { timeout: 20000 });
     await pa.waitForTimeout(1500);
     const ficha = await pa.locator('main').first().innerText();

@@ -52,6 +52,9 @@ const LIBROS = [1, 2, 3, 4, 5].map((n) => `Ancla libro ${n} ${rand}`);
     await page.check('input[name="share_activity"]');
     await page.click('button:has-text("Guardar cambios")');
     await page.waitForSelector('text=Perfil guardado.');
+    // Se guarda el id de cada obra: hace falta abajo para entrar al
+    // formulario por su URL (ver el paso del ancla).
+    const idPorTitulo = new Map();
     for (const t of LIBROS) {
       await page.goto(`${BASE}/libros/nuevo`, { waitUntil: 'domcontentloaded' });
       await page.fill('#original_title', t);
@@ -59,6 +62,7 @@ const LIBROS = [1, 2, 3, 4, 5].map((n) => `Ancla libro ${n} ${rand}`);
       await page.check('input[name="estado"][value="pendiente"]');
       await page.click('button[type="submit"]');
       await page.waitForURL(/\/libros\/[0-9a-f-]+$/);
+      idPorTitulo.set(t, page.url().split('/').pop());
     }
     await logout();
 
@@ -82,12 +86,23 @@ const LIBROS = [1, 2, 3, 4, 5].map((n) => `Ancla libro ${n} ${rand}`);
     const scrollAntes = await page.evaluate(() => window.scrollY);
     if (scrollAntes < 100) throw new Error(`la lista no tiene scroll suficiente (${scrollAntes})`);
 
-    // "Añadir valoración y reseña" y NO "Lo he leído": desde el 31-12-2026
-    // ese guarda de un toque (§4.23) y no te saca de /actividad, asi que no
-    // hay vuelta que medir. El camino que sale de la pantalla y tiene que
-    // volver a la misma fila es el del formulario, que sigue ahi.
-    await pulsarEnLibro(page, ultimo, 'Añadir valoración y reseña');
-    await page.waitForURL(/\/libros\/[0-9a-f-]+\/leido/);
+    // SE ENTRA AL FORMULARIO POR SU URL, y no por un boton (02-01-2027).
+    // Desde el 31-12-2026 "Lo he leído" guarda de un toque y no sale de la
+    // pantalla (§4.23), y el 02-01-2027 se retiro del modal el enlace
+    // "Añadir valoración y reseña" que si llevaba alli. O sea que ya no
+    // queda ningun camino que SALGA de Actividad y tenga que volver, que es
+    // lo que este script mide: se fabrica con `?volver=`, que es
+    // exactamente lo que pone la tarjeta cuando el formulario aparece por la
+    // otra via que queda —el aviso de relectura (§5.10)—.
+    // `span.line-clamp-3` y NO `span.font-bold`: el primer `font-bold` de la
+    // tarjeta es el monograma del avatar, o sea dos letras.
+    const tituloUltimo = (await ultimo.locator('span.line-clamp-3').first().innerText()).trim();
+    const workId = idPorTitulo.get(tituloUltimo);
+    if (!workId) throw new Error(`no se encuentra la obra de «${tituloUltimo}»`);
+    await page.goto(
+      `${BASE}/libros/${workId}/leido?volver=${encodeURIComponent(`/actividad#${ancla}`)}`,
+      { waitUntil: 'domcontentloaded' }
+    );
     await page.waitForSelector('textarea[name="review"]');
     await page.click('button:has-text("Guardar lectura")');
     await page.waitForURL(/\/actividad/);

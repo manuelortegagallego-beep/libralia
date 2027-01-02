@@ -13,6 +13,7 @@
 // los 10 libros en Inicio, que pediría dar de alta diez.
 require('./marcar-al-salir');
 const { chromium } = require('playwright');
+const { pulsarEnLibro } = require('./accion-de-libro');
 const { registrar } = require('./registrar');
 
 const BASE = process.env.BASE || 'http://localhost:3000';
@@ -60,20 +61,18 @@ const password = 'ClaveSegura123';
     // El título se lee ANTES de abrir el modal: una vez abierto, el <dialog>
     // vive dentro del mismo <li> y su texto se cuela en el del elemento.
     const titulo = (await primera.innerText()).split('\n')[0].trim();
-    await primera.locator('button').first().click();
-    const modal = page.locator('dialog[open]');
-    await modal.waitFor();
-    // SE ESPERA LA RESPUESTA DE LA ACCIÓN, no `waitForLoadState`: una acción
-    // de servidor no arranca una navegación, así que `networkidle` resuelve
-    // al instante y la prueba sigue antes de que se haya guardado nada. Es
-    // la misma trampa que `waitForURL` sobre la URL en la que ya estás
-    // (§4.23), y aquí daba un rojo de los que no existen: el libro se
-    // guardaba bien y la biblioteca se leía demasiado pronto.
-    await Promise.all([
-      page.waitForResponse((r) => r.request().method() === 'POST' && r.status() < 400),
-      modal.locator('button:has-text("Lo he leído")').first().click(),
-    ]);
-    await page.waitForLoadState('networkidle');
+    // POR `pulsarEnLibro` Y NO A MANO (02-01-2027). Esperar "el primer POST
+    // que vuelva" NO VALE y aqui daba un rojo engañoso: al abrirse, el modal
+    // dispara `obtenerSinopsis`, que es OTRA accion de servidor con el mismo
+    // metodo y la misma URL, asi que la espera casaba con ella y la prueba
+    // seguia sin que se hubiera guardado nada. El helper apunta las
+    // peticiones que ya estaban en vuelo y las descarta.
+    //
+    // El sintoma era ademas de los que despistan: el caso 5 pasaba igual,
+    // porque el titulo que buscaba seguia en pantalla... dentro de la propia
+    // seccion "Lo más leído", que es justo lo que el caso 6 dice que ya no
+    // deberia estar.
+    await pulsarEnLibro(page, primera, 'Lo he leído');
     comprobar(true, `4. guardado de un toque: «${titulo}»`);
 
     await page.goto(`${BASE}/biblioteca?estado=lecturas`, { waitUntil: 'networkidle' });

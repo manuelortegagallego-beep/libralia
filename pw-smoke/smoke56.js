@@ -76,7 +76,9 @@ const NOTA = 'En calidad de Afiliado de Amazon';
   async function cerrarModal() {
     const modal = page.locator('dialog[open]');
     if (await modal.count()) {
-      await modal.locator('button:has-text("Cerrar")').first().click();
+      // Por `aria-label`: desde el 02-01-2027 el cierre es una «×» arriba
+      // a la derecha y no un boton con la palabra "Cerrar" al pie.
+      await modal.getByRole('button', { name: 'Cerrar' }).first().click();
       await modal.waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
     }
   }

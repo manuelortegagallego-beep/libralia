@@ -250,10 +250,16 @@ async function Resultados({ searchParams }: Props) {
         </p>
       )}
 
+      {/* DECÍA "lo que elijas se añadirá a X" y se reescribe, no se silencia
+          (02-01-2027): desde que el modal ofrece los CUATRO estados de un
+          toque (§4.23), el destino lo eliges tú ahí y ese texto habría pasado
+          a ser mentira para un resultado de casa. Lo que sigue siendo verdad
+          —y lo único que aporta ahora— es de dónde venías. */}
       {destino && (
         <p className="text-[11px] leading-[14px] text-[#6B7280]">
-          Lo que elijas se añadirá a{" "}
-          <strong className="font-semibold text-[#2B2440]">{ESTADOS[destino]}</strong>.
+          Vienes de{" "}
+          <strong className="font-semibold text-[#2B2440]">{ESTADOS[destino]}</strong>
+          . Al guardar un libro eliges en qué lista entra.
         </p>
       )}
 

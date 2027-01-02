@@ -137,7 +137,7 @@ const errores = [];
     const primera = pa.locator('li[id]').first();
     // El titulo es el primer `span` en negrita de la tarjeta. NO vale
     // `a[href^="/libros/"]`: con modal la tarjeta es un <button>, y el unico
-    // enlace asi que hay dentro es "Añadir valoración y reseña".
+    // enlace asi que hay dentro es el del pie del modal.
     const tituloApuntado = (await primera.locator('span.font-bold').first().innerText()).trim();
     await pulsarEnLibro(pa, primera, 'Me lo apunto');
     await pa.goto(`${BASE}/biblioteca?estado=quiero`, { waitUntil: 'networkidle' });

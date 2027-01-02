@@ -115,21 +115,19 @@ const titulo = `Libro del regreso ${rand}`;
     }
     const tarjeta = page.locator('li', { hasText: titulo }).first();
     await shot('45-1-actividad-antes-de-guardar');
-    // Se pulsa "Añadir valoración y reseña", que es el enlace del modal al
-    // formulario de siempre, y NO "Lo he leído": desde el 31-12-2026 ese
-    // guarda de un toque, sin pasar por pantalla, y entonces el `redirect`
-    // es a la MISMA ruta en la que ya estás, así que no demuestra nada sobre
-    // a dónde vuelve. El formulario sigue siendo donde se ve.
-    await pulsarEnLibro(page, tarjeta, 'Añadir valoración y reseña');
-    await page.waitForSelector('input[name="rating_estrellas"]', { timeout: 30000 });
-    // El boton dice "Guardar relectura" cuando el libro ya tiene una lectura
-    // terminada (aviso de relectura, 18-12-2026). A esta prueba le da igual
-    // cual de los dos sea: lo suyo es a donde se vuelve.
-    await page.click('button:has-text("Guardar lectura"), button:has-text("Guardar relectura")');
-    await page.waitForURL(/\/actividad(#|$)/, { timeout: 30000 });
-    if (!page.url().includes('#ev-')) {
-      throw new Error(`Vuelve a Actividad pero sin el ancla de la fila: ${page.url()}`);
+    // "Lo he leído" guarda DE UN TOQUE desde el 31-12-2026 (§4.23) y el
+    // enlace al formulario se fue del modal el 02-01-2027, asi que desde
+    // Actividad ya no se sale de la pantalla: lo que se comprueba aqui es
+    // que se guarda sin sacarte de la lista. El `volver` con su ancla —que
+    // es lo que este script mide— se prueba entero en los pasos 2, 3 y 4,
+    // que entran al formulario por su URL.
+    await pulsarEnLibro(page, tarjeta, 'Lo he leído');
+    await page.waitForURL(/\/actividad/, { timeout: 30000 });
+    await page.goto(`${BASE}/biblioteca`, { waitUntil: 'networkidle' });
+    if (!(await page.innerText('body')).includes(titulo)) {
+      throw new Error('"Lo he leído" desde Actividad no ha guardado el libro');
     }
+    await page.goto(`${BASE}/actividad`, { waitUntil: 'networkidle' });
     await shot('45-2-de-vuelta-en-actividad');
 
     // 2. "Cancelar" vuelve al mismo sitio, no a la ficha del libro.

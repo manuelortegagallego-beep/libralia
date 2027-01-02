@@ -142,13 +142,21 @@ const password = 'ClaveSegura123';
     'y la que entró ya leída se guarda SIN fecha, que es lo correcto'
   );
 
-  // 4. El formulario sigue estando.
+  // 4. El camino al formulario sigue estando, pero YA NO ES UN ENLACE DEL
+  //    MODAL: "Añadir valoración y reseña" se retiro el 02-01-2027 —el modal
+  //    es para decidir y resenar es trabajo de la ficha—, y el pie lleva a
+  //    /libros/<id>, donde vive el formulario. Esta prueba exigia el enlace
+  //    viejo, asi que se reescribe y pasa a exigir el nuevo.
   await page.goto(`${BASE}/buscar?q=Rayuela`, { waitUntil: 'networkidle' });
   await page.locator('li:has(button) button').first().click();
   await page.waitForSelector('dialog[open]');
   comprobar(
-    (await page.locator('dialog a:has-text("Añadir valoración y reseña")').count()) > 0,
-    'el formulario sigue ofreciéndose, degradado'
+    (await page.locator('dialog a:has-text("Ver ficha completa")').count()) > 0,
+    'el modal sigue llevando a la ficha, que es donde se resena'
+  );
+  comprobar(
+    (await page.locator('dialog a:has-text("Añadir valoración y reseña")').count()) === 0,
+    'y ya no ofrece el formulario dentro del modal'
   );
 
   comprobar(errores.length === 0, `sin errores de página (${errores.join(' | ')})`);

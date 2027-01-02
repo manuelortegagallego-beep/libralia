@@ -76,11 +76,21 @@ async function pulsarEnLibro(page, ambito, boton, opts = {}) {
   }
 }
 
-/** Cierra el modal si quedo abierto, para no dejarlo tapando la pantalla. */
+/** Cierra el modal si quedo abierto, para no dejarlo tapando la pantalla.
+ *
+ * POR `aria-label` Y NO POR TEXTO (02-01-2027): el boton "Cerrar" del pie se
+ * fue y en su lugar hay una «×» arriba a la derecha, igual en los cuatro
+ * <dialog> de la app. El caracter no se puede buscar por texto sin casar con
+ * cualquier otra cosa, pero la etiqueta accesible sigue diciendo "Cerrar".
+ */
 async function cerrarModal(page) {
   const modal = page.locator('dialog[open]');
   if (await modal.count()) {
-    await modal.locator('button:has-text("Cerrar")').first().click().catch(() => {});
+    await modal
+      .getByRole('button', { name: 'Cerrar' })
+      .first()
+      .click()
+      .catch(() => {});
   }
 }
 

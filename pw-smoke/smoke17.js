@@ -73,14 +73,22 @@ const password = 'ClaveSegura123';
       throw new Error(`Abrir el modal ha navegado a otra pagina: ${page.url()}`);
     }
     const dentro = await modal.innerText();
-    for (const opcion of ['Lo he leído', 'Lo tengo pendiente', 'Me lo apunto', 'Ver ficha completa']) {
+    for (const opcion of [
+      'Lo he leído',
+      'Lo estoy leyendo',
+      'Lo tengo pendiente',
+      'Me lo apunto',
+      'Ver ficha completa',
+    ]) {
       if (!dentro.includes(opcion)) {
         throw new Error(`El modal del resultado no ofrece "${opcion}": ${dentro.slice(0, 200)}`);
       }
     }
-    // Y el formulario de seis campos NO se ha perdido: baja a este enlace.
-    if (!dentro.includes('Añadir valoración y reseña')) {
-      throw new Error('El modal no ofrece el formulario de valoración');
+    // "Anadir valoracion y resena" SE FUE del modal el 02-01-2027: el modal
+    // es para decidir y resenar es trabajo de la ficha. Esta prueba exigia
+    // que estuviera, asi que se reescribe y pasa a exigir lo contrario.
+    if (dentro.includes('Añadir valoración y reseña')) {
+      throw new Error('El modal sigue ofreciendo el formulario de valoración');
     }
     await shot('s17-03-modal-resultado');
     await cerrarModal(page);
@@ -126,24 +134,15 @@ const password = 'ClaveSegura123';
       `${BASE}/buscar?estado=lo_quiero&q=${encodeURIComponent('la sombra del viento')}`,
       { waitUntil: 'domcontentloaded' }
     );
-    await page.waitForSelector('text="Lo que elijas se añadirá a"', { timeout: 30000 });
-    // El `estado=` viaja hasta el formulario de "Leido" y lo deja marcado
-    // (§12): eso no se perdio al pasar al modal.
-    await pulsarEnLibro(page, page.locator('li[id^="r-"]').first(), 'Añadir valoración y reseña');
-    await page.waitForURL(/\/libros\/[0-9a-f-]+\/leido/, { timeout: 25000 });
-    const marcado = page.locator('input[type="radio"][name="estado"][value="lo_quiero"]');
-    if (!(await marcado.isChecked())) {
-      throw new Error('El destino de la busqueda no deja marcado "Lo quiero"');
-    }
+    await page.waitForSelector('text=Vienes de', { timeout: 60000 });
+    // EL `estado=` YA NO PRESELECCIONA NADA, y esta prueba decia lo contrario
+    // (02-01-2027). Desde que el modal ofrece los CUATRO estados de un toque
+    // (§4.23), el destino se elige ahi: el parametro solo sirve para decir de
+    // donde venias. Se reescribe y pasa a comprobar lo que de verdad importa,
+    // que es que el libro acaba en la lista que se pulsa.
+    await pulsarEnLibro(page, page.locator('li[id^="r-"]').first(), 'Me lo apunto');
+    await page.waitForURL(/#r-/, { timeout: 30000 });
     await shot('s17-06-destino-lo-quiero');
-    // El boton cambia de nombre segun el destino: "Guardar lectura" cuando
-    // se guarda como leido y "Guardar en mi biblioteca" cuando no, que es
-    // este caso (`estado=lo_quiero`).
-    await page
-      .locator('button:has-text("Guardar en mi biblioteca"), button:has-text("Guardar lectura")')
-      .first()
-      .click();
-    await page.waitForURL((u) => !/\/leido/.test(u.toString()), { timeout: 25000 });
 
     await page.goto(`${BASE}/biblioteca?estado=quiero`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('text=sombra del viento', { timeout: 20000 });
