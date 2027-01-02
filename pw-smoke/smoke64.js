@@ -165,6 +165,31 @@ const MARCAR_LATIDO = `
     if (dx > 4) throw new Error(`2: el modal no esta centrado en horizontal (${dx}px)`);
     if (dy > 12) throw new Error(`2: el modal no esta centrado en vertical (${dy}px)`);
 
+    // LA «×» VA ARRIBA A LA DERECHA (02-01-2027). Se comprueba midiendo, no
+    // leyendo el CSS: el boton es `absolute right-[10px]` y eso solo cae a la
+    // derecha si su contenedor es `relative`. Si alguien quita esa clase, el
+    // absoluto cuelga del bloque contenedor inicial y se va a la izquierda
+    // —el mismo fallo de §12 que mandaba el `sr-only` de Estrellas a 118px
+    // fuera de la pantalla—, sin que tsc ni eslint digan nada.
+    const equis = await modal(page).getByRole('button', { name: 'Cerrar' }).boundingBox();
+    if (!equis) throw new Error('2: no hay boton de cerrar en el modal');
+    if (equis.x < caja.x + caja.width / 2)
+      throw new Error(`2: la «×» no esta a la derecha (x=${Math.round(equis.x)}, modal ${Math.round(caja.x)}-${Math.round(caja.x + caja.width)})`);
+    if (equis.y > caja.y + 60)
+      throw new Error(`2: la «×» no esta arriba (y=${Math.round(equis.y)}, modal empieza en ${Math.round(caja.y)})`);
+
+    // Y ALGO EN LILA: cuando no hay boton de instalar de un toque, la nota
+    // que dice como hacerlo a mano ES la accion principal y va resaltada
+    // (02-01-2027). En gris el modal entero se leia sin una sola cosa
+    // destacada. Se mide el color de fondo, que es lo que se ve.
+    const hayLila = await modal(page).evaluate((m) =>
+      [...m.querySelectorAll('*')].some((el) => {
+        const f = getComputedStyle(el).backgroundColor;
+        return f === 'rgb(237, 231, 251)' || f === 'rgb(91, 63, 224)';
+      })
+    );
+    if (!hayLila) throw new Error('2: no hay ningun elemento resaltado en lila en el modal');
+
     const texto = await modal(page).innerText();
     for (const frase of [
       'Tu espacio de lectura, siempre a mano',

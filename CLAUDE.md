@@ -1440,6 +1440,51 @@ blanco **no es la marca de Instagram**, es un dibujo parecido, y un botón de
   lista lo destaca sin que haya nada que destacar. Son dos cosas distintas —
   una representa a la marca, la otra señala una tarea.
 
+### El repaso del modal y de la entrada por Instagram (02-01-2027, por la tarde)
+
+- **LA «×» LLEVABA TODO EL DÍA ARRIBA A LA IZQUIERDA, EN LOS CUATRO MODALES**,
+  y es el fallo más instructivo de la jornada. `CerrarModal` se escribió como
+  `` `${PULSABLE} absolute right-[10px] top-[10px]` ``, y **`PULSABLE` empieza
+  por `relative`**. Las dos clases fijan `position`, y **cuál gana no lo
+  decide el orden en el atributo `class` sino el orden en la hoja de
+  Tailwind**, donde `relative` va después de `absolute`. O sea que el botón
+  nunca llegó a ser absoluto: se quedaba en el flujo, arriba a la izquierda.
+    - **Ni `tsc` ni `eslint` ni `npm run build` dicen nada**, porque el string
+      de clases es perfectamente válido. Leyendo el código se ve `absolute
+      right-[10px]` y se da por hecho que está a la derecha — que es justo lo
+      que hice antes de medirlo.
+    - **Lo cazó una medida**, no una lectura: `smoke64` compara ahora el
+      `boundingBox` de la «×» con el del modal (x=34 en un modal de 22 a 368).
+      Es el mismo tipo de fallo que mandó el `sr-only` de `Estrellas` 118 px
+      fuera de la pantalla (§12, 29-12-2026): un `position` que no es el que
+      uno cree.
+    - **El arreglo parte `PULSABLE` en dos**: `HUNDIDO` es el efecto solo
+      (`transition active:scale-[0.97] disabled:cursor-not-allowed`) y
+      `PULSABLE` sigue siendo `relative` + eso. `CerrarModal` usa `HUNDIDO`.
+      Así ningún botón posicionado vuelve a heredar un `relative` que no
+      pidió, y el resto de la app no cambia.
+
+- **En «Lleva Libbook contigo», la instrucción de instalar va en LILA.** En
+  escritorio sin evento, en iPhone y dentro de otra app, **instalar no se
+  puede disparar por código**: lo único que cabe es decir cómo se hace a mano.
+  Eso se pintaba en una `Nota` gris, así que el modal entero se leía **sin una
+  sola cosa destacada** y sin saber qué había que hacer. Ahora esa nota —y los
+  tres pasos de iOS— llevan el lila de acento de §12 (`#EDE7FB` con contorno
+  `#DAD2F8`). **El botón de avisos sigue en el gris secundario**, que es la
+  decisión del mismo día: sin la app instalada no llega ningún aviso, así que
+  el realce va en el primer paso. `smoke64` comprueba que hay algo en lila.
+
+- **Entrar con Instagram lleva a Inicio, no a `/instagram`.** Quien entra por
+  ahí **no va a conectar nada**: ya está conectado, que es lo que acaba de
+  pasar, así que soltarlo en la pantalla de conectar es dejarlo en una tarea
+  hecha. En Inicio tiene arriba «Tus reseñas de Instagram» con el botón de
+  buscarlas. **Vincular la cuenta desde dentro** —el otro camino del mismo
+  callback— sigue volviendo a `/instagram`, porque de allí salió.
+
+- **Y esa sección sube por encima de los dos banners.** Los banners son
+  **ofertas** (instálatela, invita a alguien) y esto es una **tarea tuya** que
+  ya está esperando. Quien acaba de entrar con Instagram aterriza justo ahí.
+
 ### Las tres trampas de la batería, que no eran del producto
 
 - **`pulsarEnLibro` esperaba el POST de `obtenerSinopsis`.** Esa acción de

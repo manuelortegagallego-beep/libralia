@@ -324,13 +324,12 @@ async function Contenido() {
 
             El de invitar deja de ofrecerse al llegar a 10 contactos, el mismo
             tope que ya usaba el botón de Actividad. */}
-        {tieneAlgo && <InstalarApp modo="banner" />}
-        {tieneAlgo && (
-          <Suspense fallback={null}>
-            <BotonInvitar variante="banner" maximoContactos={10} />
-          </Suspense>
-        )}
-
+        {/* VA ANTES DE LOS DOS BANNERS (02-01-2027), y es un cambio de
+            orden con motivo: los banners son OFERTAS —instálatela, invita a
+            alguien— y esto es una TAREA TUYA que ya está esperando. Quien
+            acaba de entrar con Instagram aterriza aquí (lo manda el callback
+            desde ese mismo día) y lo primero que tiene que ver es el botón de
+            traerse sus reseñas, no una invitación a instalar la app. */}
         {/* Fichas por revisar (30-12-2026).
             VA AQUÍ ARRIBA Y NO AL FINAL a propósito: si hay fichas tuyas
             esperando, eso es lo primero que quieres ver al abrir, por delante
@@ -382,6 +381,13 @@ async function Contenido() {
               )}
             </div>
           </section>
+        )}
+
+        {tieneAlgo && <InstalarApp modo="banner" />}
+        {tieneAlgo && (
+          <Suspense fallback={null}>
+            <BotonInvitar variante="banner" maximoContactos={10} />
+          </Suspense>
         )}
 
         {/* CON LA BIBLIOTECA VACÍA, "Estás leyendo" deja su sitio a las tres

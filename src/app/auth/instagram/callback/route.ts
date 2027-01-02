@@ -106,7 +106,15 @@ export async function GET(request: Request) {
       }
 
       await cumplirInvitacionPendiente();
-      return NextResponse.redirect(`${origin}/instagram?conectado=1`);
+      // A INICIO, NO A /instagram (02-01-2027). Quien ENTRA con Instagram no
+      // va a conectar nada: ya está conectado, que es lo que acaba de pasar.
+      // Soltarlo en la pantalla de conectar es dejarlo en una tarea hecha.
+      // En Inicio tiene arriba "Tus reseñas de Instagram" con el botón de
+      // buscarlas, que es el paso siguiente de verdad, y debajo el resto de
+      // su biblioteca. Vincular la cuenta desde dentro (el otro camino de
+      // este mismo callback) sí sigue volviendo a /instagram, porque de allí
+      // salió.
+      return NextResponse.redirect(`${origin}/`);
     }
 
     const admin = createAdminClient();

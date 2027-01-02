@@ -349,7 +349,7 @@ function Acciones({
           crea un marcador, no la app, y las push no llegarían nunca. Se dice,
           en vez de darle instrucciones de Safari que no le valen. */}
       {faltaInstalar && situacion === "ios-otro" && (
-        <Nota>
+        <Nota destacada>
           Estás en otro navegador. Abre este mismo enlace en <b>Safari</b> para
           poder añadirla de verdad: desde aquí solo se crea un acceso directo.
         </Nota>
@@ -359,7 +359,7 @@ function Acciones({
           puede instalar nada, y es justo donde aterriza quien llega por una
           invitación. */}
       {faltaInstalar && situacion === "dentro" && (
-        <Nota>
+        <Nota destacada>
           Estás viendo Libbook dentro de otra aplicación. Abre el enlace en
           Chrome o en Safari para poder añadirla.
         </Nota>
@@ -367,7 +367,7 @@ function Acciones({
 
       {/* ESCRITORIO SIN EVENTO: se puede, pero por el menú del navegador. */}
       {faltaInstalar && !puedeDeUnToque && situacion === "menu" && (
-        <Nota>
+        <Nota destacada>
           Abre el menú de tu navegador y elige «Instalar app» o «Añadir a la
           pantalla de inicio».
         </Nota>
@@ -401,9 +401,32 @@ function Acciones({
   );
 }
 
-function Nota({ children }: { children: React.ReactNode }) {
+// `destacada` es el lila de acento de §12, y NO es decoracion (02-01-2027).
+//
+// CUANDO NO HAY BOTON DE UN TOQUE, ESTA NOTA *ES* LA ACCION PRINCIPAL: en
+// escritorio sin evento, en iPhone y dentro de otra app, instalar no se puede
+// disparar por codigo y lo unico que cabe es decir como se hace a mano. En
+// gris quedaba indistinguible del pie de pagina, asi que el modal entero se
+// leia sin una sola cosa destacada y sin saber que habia que hacer.
+//
+// El boton de avisos se queda en el gris secundario, que es la decision del
+// 02-01-2027: sin la app instalada no llega ningun aviso, asi que el orden
+// importa y el realce va en el primer paso.
+function Nota({
+  children,
+  destacada = false,
+}: {
+  children: React.ReactNode;
+  destacada?: boolean;
+}) {
   return (
-    <p className="rounded-[14px] bg-[#FAFAFA] px-[12px] py-[10px] text-[12px] leading-[17px] text-[#555064]">
+    <p
+      className={`rounded-[14px] px-[12px] py-[10px] text-[12px] leading-[17px] ${
+        destacada
+          ? "border border-[#DAD2F8] bg-[#EDE7FB] font-medium text-[#2B2440]"
+          : "bg-[#FAFAFA] text-[#555064]"
+      }`}
+    >
       {children}
     </p>
   );
@@ -413,7 +436,7 @@ function Nota({ children }: { children: React.ReactNode }) {
 // única condición bajo la que §12 admite numerar algo.
 function PasosIOS() {
   return (
-    <ol className="flex flex-col gap-[7px] rounded-[14px] bg-[#FAFAFA] px-[12px] py-[11px]">
+    <ol className="flex flex-col gap-[7px] rounded-[14px] border border-[#DAD2F8] bg-[#EDE7FB] px-[12px] py-[11px]">
       <Paso n={1}>
         Toca{" "}
         <IconoCompartirIOS className="inline-block h-[14px] w-[14px] align-text-bottom text-[#5B3FE0]" />

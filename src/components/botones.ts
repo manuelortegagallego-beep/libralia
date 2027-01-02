@@ -32,8 +32,23 @@ export const BOTON_ACCION_LIBRO =
 // conteste el servidor, así que la llevan todos los botones de acción, tengan
 // o no rueda de espera. `relative` está aquí porque la rueda de `BotonEnvio` y
 // `EnlaceAccion` se pinta en posición absoluta sobre el texto.
-export const PULSABLE =
-  "relative transition active:scale-[0.97] disabled:cursor-not-allowed";
+// EL HUNDIDO AL PULSAR, SIN TOCAR `position` (02-01-2027).
+//
+// `PULSABLE` lleva `relative` porque casi todos los botones que lo usan
+// necesitan un ancestro posicionado para la rueda de "estoy trabajando"
+// (§12, `BotonEnvio`). Pero eso lo hace VENENOSO para un botón que quiera
+// ser `absolute`: las dos clases fijan `position`, y cuál gana NO lo decide
+// el orden en el atributo `class` sino el orden en la hoja de Tailwind, donde
+// `relative` va después de `absolute`. O sea que `${PULSABLE} absolute` es
+// `relative`, en silencio.
+//
+// Pasó de verdad: la «×» de cerrar un modal se quedó arriba a la IZQUIERDA en
+// los cuatro diálogos, y ni tsc ni eslint dicen nada porque el string de
+// clases es válido. Lo cazó una medida de `boundingBox` en `smoke64`.
+export const HUNDIDO =
+  "transition active:scale-[0.97] disabled:cursor-not-allowed";
+
+export const PULSABLE = `relative ${HUNDIDO}`;
 
 
 // Los dos botones de la cabecera de la ficha: "Compartir libro" y "Cómpralo"
