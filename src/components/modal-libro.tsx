@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { PortadaGrande } from "./portada-grande";
 import { BOTON_MODAL } from "./botones";
+import { CerrarModal } from "./cerrar-modal";
 import { BotonComprar } from "./boton-comprar";
 import { obtenerSinopsis } from "@/lib/sinopsis-actions";
 
@@ -15,10 +16,12 @@ import { obtenerSinopsis } from "@/lib/sinopsis-actions";
 // mirar y difícil de acertar con el pulgar. Ahora la tarjeta solo enseña el
 // libro, y al pulsarla se abre esto con las acciones que correspondan.
 //
-// NO SUSTITUYE A LA FICHA, y la decisión es expresa: abajo del todo va "Ver
-// ficha completa", que lleva a /libros/[id], donde siguen viviendo el estado,
-// tus lecturas, la nota personal, compartir y "Lo que dicen otros lectores".
-// El modal es para decidir; la ficha, para trabajar.
+// NO SUSTITUYE A LA FICHA, y la decisión es expresa: abajo del todo va el
+// enlace a /libros/[id], donde siguen viviendo el estado, tus lecturas, la
+// nota personal, compartir y "Lo que dicen otros lectores". El modal es para
+// decidir; la ficha, para trabajar. Desde el 02-01-2027 ese enlace se llama
+// "Ver ficha completa" si el libro no es tuyo y "Reseña y valoración" si lo
+// es: sobre un libro que ya tienes, lo que queda por hacer allí es eso.
 //
 // UN <dialog> EN MODO MODAL, como el de invitar a un amigo: trae gratis el
 // foco atrapado, el cierre con Esc y el fondo inerte. Pero AQUÍ EL CENTRADO
@@ -33,6 +36,7 @@ export function ModalLibro({
   portada,
   isbn13,
   textoCompra = "Cómpralo en Amazon",
+  enMiBiblioteca = false,
   href,
   disparador,
   acciones,
@@ -52,6 +56,12 @@ export function ModalLibro({
   // "Regálatelo" en tu lista de deseos, "Regálaselo" en la de un contacto,
   // "Cómpralo en Amazon" en el resto.
   textoCompra?: string;
+  // Si el libro YA ESTÁ en la biblioteca de quien mira (02-01-2027). Solo
+  // cambia cómo se llama el pie del modal: "Ver ficha completa" invita a
+  // conocer un libro que no tienes, y sobre uno que ya es tuyo lo que queda
+  // por hacer allí es reseñarlo. Lo pasa cada pantalla porque es la única
+  // que lo sabe; el modal no consulta nada.
+  enMiBiblioteca?: boolean;
   // La ficha completa, a donde lleva el pie del modal.
   href: string;
   // Lo que se pinta en la lista y abre el modal al pulsarlo: la tarjeta
@@ -164,8 +174,17 @@ export function ModalLibro({
         // lo que mida.
         className="fixed left-1/2 top-1/2 m-0 max-h-[88dvh] w-[calc(100%-44px)] max-w-[340px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[22px] p-0 backdrop:bg-black/40"
       >
-        <div className="flex flex-col gap-[13px] px-[20px] pb-[18px] pt-[20px]">
-          <div className="flex items-start gap-[13px]">
+        <div className="relative flex flex-col gap-[13px] px-[20px] pb-[18px] pt-[20px]">
+          {/* LA «×» ARRIBA A LA DERECHA (02-01-2027), igual en los cuatro
+              <dialog> de la app. Antes este llevaba un "Cerrar" en texto al
+              pie, con el argumento de que el final es donde está el pulgar;
+              pero el modal creció y el pie quedó detrás del botón de compra y
+              del de la ficha, o sea detrás de dos cosas que no son cerrar.
+              Arriba se encuentra sin leer nada. Esc y el fondo siguen
+              cerrando, que es lo que da el <dialog>. */}
+          <CerrarModal onCerrar={() => setAbierto(false)} />
+
+          <div className="flex items-start gap-[13px] pr-[26px]">
             <PortadaGrande url={portada} />
             <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
               <h2
@@ -224,20 +243,8 @@ export function ModalLibro({
               setAbierto(false);
             }}
           >
-            Ver ficha completa
+            {enMiBiblioteca ? "Reseña y valoración" : "Ver ficha completa"}
           </Link>
-
-
-          {/* "Cerrar" en texto y no una «×» en la esquina: en un modal que se
-              lee de arriba abajo, el final es donde está el pulgar. Esc y el
-              fondo también cierran, que es lo que da el <dialog>. */}
-          <button
-            type="button"
-            onClick={() => setAbierto(false)}
-            className="text-[12px] font-semibold leading-[15px] text-[#6B7280] transition hover:text-[#2B2440]"
-          >
-            Cerrar
-          </button>
         </div>
       </dialog>
     </>

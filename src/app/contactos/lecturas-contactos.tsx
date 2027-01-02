@@ -92,6 +92,7 @@ export async function LecturasDeContactos() {
               key={libro.workId}
               id={libro.workId}
               conModal
+              enMiBiblioteca={yaTengo.has(libro.workId)}
               workId={libro.workId}
               href={rutaDeObra({ id: libro.workId, slug: slugs.get(libro.workId) ?? null })}
               portada={portada}

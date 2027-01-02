@@ -132,3 +132,22 @@ export const BOTON_SEGUIR =
 
 export const BOTON_SIGUIENDO =
   "inline-flex items-center justify-center whitespace-nowrap rounded-full border border-[#F3F4F6] bg-[#FAFAFA] px-[11px] py-[6px] text-[11px] font-semibold leading-[14px] text-[#6B7280] hover:bg-[#F3F4F6]";
+
+
+// LOS CUATRO ESTADOS, EN REJILLA DE DOS (02-01-2027). Antes eran cuatro
+// píldoras apiladas a lo ancho del modal, y con el botón de compra y los dos
+// del pie sumaban SEIS botones en columna: una lista que hay que leer entera
+// para elegir. En 2×2 con su icono se reconocen de un vistazo y ocupan la
+// mitad de alto.
+//
+// Los iconos son los que ya tenemos (`iconos.tsx`, SVG de línea inline, sin
+// librería — §12), no un juego nuevo: check para lo leído, libro abierto para
+// lo que se está leyendo, reloj para lo pendiente y corazón para lo apuntado,
+// que son los mismos que usa el resto de la app para esas cuatro ideas.
+//
+// Contorno gris y no lila, al revés que BOTON_MODAL: cuatro píldoras lilas
+// iguales no dicen cuál elegir, y el lila se reserva aquí al botón de compra.
+export const BOTON_ESTADO =
+  "flex h-full w-full flex-col items-center justify-center gap-[5px] rounded-[14px] border border-[#F3F4F6] bg-white px-[6px] py-[10px] text-center text-[11px] font-semibold leading-[14px] text-[#6B7280] hover:border-[#DAD2F8] hover:bg-[#FAFAFA] hover:text-[#5B3FE0]";
+
+export const REJILLA_ESTADOS = "grid grid-cols-2 gap-[7px]";

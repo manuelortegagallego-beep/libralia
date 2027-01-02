@@ -5,7 +5,13 @@ import { accionDesdeCatalogo } from "@/lib/busqueda-actions";
 import type { LibroMio } from "@/lib/duplicados";
 import { TarjetaLibro, AccionesTarjeta, PieTarjeta } from "@/components/tarjeta-libro";
 import { BotonEnvio } from "@/components/boton-accion";
-import { BOTON_MODAL } from "@/components/botones";
+import { BOTON_ESTADO, REJILLA_ESTADOS } from "@/components/botones";
+import {
+  IconoCheck,
+  IconoCorazon,
+  IconoLibro,
+  IconoReloj,
+} from "@/components/iconos";
 
 // Un resultado de /buscar (29-12-2026).
 //
@@ -81,6 +87,7 @@ export function TarjetaResultado({
       autor={autor}
       isbn13={isbn13}
       pie={tercera ? <PieTarjeta>{tercera}</PieTarjeta> : undefined}
+      enMiBiblioteca={yaLoTengo}
       acciones={
         yaLoTengo ? (
           // Ya es tuyo: lo único que queda por hacer con él está en su ficha.
@@ -88,50 +95,52 @@ export function TarjetaResultado({
             Ya está en tu biblioteca
           </p>
         ) : workId ? (
-          <AccionesTarjeta
-            workId={workId}
-            titulo={titulo}
-            volver={ancla}
-            estado={estadoInicial}
-          />
+          <AccionesTarjeta workId={workId} titulo={titulo} volver={ancla} />
         ) : (
           // LOS CUATRO, igual que un resultado de casa (31-12-2026). Hasta
           // hoy aquí solo había dos y "Lo he leído" llevaba al formulario,
           // y es justo donde más se nota: un libro que todavía no está en
           // nuestro catálogo es el caso corriente de quien añade su primero.
-          <>
+          // En la misma rejilla 2×2 con iconos que un resultado de casa
+          // (02-01-2027): lo que cambia por debajo es la acción, no lo que
+          // ve quien mira.
+          <div className={REJILLA_ESTADOS}>
             <form action={accionDesdeCatalogo.bind(null, "leido")}>
               {campos}
               <input type="hidden" name="volver" value={ancla} />
               {estadoInicial && (
                 <input type="hidden" name="estado_inicial" value={estadoInicial} />
               )}
-              <BotonEnvio className={BOTON_MODAL} aria-label={`He leído «${titulo}»`}>
+              <BotonEnvio className={BOTON_ESTADO} aria-label={`He leído «${titulo}»`}>
+                <IconoCheck className="h-[17px] w-[17px]" />
                 Lo he leído
               </BotonEnvio>
             </form>
             <form action={accionDesdeCatalogo.bind(null, "leyendo")}>
               {campos}
               <input type="hidden" name="volver" value={ancla} />
-              <BotonEnvio className={BOTON_MODAL} aria-label={`Estoy leyendo «${titulo}»`}>
+              <BotonEnvio className={BOTON_ESTADO} aria-label={`Estoy leyendo «${titulo}»`}>
+                <IconoLibro className="h-[17px] w-[17px]" />
                 Lo estoy leyendo
               </BotonEnvio>
             </form>
             <form action={accionDesdeCatalogo.bind(null, "pendiente")}>
               {campos}
               <input type="hidden" name="volver" value={ancla} />
-              <BotonEnvio className={BOTON_MODAL} aria-label={`Tengo pendiente «${titulo}»`}>
+              <BotonEnvio className={BOTON_ESTADO} aria-label={`Tengo pendiente «${titulo}»`}>
+                <IconoReloj className="h-[17px] w-[17px]" />
                 Lo tengo pendiente
               </BotonEnvio>
             </form>
             <form action={accionDesdeCatalogo.bind(null, "lo_quiero")}>
               {campos}
               <input type="hidden" name="volver" value={ancla} />
-              <BotonEnvio className={BOTON_MODAL} aria-label={`Me apunto «${titulo}»`}>
+              <BotonEnvio className={BOTON_ESTADO} aria-label={`Me apunto «${titulo}»`}>
+                <IconoCorazon className="h-[17px] w-[17px]" />
                 Me lo apunto
               </BotonEnvio>
             </form>
-          </>
+          </div>
         )
       }
       // El aviso de duplicado se queda bajo la tarjeta, corto. Entero y con

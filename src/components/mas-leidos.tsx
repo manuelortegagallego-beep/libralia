@@ -1,11 +1,17 @@
 import {
   AccionesTarjeta,
   Carrusel,
-  PieTarjeta,
   RejillaLibros,
   TarjetaLibro,
 } from "@/components/tarjeta-libro";
-import { cuantosLoLeyeron, type LibroContado } from "@/lib/recuentos";
+import { connection } from "next/server";
+import {
+  librosDeLaSemana,
+  librosMasLeidos,
+  type LibroContado,
+} from "@/lib/recuentos";
+import { createClient } from "@/lib/supabase/server";
+import { usuarioActual } from "@/lib/sesion";
 import { rutaDeObra } from "@/lib/obra-url";
 
 // "Lo más leído en Libbook" (31-12-2026).
@@ -47,12 +53,12 @@ export function MasLeidos({
         <TarjetaLibro
           key={libro.workId}
           conModal
+          enMiBiblioteca={yaTengo?.has(libro.workId) ?? false}
           workId={libro.workId}
           href={rutaDeObra({ id: libro.workId, slug: libro.slug })}
           portada={libro.portada}
           titulo={libro.titulo}
           autor={libro.autor}
-          pie={<PieTarjeta>{cuantosLoLeyeron(libro.lecturas)}</PieTarjeta>}
           // No avisa a nadie: detrás hay un recuento de mucha gente, no el
           // evento de una persona (§4.15), igual que en "Libros de la
           // semana" y en "Sus lecturas" de Contactos.
@@ -68,5 +74,69 @@ export function MasLeidos({
         />
       ))}
     </Lista>
+  );
+}
+
+
+// LAS DOS SECCIONES DE DESCUBRIMIENTO, JUNTAS Y ESCRITAS UNA VEZ
+// (02-01-2027). "Libros de la semana" vivía suelto en `page.tsx` y "Lo más
+// leído" en el componente de arriba; desde hoy se pintan también al pie de
+// /instagram, y tres copias del mismo par de carruseles acabarían
+// divergiendo — que es lo que le pasó a "Me lo apunto" (§12, 17-12-2026).
+//
+// NI UNA CONSULTA NUEVA DE AUTORIZACIÓN: las dos salen de las funciones
+// `security definer` acotadas de siempre (§4.19), que devuelven `work_id` y
+// un entero y nada más, y `yaTengo` se lee con el cliente del usuario, que
+// RLS ya acota a lo suyo. **Ninguna política cambia.**
+export async function SeccionesDescubrimiento({ volver }: { volver: string }) {
+  await connection();
+  const supabase = await createClient();
+  const user = await usuarioActual();
+
+  const [semana, masLeidos, { data: mios }] = await Promise.all([
+    librosDeLaSemana(supabase),
+    librosMasLeidos(supabase),
+    user
+      ? supabase.from("user_books").select("work_id").eq("user_id", user.id)
+      : Promise.resolve({ data: [] as { work_id: string }[] }),
+  ]);
+
+  const yaTengo = new Set((mios ?? []).map((m) => m.work_id));
+  // Lo que ya salió arriba no se repite debajo: son dos recuentos de lo mismo
+  // y el de la semana es un subconjunto del acumulado (§4.23).
+  const deLaSemana = new Set(semana.map((l) => l.workId));
+  const resto = masLeidos.filter((l) => !deLaSemana.has(l.workId));
+
+  if (semana.length === 0 && resto.length === 0) return null;
+
+  return (
+    <>
+      {semana.length > 0 && (
+        <section className="flex flex-col gap-[11px]">
+          <h2 className="text-[21px] font-bold leading-[26px] text-[#2B2440]">
+            Libros de la semana
+          </h2>
+          <MasLeidos
+            libros={semana}
+            volver={volver}
+            yaTengo={yaTengo}
+            formato="carrusel"
+          />
+        </section>
+      )}
+      {resto.length > 0 && (
+        <section className="flex flex-col gap-[11px]">
+          <h2 className="text-[21px] font-bold leading-[26px] text-[#2B2440]">
+            Lo más leído en Libbook
+          </h2>
+          <MasLeidos
+            libros={resto}
+            volver={volver}
+            yaTengo={yaTengo}
+            formato="carrusel"
+          />
+        </section>
+      )}
+    </>
   );
 }

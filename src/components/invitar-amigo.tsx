@@ -1,10 +1,10 @@
 "use client";
 
 import Image from "next/image";
+import { CerrarModal } from "./cerrar-modal";
 import { useEffect, useRef, useState } from "react";
 import { IconoCopiar, IconoInvitar, IconoWhatsapp } from "./iconos";
 import { BannerPromo, BOTON_BANNER, TextoBanner } from "./banner-promo";
-import { useBannerAperturaVisible } from "./banner-apertura";
 import { useBannerInstalarVisible } from "./instalar-app";
 import { PULSABLE } from "./botones";
 
@@ -26,10 +26,6 @@ export function InvitarAmigo({
   // Solo importa en la variante `banner`, pero el hook no puede ir dentro de
   // un `if`: se llama siempre y se usa abajo donde hace falta.
   const hayBannerInstalar = useBannerInstalarVisible();
-  // Y cede también ante el aviso de la apertura (31-12-2026), que va
-  // delante de los dos: tres banners seguidos bajo el saludo son una
-  // pared de avisos.
-  const hayBannerApertura = useBannerAperturaVisible();
 
   // <dialog> en modo modal: trae gratis el foco atrapado, el cierre con Esc y
   // el fondo inerte, que a mano habría que escribir y mantener.
@@ -76,7 +72,7 @@ export function InvitarAmigo({
 
   if (
     variante === "banner" &&
-    (oculto || estaOculto() || hayBannerInstalar || hayBannerApertura)
+    (oculto || estaOculto() || hayBannerInstalar)
   ) {
     return null;
   }
@@ -126,7 +122,8 @@ export function InvitarAmigo({
         aria-labelledby="invitar-titulo"
         className="m-auto w-[calc(100%-44px)] max-w-[340px] rounded-[22px] p-0 backdrop:bg-black/40"
       >
-        <div className="flex flex-col items-center gap-[13px] px-[20px] pb-[18px] pt-[20px] text-center">
+        <div className="relative flex flex-col items-center gap-[13px] px-[20px] pb-[18px] pt-[20px] text-center">
+          <CerrarModal onCerrar={() => setAbierto(false)} />
           {/* La misma ilustración que el banner, aquí a tamaño grande: es lo
               que ata las dos piezas visualmente. */}
           <Image

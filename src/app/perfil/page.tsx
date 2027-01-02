@@ -356,6 +356,7 @@ async function Contenido({ editando }: { editando: boolean }) {
               <TarjetaLibro
                 key={libro.workId}
                 conModal
+                enMiBiblioteca
                 workId={libro.workId}
                 href={rutaDeObra({ id: libro.workId, slug: libro.slug })}
                 portada={libro.portada}
@@ -419,6 +420,7 @@ async function Contenido({ editando }: { editando: boolean }) {
               <TarjetaLibro
                 key={libro.workId}
                 conModal
+                enMiBiblioteca
                 workId={libro.workId}
                 href={rutaDeObra({ id: libro.workId, slug: libro.slug })}
                 portada={libro.portada}
@@ -456,6 +458,7 @@ async function Contenido({ editando }: { editando: boolean }) {
                 <TarjetaLibro
                   key={libro.id}
                   conModal
+                  enMiBiblioteca
                   workId={libro.works?.id}
                   anio={libro.works?.first_year}
                   href={rutaDeObra(libro.works)}

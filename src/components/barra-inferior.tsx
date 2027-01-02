@@ -7,8 +7,9 @@ import { usePathname } from "next/navigation";
 // libro se hace desde Buscar o desde cada pestaña de Biblioteca, porque
 // buscar y dar de alta son el mismo flujo (CLAUDE.md §5).
 //
-// Personas —"Contactos" hasta el 31-12-2026, cuando el vínculo dejó de ser
-// mutuo— ocupa desde el 15-12-2026 el sitio que tenía Perfil: a Perfil se
+// Comunidad —"Contactos" hasta el 31-12-2026, cuando el vínculo dejó de ser
+// mutuo, y "Personas" hasta el 02-01-2027— ocupa desde el 15-12-2026 el sitio
+// que tenía Perfil: a Perfil se
 // entra por la cara de la cabecera de Inicio, que es donde está la foto y por
 // tanto donde se espera pulsar para verse a uno mismo.
 const PESTANAS = [
@@ -16,7 +17,7 @@ const PESTANAS = [
   { href: "/biblioteca", icono: "biblioteca", etiqueta: "Biblioteca", prefijos: ["/biblioteca"] },
   { href: "/buscar", icono: "buscar", etiqueta: "Buscar", prefijos: ["/buscar", "/libros"] },
   { href: "/actividad", icono: "actividad", etiqueta: "Actividad", prefijos: ["/actividad"] },
-  { href: "/contactos", icono: "contactos", etiqueta: "Personas", prefijos: ["/contactos"] },
+  { href: "/contactos", icono: "contactos", etiqueta: "Comunidad", prefijos: ["/contactos"] },
 ] as const;
 
 const ACTIVO = "#5B3FE0";

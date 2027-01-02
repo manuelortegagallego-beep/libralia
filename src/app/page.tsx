@@ -20,7 +20,6 @@ import {
   PieTarjeta,
   TarjetaLibro,
 } from "@/components/tarjeta-libro";
-import { BannerApertura } from "@/components/banner-apertura";
 import { InstalarApp } from "@/components/instalar-app";
 import { BotonInvitar } from "@/components/boton-invitar";
 import { BotonSincronizar } from "@/app/instagram/botones";
@@ -37,7 +36,7 @@ import {
   hace,
 } from "@/lib/actividad";
 import { obrasEnMiBiblioteca } from "@/lib/reacciones";
-import { cuantosLoLeyeron, librosDeLaSemana, librosMasLeidos } from "@/lib/recuentos";
+import { librosDeLaSemana, librosMasLeidos } from "@/lib/recuentos";
 import { MasLeidos } from "@/components/mas-leidos";
 import { sugerenciasParaMi } from "@/lib/sugerencias";
 import { rutaDeObra } from "@/lib/obra-url";
@@ -312,15 +311,19 @@ async function Contenido() {
           />
         </section>
 
-        {/* Tres banners, y nunca sale más de uno. Mandan por este orden: el
-            aviso de la apertura (31-12-2026) va delante de los dos, porque es
-            una noticia sobre la privacidad de quien mira y caduca sola; el de
-            instalar cede ante él, y el de invitar cede ante los dos. Cada uno
-            se descarta por separado: el de la apertura para siempre, los otros
-            dos durante 30 días.
+        {/* Dos banners, y nunca sale más de uno: el de instalar manda y el
+            de invitar le cede el paso. Cada uno se descarta por separado,
+            durante 30 días.
+
+            ERAN TRES hasta el 02-01-2027. El primero era el aviso de que
+            Libbook había pasado a ser abierto, y se retira por decisión del
+            titular: contaba cómo estaban las cosas ANTES, y a quien llega hoy
+            eso no le dice nada. Lo que la apertura significa se lee donde
+            tiene que leerse —en /privacidad, en /terminos y en los tres
+            interruptores de Perfil → Editar—, no en un cartel de la portada.
+
             El de invitar deja de ofrecerse al llegar a 10 contactos, el mismo
             tope que ya usaba el botón de Actividad. */}
-        <BannerApertura />
         {tieneAlgo && <InstalarApp modo="banner" />}
         {tieneAlgo && (
           <Suspense fallback={null}>
@@ -475,6 +478,7 @@ async function Contenido() {
                   <TarjetaLibro
                     key={sesion.id}
                     conModal
+                    enMiBiblioteca
                     workId={obra?.id}
                     href={rutaDeObra(obra)}
                     portada={portadaDe(obra)}
@@ -523,6 +527,7 @@ async function Contenido() {
                     key={ev.event_id}
                     id={ancla}
                     conModal
+                    enMiBiblioteca={yaTengo.has(ev.work_id)}
                     workId={ev.work_id}
                     href={rutaDeObra({ id: ev.work_id, slug: slugsFeed.get(ev.work_id) ?? null })}
                     portada={portadasFeed.get(ev.work_id) ?? null}
@@ -612,29 +617,17 @@ async function Contenido() {
             <h2 className="text-[21px] font-bold leading-[26px] text-[#2B2440]">
               Libros de la semana
             </h2>
-            <Carrusel>
-              {semana.map((libro) => (
-                <TarjetaLibro
-                  key={libro.workId}
-                  conModal
-                  workId={libro.workId}
-                  href={rutaDeObra({ id: libro.workId, slug: libro.slug })}
-                  portada={libro.portada}
-                  titulo={libro.titulo}
-                  autor={libro.autor}
-                  pie={<PieTarjeta>{cuantosLoLeyeron(libro.lecturas)}</PieTarjeta>}
-                  acciones={
-                    yaTengo.has(libro.workId) ? undefined : (
-                      <AccionesTarjeta
-                        workId={libro.workId}
-                        titulo={libro.titulo}
-                        volver="/"
-                      />
-                    )
-                  }
-                />
-              ))}
-            </Carrusel>
+            {/* El mismo componente que "Lo más leído", que pinta la misma
+                tarjeta con las mismas acciones (02-01-2027): estaban escritos
+                dos veces y ya divergían en el pie. La regla de CUÁNDO se
+                pinta cada sección sigue siendo de esta pantalla, que es lo
+                único que de verdad las distingue. */}
+            <MasLeidos
+              libros={semana}
+              volver="/"
+              yaTengo={yaTengo}
+              formato="carrusel"
+            />
           </section>
         )}
 

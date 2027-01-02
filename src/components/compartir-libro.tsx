@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { CerrarModal } from "./cerrar-modal";
 import { IconoCompartirIOS, IconoCopiar, IconoWhatsapp } from "./iconos";
 import { BOTON_FICHA_LILA, PULSABLE } from "./botones";
 
@@ -151,8 +152,9 @@ export function CompartirLibro({
         // se podria cerrar en un movil.
         className="m-auto max-h-[90dvh] w-[min(92vw,360px)] overflow-y-auto rounded-[20px] border border-[#F3F4F6] p-0 backdrop:bg-black/40"
       >
-        <div className="flex flex-col gap-[13px] p-[20px]">
-          <div className="flex flex-col gap-[4px]">
+        <div className="relative flex flex-col gap-[13px] p-[20px]">
+          <CerrarModal onCerrar={() => setAbierto(false)} />
+          <div className="flex flex-col gap-[4px] pr-[26px]">
             <h2 className="text-[17px] font-bold leading-[22px] text-[#2B2440]">
               {encabezado}
             </h2>

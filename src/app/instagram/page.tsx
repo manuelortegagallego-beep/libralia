@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { SeccionesDescubrimiento } from "@/components/mas-leidos";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -38,10 +39,20 @@ export default async function InstagramPage({
   return (
     <Pantalla
       titulo="Instagram"
-      subtitulo="Trae a Libbook las reseñas que ya escribiste."
+      subtitulo="Transfiere automáticamente a Libbook tus reseñas de libros de Instagram."
     >
       <Suspense fallback={<p className="text-xs text-[#6B7280]">Cargando…</p>}>
         <Contenido searchParams={searchParams} />
+      </Suspense>
+
+      {/* DEBAJO DE TODO LO DE INSTAGRAM (02-01-2027, decisión del titular):
+          quien llega aquí y todavía no conecta nada —o ya lo tiene conectado
+          y no hay nada que revisar— se quedaba con una pantalla que no
+          ofrece nada más. Son las dos mismas secciones de Inicio, escritas
+          una sola vez (`SeccionesDescubrimiento`). En su propio <Suspense>
+          para que no retrasen lo de arriba, que es a lo que se viene. */}
+      <Suspense fallback={null}>
+        <SeccionesDescubrimiento volver="/instagram" />
       </Suspense>
     </Pantalla>
   );

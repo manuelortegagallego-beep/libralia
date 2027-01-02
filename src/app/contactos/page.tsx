@@ -74,7 +74,7 @@ export default async function PersonasPage({ searchParams }: Props) {
 
   return (
     <Pantalla
-      titulo="Personas"
+      titulo="Comunidad"
       subtitulo="A quién sigues y quién te sigue."
       tabs={visibles.map((s) => ({
         href: s.valor === "siguiendo" ? "/contactos" : `/contactos?tab=${s.valor}`,

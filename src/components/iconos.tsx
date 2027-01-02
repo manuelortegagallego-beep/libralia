@@ -58,6 +58,20 @@ export function IconoReloj({ className = "h-[15px] w-[15px]" }: Props) {
   );
 }
 
+// Check dentro de un círculo: "lo he leído". Mismo lienzo de 15 y mismo
+// grosor que IconoReloj y IconoCorazon, que son sus vecinos en la rejilla de
+// estados del modal (02-01-2027).
+export function IconoCheck({ className = "h-[15px] w-[15px]" }: Props) {
+  return (
+    <Trazo
+      tam={15}
+      grosor={1.0625}
+      className={className}
+      d="M13.125 7.5A5.625 5.625 0 1 1 7.5 1.875 5.625 5.625 0 0 1 13.125 7.5ZM5.3125 7.625 6.875 9.1875 9.875 6.1875"
+    />
+  );
+}
+
 export function IconoCorazon({ className = "h-[15px] w-[15px]" }: Props) {
   return (
     <Trazo

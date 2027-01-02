@@ -94,6 +94,13 @@ async function ponerleCatalogo(
     }));
 }
 
-export function cuantosLoLeyeron(n: number): string {
-  return n === 1 ? "1 persona lo terminó" : `${n} personas lo terminaron`;
-}
+// EL RECUENTO YA NO SE ENSEÑA (02-01-2027, decisión del titular). Vivía en
+// el pie de cada tarjeta de "Libros de la semana" y de "Lo más leído", y con
+// 19 cuentas reales decía "2 personas lo terminaron": un número tan pequeño
+// resta en vez de sumar, porque lo que transmite es que aquí no hay nadie.
+// El orden —que es lo que de verdad aporta la función de la base— se sigue
+// respetando entero; lo único que se deja de pintar es la cifra.
+//
+// `lecturas` SIGUE VIAJANDO en `LibroContado` a propósito: es lo que ordena
+// la lista, y el día que haya volumen basta con volver a pintarlo. Borrarlo
+// del tipo obligaría a tocar también las dos funciones de la base.

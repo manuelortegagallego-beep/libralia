@@ -3,6 +3,7 @@
 import { Suspense, use, useContext, useEffect, useRef, useState } from "react";
 import { PULSABLE } from "@/components/botones";
 import { IconoCampana, IconoCompartirIOS, IconoMovil } from "@/components/iconos";
+import { CerrarModal } from "@/components/cerrar-modal";
 import { ContextoPerfil } from "@/components/cara-perfil";
 import { useInstalacion } from "@/components/instalar-app";
 import { activarPush, estadoPush, type EstadoPush } from "@/lib/push-cliente";
@@ -188,16 +189,7 @@ function Modal() {
       className="m-auto max-h-[88dvh] w-[calc(100%-44px)] max-w-[360px] overflow-y-auto rounded-[22px] p-0 backdrop:bg-black/40"
     >
       <div className="relative flex flex-col gap-[18px] bg-white px-[22px] pb-[20px] pt-[24px]">
-        {/* La "×" es el carácter, no un icono: es lo que ya usan los dos
-            banners, y un dibujo nuevo para lo mismo los haría divergir. */}
-        <button
-          type="button"
-          onClick={cerrar}
-          aria-label="Cerrar"
-          className={`${PULSABLE} absolute right-[10px] top-[10px] flex h-[28px] w-[28px] items-center justify-center rounded-full text-[19px] leading-none text-[#9CA3AF] hover:bg-[#F3F4F6]`}
-        >
-          ×
-        </button>
+        <CerrarModal onCerrar={cerrar} />
 
         {paso === "avisos-ok" ? (
           <Hecho onCerrar={() => setAbierto(false)} />
@@ -303,8 +295,14 @@ function Bloque({
 const BOTON_PRINCIPAL =
   "flex w-full items-center justify-center rounded-full bg-[#5B3FE0] px-4 py-[11px] text-[13px] font-semibold leading-[17px] text-white hover:bg-[#4B32C4] disabled:opacity-60";
 
+// GRIS, NO CONTORNO LILA (02-01-2027, decisión del titular). De las dos
+// cosas que ofrece este modal, la que importa es añadir la app a la pantalla
+// de inicio: sin ella, en iPhone los avisos no llegan siquiera. Con los dos
+// botones en la familia del morado competían, y el que se llevaba la vista
+// no siempre era el primero. Es el mismo gris de "Siguiendo" (§12): el botón
+// que está ahí pero no es el que se espera que pulses.
 const BOTON_SECUNDARIO =
-  "flex w-full items-center justify-center rounded-full border border-[#DAD2F8] bg-white px-4 py-[11px] text-[13px] font-semibold leading-[17px] text-[#5B3FE0] hover:bg-[#EDE7FB] disabled:opacity-60";
+  "flex w-full items-center justify-center rounded-full border border-[#F3F4F6] bg-[#FAFAFA] px-4 py-[11px] text-[13px] font-semibold leading-[17px] text-[#6B7280] hover:bg-[#F3F4F6] disabled:opacity-60";
 
 // Qué botones caben según dónde esté la persona. Es la parte que de verdad
 // cambia de un aparato a otro, y por eso está en una función propia en vez de
@@ -380,8 +378,13 @@ function Acciones({
           type="button"
           onClick={onAvisos}
           disabled={trabajando}
+          // SIEMPRE el secundario mientras quede algo que instalar, y no
+          // solo cuando el botón de instalar sea de un toque: en iPhone lo
+          // que se pinta arriba son los tres pasos de Safari, no un botón, y
+          // si este saliera en morado se llevaría la vista justo donde el
+          // orden importa —sin la app instalada, ahí no llega ningún aviso—.
           className={`${PULSABLE} ${
-            faltaInstalar && puedeDeUnToque ? BOTON_SECUNDARIO : BOTON_PRINCIPAL
+            faltaInstalar ? BOTON_SECUNDARIO : BOTON_PRINCIPAL
           }`}
         >
           {trabajando ? "Un momento…" : "Activar notificaciones"}

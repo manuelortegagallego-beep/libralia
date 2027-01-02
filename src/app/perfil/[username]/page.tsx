@@ -545,6 +545,7 @@ async function Contenido({
                   key={libro.id}
                   id={`libro-${workId}`}
                   conModal
+                  enMiBiblioteca={yaLosTengo.has(workId)}
                   workId={workId}
                   anio={libro.works?.first_year}
                   href={rutaDeObra(libro.works)}

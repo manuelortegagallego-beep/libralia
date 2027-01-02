@@ -1,7 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BOTON_MODAL, BOTON_TARJETA, PULSABLE } from "./botones";
-import { BotonEnvio, EnlaceAccion } from "./boton-accion";
+import {
+  BOTON_ESTADO,
+  BOTON_MODAL,
+  BOTON_TARJETA,
+  PULSABLE,
+  REJILLA_ESTADOS,
+} from "./botones";
+import { BotonEnvio } from "./boton-accion";
+import { IconoCheck, IconoCorazon, IconoLibro, IconoReloj } from "./iconos";
 import { ModalLibro } from "./modal-libro";
 import { PortadaGrande } from "./portada-grande";
 
@@ -81,6 +88,7 @@ export function TarjetaLibro({
   conModal = false,
   isbn13,
   textoCompra,
+  enMiBiblioteca,
   alPulsar,
 }: {
   // El ancla a la que se vuelve tras guardar, cuando la pantalla la pasa en
@@ -120,6 +128,9 @@ export function TarjetaLibro({
   // ISBN solo afina la búsqueda: sin él se busca por título y autor.
   isbn13?: string | null;
   textoCompra?: string;
+  // Si el libro ya está en la biblioteca de quien mira: solo cambia cómo se
+  // llama el pie del modal (02-01-2027). Ver `ModalLibro`.
+  enMiBiblioteca?: boolean;
   // La tercera forma de disparo, y la menos frecuente: en /buscar la tarjeta
   // no navega ni abre el modal, sino que despliega ahí mismo el formulario de
   // alta (CLAUDE.md §5.2). Gana a `conModal` y al enlace.
@@ -172,6 +183,7 @@ export function TarjetaLibro({
           portada={portada}
           isbn13={isbn13}
           textoCompra={textoCompra}
+          enMiBiblioteca={enMiBiblioteca}
           href={href}
           disparador={cuerpo}
           acciones={acciones}
@@ -206,17 +218,16 @@ export function AccionesTarjeta({
   titulo,
   volver,
   aviso,
-  estado,
   variante = "modal",
 }: {
   workId: string;
   titulo: string;
   volver: string;
   aviso?: { fuente: string; evento: string };
-  // Con qué chip nace el formulario de "Leído". Solo lo pasa /buscar cuando
-  // se llegó con `?estado=` desde un "+ Añadir" de Biblioteca (CLAUDE.md
-  // §5.2): si venías de "Pendientes", el libro debe nacer pendiente.
-  estado?: "leido" | "pendiente" | "lo_quiero";
+  // YA NO HAY `estado`, y es consecuencia de quitar el enlace al formulario:
+  // servía para que el de "Leído" naciera con el chip de la pestaña desde la
+  // que se pulsó "+ Añadir" (§5.2). Con los cuatro estados a la vista en la
+  // rejilla, eso se elige de un toque y no hay chip que preseleccionar.
   // "modal" es la pila ancha del modal de un libro, que es donde viven las
   // acciones desde el 28-12-2026. "tarjeta" son los botones de 104 px bajo
   // la portada, que ya no usa ninguna lista y se conserva por si vuelve a
@@ -224,13 +235,6 @@ export function AccionesTarjeta({
   variante?: "modal" | "tarjeta";
 }) {
   const estilo = variante === "modal" ? BOTON_MODAL : BOTON_TARJETA;
-  const query = new URLSearchParams();
-  if (aviso) {
-    query.set("de", aviso.fuente);
-    query.set("ev", aviso.evento);
-  }
-  query.set("volver", volver);
-  if (estado) query.set("estado", estado);
 
   // Los campos que comparten los cuatro botones: a dónde volver y, si lo
   // hay, el evento al que avisar (§4.15).
@@ -257,40 +261,58 @@ export function AccionesTarjeta({
   // propósito: si el libro ya tiene una lectura terminada, lo que se estaría
   // guardando es una RELECTURA, y eso se avisa (§5.10). Lo decide la acción,
   // porque es la única que tiene ese dato.
-  return (
+  // EN REJILLA DE DOS Y CON ICONO desde el 02-01-2027 (decisión del titular).
+  // Apilados a lo ancho eran cuatro líneas de texto que había que leer
+  // enteras, y con el botón de compra y el pie sumaban seis botones en
+  // columna. En 2×2 se reconocen por el icono y ocupan la mitad de alto.
+  //
+  // Y SE FUE "Añadir valoración y reseña", que iba debajo: el modal es para
+  // decidir, y reseñar es trabajo de la ficha. Quien ya tiene el libro llega
+  // allí igual, porque el pie del modal pasa a decir "Reseña y valoración"
+  // en cuanto es suyo (ver `ModalLibro`).
+  const rejilla = variante === "modal";
+  const clase = rejilla ? BOTON_ESTADO : estilo;
+  const icono = (I: typeof IconoCheck) =>
+    rejilla ? <I className="h-[17px] w-[17px]" /> : null;
+
+  const botones = (
     <>
       <form action={marcarLeidoRapido.bind(null, workId)}>
         {ocultos}
         <input type="hidden" name="estado" value="leido" />
-        <BotonEnvio className={estilo} aria-label={`He leído «${titulo}»`}>
+        <BotonEnvio className={clase} aria-label={`He leído «${titulo}»`}>
+          {icono(IconoCheck)}
           Lo he leído
         </BotonEnvio>
       </form>
       <form action={actualizarEstado.bind(null, workId)}>
         {ocultos}
         <input type="hidden" name="estado" value="leyendo" />
-        <BotonEnvio className={estilo}>Lo estoy leyendo</BotonEnvio>
+        <BotonEnvio className={clase}>
+          {icono(IconoLibro)}
+          Lo estoy leyendo
+        </BotonEnvio>
       </form>
       <form action={actualizarEstado.bind(null, workId)}>
         {ocultos}
         <input type="hidden" name="estado" value="pendiente" />
-        <BotonEnvio className={estilo}>Lo tengo pendiente</BotonEnvio>
+        <BotonEnvio className={clase}>
+          {icono(IconoReloj)}
+          Lo tengo pendiente
+        </BotonEnvio>
       </form>
       <form action={actualizarEstado.bind(null, workId)}>
         {ocultos}
         <input type="hidden" name="estado" value="lo_quiero" />
-        <BotonEnvio className={estilo}>Me lo apunto</BotonEnvio>
+        <BotonEnvio className={clase}>
+          {icono(IconoCorazon)}
+          Me lo apunto
+        </BotonEnvio>
       </form>
-      {variante === "modal" && (
-        <EnlaceAccion
-          href={`/libros/${workId}/leido?${query}`}
-          className="text-center text-[11px] font-semibold leading-[14px] text-[#6B7280] transition hover:text-[#2B2440]"
-        >
-          Añadir valoración y reseña
-        </EnlaceAccion>
-      )}
     </>
   );
+
+  return rejilla ? <div className={REJILLA_ESTADOS}>{botones}</div> : botones;
 }
 
 // La misma portada grande, pero en fila (27-12-2026, rehecha el 28-12-2026).

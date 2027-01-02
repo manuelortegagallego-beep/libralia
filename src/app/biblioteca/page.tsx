@@ -275,6 +275,7 @@ async function Lista({ searchParams }: Props) {
             <TarjetaLibro
               key={libro.id}
               conModal
+              enMiBiblioteca
               workId={libro.works?.id}
               anio={libro.works?.first_year}
               href={rutaDeObra(libro.works)}
