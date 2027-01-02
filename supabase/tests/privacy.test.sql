@@ -16,7 +16,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(195);
+select plan(201);
 
 -- ---------------------------------------------------------------- datos
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -1370,7 +1370,11 @@ select is(current_setting('test.n')::int, 2,
   '101. Una relectura no infla el recuento: cuenta la persona, no la fila');
 
 -- 102. Y no se sirve sin sesion: anon no puede ni ejecutarla.
-select is(has_function_privilege('anon', 'public.libros_de_la_semana()', 'execute'), false,
+-- La firma lleva `int` desde el 02-01-2027: la funcion se borro y se recreo
+-- con `p_limite` (de 5 a 10 por defecto). `create or replace` no valia, porque
+-- anadir un parametro con default deja DOS funciones vivas y la llamada sin
+-- argumentos pasa a ser ambigua.
+select is(has_function_privilege('anon', 'public.libros_de_la_semana(int)', 'execute'), false,
   '102. anon no puede ejecutar libros_de_la_semana()');
 
 -- ---------------------------------------------------------------------
@@ -2331,7 +2335,16 @@ select is(
 -- 165. Alice encuentra a Carol escribiendo solo una parte de su nombre.
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
-do $$ begin perform set_config('test.n', (select count(*) from public.buscar_personas('car'))::text, true); end $$;
+-- ACOTADO POR ID, no por `count(*)` a secas (02-01-2027). La suite corre
+-- contra la MISMA base que la bateria de Playwright, y esta deja cuentas de
+-- prueba con nombres corrientes: el 02-01-2027 habia 22 perfiles `bob_*`
+-- vivos, y el caso 168 —que hacia `select vinculo from buscar_personas('bob')`
+-- esperando UNA fila— reventaba la suite entera con "more than one row
+-- returned by a subquery". No es un fallo del producto ni del cambio que se
+-- estaba probando: es un fixture que daba por supuesto que nadie mas se
+-- llama asi. Los cuatro casos del directorio se acotan al id del fixture.
+do $$ begin perform set_config('test.n', (select count(*) from public.buscar_personas('car')
+  where id = '00000000-0000-0000-0000-00000000000c')::text, true); end $$;
 reset role;
 select is(current_setting('test.n')::int, 1, '165. buscar_personas encuentra por una parte del nombre');
 
@@ -2347,7 +2360,8 @@ select is(current_setting('test.n')::int, 0, '166. buscar_personas no responde a
 -- bloqueado a Dave desde el caso 11.
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
-do $$ begin perform set_config('test.n', (select count(*) from public.buscar_personas('dave'))::text, true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.buscar_personas('dave')
+  where id = '00000000-0000-0000-0000-00000000000d')::text, true); end $$;
 reset role;
 select is(current_setting('test.n')::int, 0, '167. buscar_personas no devuelve a un bloqueado');
 
@@ -2355,7 +2369,8 @@ select is(current_setting('test.n')::int, 0, '167. buscar_personas no devuelve a
 -- boton correcto sin una consulta por fila.
 set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
-do $$ begin perform set_config('test.s', (select vinculo from public.buscar_personas('bob')), true); end $$;
+do $$ begin perform set_config('test.s', (select vinculo from public.buscar_personas('bob')
+  where id = '00000000-0000-0000-0000-00000000000b'), true); end $$;
 reset role;
 -- DECIA 'contacto' y se reescribe, no se silencia: el vinculo paso a ser
 -- direccional el 31-12-2026 y tiene cinco estados, no cuatro. Alice y Bob se
@@ -2368,7 +2383,8 @@ set local role authenticated;
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true); end $$;
 update public.profiles set discoverable = false where id = '00000000-0000-0000-0000-00000000000c';
 do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
-do $$ begin perform set_config('test.n', (select count(*) from public.buscar_personas('car'))::text, true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.buscar_personas('car')
+  where id = '00000000-0000-0000-0000-00000000000c')::text, true); end $$;
 reset role;
 select is(current_setting('test.n')::int, 0, '169. quien se quita del directorio no sale en la busqueda');
 
@@ -2799,6 +2815,85 @@ select is(
   (select indexable from public.profiles where id = '00000000-0000-0000-0000-000000000031'),
   true,
   '195. Nadie saca a otro de los buscadores');
+
+-- ---------------------------------------------------------------------
+-- 196-201. A quien seguir: public.personas_sugeridas (02-01-2027).
+--
+-- DECIMO caso del patron de §4.13, §4.16, §4.17, §4.19, §4.23 y las dos de
+-- §12. Se comprueba lo mismo que en el directorio, porque ensena lo mismo:
+-- que no sale uno mismo, que no sale a quien ya sigues, que respeta
+-- `discoverable`, que un bloqueo la filtra en los DOS sentidos, que el
+-- "en comun" no cuenta lo privado y que anon no puede ejecutarla.
+-- ---------------------------------------------------------------------
+
+-- 196. No te sugiere a ti mismo.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.personas_sugeridas(20)
+  where id = '00000000-0000-0000-0000-00000000000a')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0,
+  '196. personas_sugeridas no se sugiere a uno mismo');
+
+-- 197. Ni a quien ya sigues: Alice sigue a Nora desde los casos 178-193.
+insert into public.follows (follower_id, followee_id) values
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-000000000031')
+on conflict do nothing;
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.personas_sugeridas(20)
+  where id = '00000000-0000-0000-0000-000000000031')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0,
+  '197. personas_sugeridas no sugiere a quien ya sigues');
+
+-- OJO: LA SUITE CORRE CONTRA LA BASE DE PRODUCCION, donde hay cientos de
+-- perfiles reales, y `personas_sugeridas` devuelve 20 como mucho. Buscar a
+-- Omar en esa lista daria 0 por paginacion y no por el interruptor, o sea un
+-- caso que no prueba lo que dice. Se le da a Alice el MISMO libro que tiene
+-- Omar: como esa obra solo existe dentro de esta transaccion, Omar es el
+-- unico con `en_comun = 1` y sale el primero.
+insert into public.user_books (id, user_id, work_id, reading_status, ownership, visibility, wishlist_visibility) values
+  ('b0000000-0000-0000-0000-000000000173', '00000000-0000-0000-0000-00000000000a',
+   '10000000-0000-0000-0000-000000000071', 'to_read', 'owned', 'contacts', 'contacts');
+
+-- 198. Quien se quita del directorio no se sugiere.
+update public.profiles set discoverable = false
+  where id = '00000000-0000-0000-0000-000000000032';
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.personas_sugeridas(20)
+  where id = '00000000-0000-0000-0000-000000000032')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0,
+  '198. personas_sugeridas respeta discoverable');
+
+-- 199. Y vuelve a salir al volver al directorio: el interruptor es del dueno
+--      y se puede deshacer, al reves que lo que borra un trigger.
+update public.profiles set discoverable = true
+  where id = '00000000-0000-0000-0000-000000000032';
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.personas_sugeridas(20)
+  where id = '00000000-0000-0000-0000-000000000032')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 1,
+  '199. Volver al directorio devuelve la sugerencia');
+
+-- 200. Un bloqueo la filtra, y mira los DOS sentidos. Quien mira es NORA,
+--      porque el bloqueo vivo al final de la suite es el de Pepe sobre ella
+--      (caso 186): Pepe bloqueo, no Nora, y aun asi Pepe no debe salirle.
+set local role authenticated;
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000031","role":"authenticated"}', true); end $$;
+do $$ begin perform set_config('test.n', (select count(*) from public.personas_sugeridas(20)
+  where id = '00000000-0000-0000-0000-000000000033')::text, true); end $$;
+reset role;
+select is(current_setting('test.n')::int, 0,
+  '200. Un bloqueo, en cualquier sentido, saca de las sugerencias');
+
+-- 201. Y no se sirve sin sesion.
+select is(has_function_privilege('anon', 'public.personas_sugeridas(int)', 'execute'), false,
+  '201. anon no puede ejecutar personas_sugeridas()');
 
 select * from finish();
 rollback;

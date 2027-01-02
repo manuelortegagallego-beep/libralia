@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { SugerenciasPersonas } from "@/components/sugerencias-personas";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -298,6 +299,19 @@ async function Listas({
         vacio="Todavía no sigues a nadie."
         volverA="/contactos"
       />
+
+      {/* A QUIÉN SEGUIR (02-01-2027), y solo mientras quede círculo por
+          construir: con diez o más seguidos esta lista ya es suya y una
+          sección de sugerencias debajo sería ruido. Es el mismo tope que usa
+          el botón de invitar desde el 14-12-2026.
+
+          En su propio <Suspense> porque detrás hay una consulta: el marco y
+          la lista de siempre se pintan antes (§12). */}
+      {siguiendo.length < 10 && (
+        <Suspense fallback={null}>
+          <SugerenciasPersonas volverA="/contactos" />
+        </Suspense>
+      )}
 
       <Suspense fallback={null}>
         <BotonInvitar />

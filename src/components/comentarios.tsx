@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import {
   borrarComentario,
   comentarEvento,
@@ -10,6 +10,7 @@ import {
 import { MAX_COMENTARIO, type Comentario } from "@/lib/comentarios";
 import { hace } from "@/lib/actividad";
 import { PULSABLE } from "@/components/botones";
+import { IconoMensaje } from "@/components/iconos";
 
 // Los comentarios de una tarjeta de Actividad.
 //
@@ -24,6 +25,7 @@ import { PULSABLE } from "@/components/botones";
 // nombre con "@". Lo sujeta la base —un trigger rechaza el tercer nivel— así
 // que esto es cómo se ofrece, no la regla.
 export function Comentarios({
+  aLaIzquierda,
   fuente,
   eventId,
   inicial,
@@ -33,6 +35,12 @@ export function Comentarios({
   fuente: "alta" | "lectura";
   eventId: string;
   inicial: Comentario[];
+  // Lo que comparte fila con el disparador "Comentar", a su izquierda: en
+  // Actividad son las reacciones (02-01-2027). Antes iban en una fila propia
+  // encima, y entre las dos sumaban dos renglones de cromo bajo cada
+  // tarjeta; en el mismo, reaccionar y comentar se leen como lo que son: las
+  // dos cosas que se pueden hacer con el evento de otro.
+  aLaIzquierda?: ReactNode;
   yo: { userId: string; username: string; nombre: string };
   // El dueño del evento puede borrar cualquier comentario del suyo: es su
   // muro. La base lo vuelve a comprobar; esto solo decide si se pinta la "x".
@@ -150,11 +158,19 @@ export function Comentarios({
         </ul>
       )}
 
-      <CajaComentario
-        idCampo={`comentario-${fuente}-${eventId}`}
-        etiquetaAbrir={lista.length > 0 ? "Añadir un comentario" : "Comentar"}
-        onPublicar={(texto, spoiler) => publicar(texto, spoiler, null)}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-[6px]">
+        {aLaIzquierda}
+        {/* `ml-auto` y no `justify-end`: sin nada a la izquierda, el
+            disparador se queda pegado al borde derecho igual. */}
+        <div className="ml-auto flex flex-col items-end">
+          <CajaComentario
+            idCampo={`comentario-${fuente}-${eventId}`}
+            etiquetaAbrir={lista.length > 0 ? "Añadir un comentario" : "Comentar"}
+            icono={<IconoMensaje className="h-[15px] w-[15px]" />}
+            onPublicar={(texto, spoiler) => publicar(texto, spoiler, null)}
+          />
+        </div>
+      </div>
 
       {error && (
         <p role="alert" className="text-[11px] leading-[14px] text-red-600">
@@ -324,6 +340,7 @@ function Fila({
 export function CajaComentario({
   idCampo,
   etiquetaAbrir,
+  icono,
   onPublicar,
   abiertaAlMontar = false,
   textoInicial = "",
@@ -331,6 +348,10 @@ export function CajaComentario({
 }: {
   idCampo: string;
   etiquetaAbrir: string;
+  // El bocadillo que acompaña a "Comentar" en Actividad. Opcional porque
+  // "Responder" y "Añadir un comentario" van dentro de un hilo, donde el
+  // icono sería ruido repetido.
+  icono?: ReactNode;
   // Devuelve el error a enseñar, o null si ha ido bien.
   onPublicar: (texto: string, spoiler: boolean) => Promise<string | null>;
   // Una respuesta nace abierta: ya se ha pulsado "Responder" para llegar aquí,
@@ -386,8 +407,9 @@ export function CajaComentario({
         <button
           type="button"
           onClick={() => setAbierto(true)}
-          className="self-start text-[11px] font-semibold leading-[14px] text-[#5B3FE0] hover:underline"
+          className="flex items-center gap-[5px] self-start text-[11px] font-semibold leading-[14px] text-[#5B3FE0] hover:underline"
         >
+          {icono}
           {etiquetaAbrir}
         </button>
         {error && (
@@ -400,7 +422,9 @@ export function CajaComentario({
   }
 
   return (
-    <div className="flex flex-col gap-[5px]">
+    // `w-full` porque la caja abierta comparte fila con las reacciones en
+    // Actividad: sin él se quedaría a un tercio del ancho.
+    <div className="flex w-full flex-col gap-[5px]">
       <label className="sr-only" htmlFor={idCampo}>
         Escribe un comentario
       </label>

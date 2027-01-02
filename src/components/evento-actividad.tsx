@@ -173,14 +173,20 @@ export function EventoActividad({
         </div>
       )}
 
-      <Reacciones
-        fuente={evento.kind}
-        eventId={evento.event_id}
-        inicial={reacciones}
-        yo={yo}
-      />
-
-      {!compacta && (
+      {/* REACCIONES Y "COMENTAR" COMPARTEN FILA desde el 02-01-2027: los
+          tres iconos a la izquierda y el bocadillo a la derecha. Eran dos
+          renglones seguidos de cromo bajo cada tarjeta, y en una lista de
+          diez eventos eso es la mitad del scroll. En la portada (`compacta`)
+          no hay comentarios —la sección solo enseña tres eventos y la caja de
+          escribir se la comería—, así que ahí las reacciones van solas. */}
+      {compacta ? (
+        <Reacciones
+          fuente={evento.kind}
+          eventId={evento.event_id}
+          inicial={reacciones}
+          yo={yo}
+        />
+      ) : (
         <Comentarios
           fuente={evento.kind}
           eventId={evento.event_id}
@@ -189,6 +195,14 @@ export function EventoActividad({
           // En el feed nunca ves tus propios eventos, así que aquí nadie es el
           // dueño: moderar su muro se hace desde la ficha de su libro.
           puedoModerar={false}
+          aLaIzquierda={
+            <Reacciones
+              fuente={evento.kind}
+              eventId={evento.event_id}
+              inicial={reacciones}
+              yo={yo}
+            />
+          }
         />
       )}
     </li>

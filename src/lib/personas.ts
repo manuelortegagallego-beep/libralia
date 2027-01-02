@@ -57,3 +57,36 @@ export async function buscarPersonas(
     avatar_url: p.avatar_url ? (firmadas.get(p.avatar_url) ?? null) : null,
   }));
 }
+
+// A QUIÉN SEGUIR (02-01-2027).
+//
+// El directorio de arriba solo sirve si sabes a quién buscar: pide tres
+// letras y un nombre en la cabeza. Quien acaba de llegar no tiene ni una cosa
+// ni la otra, y "Siguiendo" y "Buscar personas" se le quedan en blanco — que
+// es justo el embudo medido en §8.
+//
+// COMO SIEMPRE, LO QUE ACOTA ESTO ESTÁ EN LA BASE: `public.personas_sugeridas`
+// es `security definer` y lleva dentro el tope de 20, el filtro de bloqueos
+// en los dos sentidos, el de `discoverable` y la exclusión de uno mismo y de
+// quien ya sigues. Devuelve cuántas obras tenéis en común, NUNCA cuáles.
+export type PersonaSugerida = Persona & { en_comun: number };
+
+export async function personasSugeridas(
+  supabase: SupabaseClient,
+  limite = 10
+): Promise<PersonaSugerida[]> {
+  const { data } = await supabase.rpc("personas_sugeridas", { p_limite: limite });
+
+  const filas = (data as PersonaSugerida[] | null) ?? [];
+  if (filas.length === 0) return [];
+
+  const firmadas = await firmarAvatares(
+    supabase,
+    filas.map((p) => p.avatar_url)
+  );
+
+  return filas.map((p) => ({
+    ...p,
+    avatar_url: p.avatar_url ? (firmadas.get(p.avatar_url) ?? null) : null,
+  }));
+}

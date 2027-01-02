@@ -113,9 +113,11 @@ function claves() {
     await seguirA(page, BASE, A);
     await logout();
     await login(A);
-    // Aqui se aceptaba la solicitud. Ya no hace falta: el perfil de la
-    // otra cuenta nace publico, asi que seguirla se acepta al insertar
-    // y la pestana "Solicitudes" ni se pinta (CLAUDE.md §4.24).
+    // Y A sigue a B. NO sobra: escribir un mensaje exige seguimiento MUTUO
+    // (`private.nos_seguimos`, §4.20), asi que con uno solo la conversacion
+    // se lee pero no deja escribir y el campo #mensaje ni se pinta. Aqui se
+    // aceptaba una solicitud; eso ya no existe con el perfil publico (§4.24).
+    await seguirA(page, BASE, B);
     await logout();
     await login(B);
     await page.goto(`${BASE}/mensajes/${A}`, { waitUntil: 'networkidle' });

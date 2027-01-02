@@ -76,17 +76,12 @@ const MOTIVO = `Falta al respeto ${rand}`;
 
   // El otro se hace contacto suyo.
   const autorId = await entrar(AUTOR);
+  // Con el perfil del dueno publico, seguirle se acepta al insertar y no hay
+  // nada que aceptar en una segunda sesion (§4.24). Aqui quedaba ademas un
+  // `fila.waitFor` huerfano de aquel baile, que reventaba el script entero.
   await seguirA(page, BASE, DUENO);
-  await salir();
-  await login(DUENO);
-    // Aqui se aceptaba la solicitud. Ya no hace falta: el perfil de la
-    // otra cuenta nace publico, asi que seguirla se acepta al insertar
-    // y la pestana "Solicitudes" ni se pinta (CLAUDE.md §4.24).
-  await fila.waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
-  await salir();
 
   // Y comenta el alta desde Actividad.
-  await login(AUTOR);
   await page.goto(`${BASE}/actividad`, { waitUntil: 'networkidle' });
   await page.click('button:has-text("Comentar"), summary:has-text("Comentar")');
   await page.fill('textarea', COMENTARIO);

@@ -7,8 +7,8 @@ import { buscarAutores, buscarPortadas } from "./actividad";
 // portada y el autor al catálogo. El fichero se llamaba `semana.ts` y se
 // renombró el 31-12-2026, al entrar el segundo.
 
-// Libros de la semana (18-12-2026): las 5 obras que más gente terminó la
-// semana natural anterior, con su recuento.
+// Libros de la semana (18-12-2026): las obras que más gente terminó la
+// semana natural anterior, con su recuento. Diez desde el 02-01-2027.
 //
 // El número lo da `public.libros_de_la_semana()`, que es security definer
 // porque con el cliente del usuario NO SE PUEDE contar: RLS solo le deja ver
@@ -45,12 +45,17 @@ export async function librosMasLeidos(
   return ponerleCatalogo(supabase, (data ?? []) as Fila[]);
 }
 
+// DIEZ Y NO CINCO desde el 02-01-2027 (decisión del titular). Cinco portadas
+// en un carrusel se acaban antes de que la sección parezca una estantería, y
+// con el recuento ya fuera de la tarjeta lo único que aporta es cuánto hay
+// que mirar. El tope lo recorta la propia función en la base.
 export async function librosDeLaSemana(
-  supabase: SupabaseClient
+  supabase: SupabaseClient,
+  limite = 10
 ): Promise<LibroContado[]> {
   // `rpc` no está tipado contra el esquema, así que el tipo lo pone aquí
   // quien sabe lo que devuelve la función.
-  const { data } = await supabase.rpc("libros_de_la_semana");
+  const { data } = await supabase.rpc("libros_de_la_semana", { p_limite: limite });
   return ponerleCatalogo(supabase, (data ?? []) as Fila[]);
 }
 

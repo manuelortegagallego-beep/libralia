@@ -376,29 +376,38 @@ async function Contenido({ editando }: { editando: boolean }) {
           <h2 className="text-[17px] font-bold leading-[21px] text-[#2B2440]">
             Mis autores favoritos
           </h2>
-          <ul className="flex flex-col rounded-2xl border border-[#F3F4F6] px-[11px]">
-            {autoresFavoritos.map((autor, i) => (
-              <li
-                key={autor.nombre}
-                className={`flex flex-wrap items-center justify-between gap-[6px] py-[10px] ${
-                  i > 0 ? 'border-t border-[#F3F4F6]' : ''
-                }`}
-              >
-                <div className="flex min-w-0 flex-col gap-[2px]">
-                  <p className="truncate text-[13px] font-bold leading-4 text-[#2B2440]">
-                    {autor.nombre}
-                  </p>
-                  <p className="text-[11px] leading-[14px] text-[#6B7280]">
-                    {autor.cuantos === 1 ? '1 libro leído' : `${autor.cuantos} libros leídos`}
-                  </p>
-                </div>
-                {/* Lleva al buscador con la búsqueda ya hecha, que consulta la
-                    base propia y Google Books a la vez (CLAUDE.md §5.2). */}
+          {/* EN CÍRCULO Y EN CARRUSEL (02-01-2027), como las caras del resto
+              de la app: una lista de cinco filas con un botón cada una se
+              leía como una tabla de datos, y lo que hay detrás son personas.
+              La cara entera es el enlace, así que no hace falta el botón
+              "Buscar más títulos" que iba a la derecha: al pulsar se va al
+              buscador con su nombre puesto, que es lo que hacía aquél.
+
+              NO HAY FOTOS DE AUTOR, y no es un descuido: `persons` guarda
+              nombre y país, ninguna de las dos fuentes del catálogo devuelve
+              un retrato, y §6 prohíbe descargar imágenes en masa. Queda el
+              monograma, que es exactamente lo que se enseña de una persona
+              sin foto en el resto de Libbook. El día que haya de dónde
+              sacarlas, lo único que cambia aquí es la `url`. */}
+          <ul className="-mx-[22px] flex snap-x gap-[14px] overflow-x-auto px-[22px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {autoresFavoritos.map((autor) => (
+              <li key={autor.nombre} className="w-[84px] flex-none snap-start">
                 <Link
                   href={`/buscar?q=${encodeURIComponent(autor.nombre)}`}
-                  className="flex-none rounded-full border border-[#DAD2F8] px-[11px] py-[5px] text-[11px] font-semibold leading-[14px] text-[#5B3FE0] transition hover:bg-[#EDE7FB]"
+                  className="flex flex-col items-center gap-[6px] text-center transition hover:opacity-80"
                 >
-                  Buscar más títulos
+                  <Avatar
+                    url={null}
+                    displayName={autor.nombre}
+                    username={autor.nombre}
+                    tamano="grande"
+                  />
+                  <span className="line-clamp-2 text-[11px] font-bold leading-[14px] text-[#2B2440]">
+                    {autor.nombre}
+                  </span>
+                  <span className="text-[10px] leading-[13px] text-[#6B7280]">
+                    {autor.cuantos === 1 ? '1 libro' : `${autor.cuantos} libros`}
+                  </span>
                 </Link>
               </li>
             ))}
