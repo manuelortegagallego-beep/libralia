@@ -1408,6 +1408,28 @@ entera (`w-full`), que es lo que ya hacía en las notificaciones (§4.15).
   una lista predeterminada. Ahora dice «Vienes de X. Al guardar un libro
   eliges en qué lista entra.»
 
+### El logotipo de Instagram, el de verdad
+
+El botón «Continuar con Instagram» llevaba un glifo **a trazo blanco**, y el
+comentario que lo justificaba decía que el degradado «habría metido tres
+colores nuevos en la paleta (§12) y convertido ese botón en lo más llamativo
+de la pantalla». **Se reescribe, no se silencia**: el razonamiento era
+correcto sobre la paleta y se equivocaba sobre el logotipo. Un glifo a trazo
+blanco **no es la marca de Instagram**, es un dibujo parecido, y un botón de
+«entrar con» se reconoce justamente por la marca. Decisión del titular.
+
+- **Los cinco colores NO entran en la paleta**: viven dentro del degradado,
+  que es de otro, igual que la G de Google lleva sus cuatro desde el principio
+  y nadie los ha usado en ninguna otra parte.
+- **Es un `radialGradient` con el foco fuera del cuadrado, por abajo a la
+  izquierda**, que es como lo define su guía de marca. Un lineal a 45° se le
+  parece y **aplana el amarillo**.
+- **`IconoInstagram` (`iconos.tsx`) NO se toca y sigue a línea.** Allí es uno
+  de los tres iconos de «las tres puertas para añadir un libro», hermano de
+  buscar y del micrófono y los tres en morado: colorear uno de tres en una
+  lista lo destaca sin que haya nada que destacar. Son dos cosas distintas —
+  una representa a la marca, la otra señala una tarea.
+
 ### Las tres trampas de la batería, que no eran del producto
 
 - **`pulsarEnLibro` esperaba el POST de `obtenerSinopsis`.** Esa acción de
@@ -1642,6 +1664,9 @@ La batería de Playwright corre **contra Supabase Cloud**, no contra una base lo
     - **Las dos que el segundo chivato señaló se marcaron A MANO y aparte** (`prueba_p222cf`, `prueba_bjro11`): tenían nombre de prueba y no la marca. Se hizo en una sentencia suelta y no dentro del script, para que el criterio del borrado siga siendo **la marca y nunca el nombre**, que es la decisión del 21-12. El trigger de inmutabilidad no estorba porque solo repone el valor cuando hay sesión.
     - **El catálogo no se tocó**: el «Patria» de la batería es `data_source = 'catalog'` y sigue ahí, con su `patria-08ffc1`; lo que se fue son sus lectores. Se borraron **63 obras huérfanas**, que eran exactamente las altas manuales sin verificar de las cuentas de prueba — las mismas 63 que no tenían slug (§12), así que tras la limpieza **no queda ni una obra sin slug**.
     - **Y «Libros de la semana» pasó a decir la verdad**: 2, 2, 1, 1 y 1. Es el «ranking de unos» del que se avisó el 18-12-2026 al construirlo, pero real.
+- **Tercera limpieza, el 02-01-2027: 730 cuentas de 752.** Quedan **22 personas**, 560 obras y 451 autores. El script se lanzó tal cual, sin tocar una línea, y **los dos chivatos salieron vacíos**: ninguna marcada tenía nombre que no parezca de script, y ninguna sin marcar lo parecía. Cero cuentas de `auth` sin perfil. Se fueron además **187 obras** manuales huérfanas y **108 autores** que se quedaron sin ninguna.
+    - **Lo que la destapó esta vez fue la suite pgTAP, no una pantalla**: `buscar_personas('bob')` devolvía más de una fila —había **22 perfiles `bob_*`**— y el subquery del caso reventaba con `21000`, tumbando la suite entera. Es el mismo patrón que «Patria» el 29-12: mientras haya cuentas de prueba en producción, cualquier cosa que afirme algo sobre «la fila que sale» es mentira. Los casos **165-169** pasaron a acotarse por el **id del fixture**, y esa acotación **se queda aunque ya no haga falta**: es lo correcto con base llena o vacía.
+    - **Sigue pendiente lo de siempre**: que la batería limpie detrás de sí. Son tres limpiezas en doce días.
 
 ### La cuenta de prueba se marca al crearla (21-12-2026)
 
