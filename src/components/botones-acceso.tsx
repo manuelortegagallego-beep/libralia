@@ -6,6 +6,7 @@ import type { Provider } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
 import { BOTON_ACCESO } from '@/components/acceso'
 import { empezarConexionInstagram } from '@/lib/instagram-actions'
+import { LogoInstagram } from '@/components/iconos'
 
 /*
  * Los botones de "entrar con…" y, debajo, UNA SOLA VEZ, el aviso de términos
@@ -129,7 +130,7 @@ function AccesoInstagram({ apagado }: { apagado: boolean }) {
         disabled={apagado}
         className={`${BOTON_ACCESO} flex w-full items-center justify-center gap-[9px] bg-[#201D25] text-white hover:bg-black disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B3FE0]`}
       >
-        <InstagramGlifo />
+        <LogoInstagram className="h-[18px] w-[18px] flex-none" />
         Continuar con Instagram
       </button>
     </form>
@@ -155,63 +156,6 @@ function GoogleG() {
         fill="#EA4335"
         d="M9 3.58c1.32 0 2.5.46 3.44 1.35l2.58-2.58C13.46.9 11.43 0 9 0A9 9 0 0 0 .95 4.97L3.95 7.3C4.66 5.17 6.65 3.58 9 3.58Z"
       />
-    </svg>
-  )
-}
-
-/*
- * EL LOGOTIPO DE INSTAGRAM, EL DE VERDAD: su cuadrado redondeado con el
- * degradado de marca y la cámara en blanco encima.
- *
- * ESTE COMENTARIO DECÍA LO CONTRARIO HASTA EL 02-01-2027 y se reescribe en
- * vez de silenciarse. Decía: "el glifo en blanco, no en su degradado, porque
- * el degradado habría metido tres colores nuevos en la paleta (§12) y
- * convertido ese botón en lo más llamativo de la pantalla, por encima del
- * morado que es la acción principal". El razonamiento era correcto sobre la
- * paleta y se equivocaba sobre el logotipo: un glifo a trazo blanco no es la
- * marca de Instagram, es un dibujo parecido, y un botón de "entrar con" se
- * reconoce justamente por la marca. Decisión del titular (02-01-2027).
- *
- * Los cinco colores NO entran en la paleta de Libbook: viven dentro de este
- * degradado, que es de otro, igual que la G de Google lleva sus cuatro
- * colores desde el principio y nadie los ha usado en ninguna otra parte.
- *
- * Son los de la guía de marca de Instagram, de abajo-izquierda a
- * arriba-derecha: #FEDA75 amarillo, #FA7E1E naranja, #D62976 magenta,
- * #962FBF morado y #4F5BD5 azul. El suyo es un degradado RADIAL con el foco
- * fuera del cuadrado, por la esquina de abajo a la izquierda, y así está
- * escrito: un lineal a 45° se le parece pero aplana el amarillo.
- *
- * El id del gradiente es fijo y no `useId`: este botón se pinta una vez por
- * pantalla, y si alguna vez hubiera dos, los dos <defs> serían idénticos.
- *
- * NO se toca `IconoInstagram` (`iconos.tsx`), que es otra cosa y sigue a
- * línea: allí es uno de los tres iconos de "las tres puertas para añadir un
- * libro", hermanos de buscar y del micrófono y los tres en morado. Colorear
- * uno de tres en una lista lo destaca sin que haya nada que destacar.
- */
-function InstagramGlifo() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="h-[18px] w-[18px] flex-none"
-      aria-hidden="true"
-    >
-      <defs>
-        <radialGradient id="ig-degradado" cx="0.28" cy="1.06" r="1.15">
-          <stop offset="0" stopColor="#FEDA75" />
-          <stop offset="0.26" stopColor="#FA7E1E" />
-          <stop offset="0.54" stopColor="#D62976" />
-          <stop offset="0.78" stopColor="#962FBF" />
-          <stop offset="1" stopColor="#4F5BD5" />
-        </radialGradient>
-      </defs>
-      <rect x="0" y="0" width="24" height="24" rx="6.5" fill="url(#ig-degradado)" />
-      <g fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="5" y="5" width="14" height="14" rx="4.2" />
-        <circle cx="12" cy="12" r="3.4" />
-      </g>
-      <circle cx="16.6" cy="7.4" r="1.05" fill="#fff" />
     </svg>
   )
 }

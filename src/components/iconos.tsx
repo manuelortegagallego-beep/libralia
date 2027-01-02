@@ -434,26 +434,58 @@ export function IconoMensaje({ className = "h-4 w-4" }: Props) {
 
 // Instagram y micrófono, para los tres caminos de alta (31-12-2026): buscar
 // un libro, traerse las reseñas de Instagram y contarlo con tus palabras.
-// Mismo lenguaje de trazo que el resto, sin librería de iconos (§12).
+// El micrófono sigue el lenguaje de trazo del resto, sin librería (§12).
 //
-// El de Instagram es la cámara de su marca, dibujada a línea: cuadrado
-// redondeado, círculo y el punto del flash. No es su logotipo de color, que
-// no se puede repintar ni deformar.
-export function IconoInstagram({ className = "h-4 w-4" }: Props) {
+// EL DE INSTAGRAM ES SU LOGOTIPO DE VERDAD, CON SU DEGRADADO, y hasta el
+// 02-01-2027 fue un glifo a trazo que heredaba `currentColor`. Aquí decía que
+// se dibujaba a línea porque "no es su logotipo de color, que no se puede
+// repintar ni deformar", y esa frase describía bien la norma y sacaba de ella
+// la conclusión contraria: si la marca no se puede repintar, lo que hay que
+// poner es la marca, no un dibujo parecido. Decisión del titular.
+//
+// VIVE AQUÍ Y NO EN `botones-acceso.tsx`, donde nació, porque lo pintan dos
+// pantallas —el botón de "Continuar con Instagram" y la puerta de alta de la
+// bienvenida— y dos copias divergen siempre: es lo que le pasó al `<dialog>`
+// de compartir, que se escribió dos veces y solo una llevaba el `m-auto` que
+// lo centra (§12).
+//
+// Los cinco colores NO entran en la paleta de Libbook: viven dentro de este
+// degradado, que es de otro, igual que la G de Google lleva sus cuatro desde
+// el principio y nadie los ha usado en ninguna otra parte. Son los de su guía
+// de marca, de abajo-izquierda a arriba-derecha. El suyo es RADIAL con el
+// foco fuera del cuadrado: un lineal a 45° se le parece y aplana el amarillo.
+//
+// NO hereda `currentColor` y por eso no se le pasa color desde fuera. En la
+// bienvenida, donde sus dos hermanos van en morado, eso es deliberado: los
+// otros dos señalan una tarea nuestra y este representa a otra marca.
+//
+// El id del gradiente es fijo y no `useId`, que es un hook y esto se pinta en
+// el servidor. Si dos instancias coincidieran en una pantalla, los dos
+// <defs> serían idénticos y el navegador usaría el primero.
+export function LogoInstagram({ className = "h-4 w-4" }: Props) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.6}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <rect x="3" y="3" width="18" height="18" rx="5" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="17" cy="7" r="0.8" fill="currentColor" stroke="none" />
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <defs>
+        <radialGradient id="ig-degradado" cx="0.28" cy="1.06" r="1.15">
+          <stop offset="0" stopColor="#FEDA75" />
+          <stop offset="0.26" stopColor="#FA7E1E" />
+          <stop offset="0.54" stopColor="#D62976" />
+          <stop offset="0.78" stopColor="#962FBF" />
+          <stop offset="1" stopColor="#4F5BD5" />
+        </radialGradient>
+      </defs>
+      <rect x="0" y="0" width="24" height="24" rx="6.5" fill="url(#ig-degradado)" />
+      <g
+        fill="none"
+        stroke="#fff"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <rect x="5" y="5" width="14" height="14" rx="4.2" />
+        <circle cx="12" cy="12" r="3.4" />
+      </g>
+      <circle cx="16.6" cy="7.4" r="1.05" fill="#fff" />
     </svg>
   );
 }

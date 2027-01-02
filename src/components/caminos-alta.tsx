@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { IconoBuscar, IconoInstagram, IconoMicrofono } from "@/components/iconos";
+import { IconoBuscar, IconoMicrofono, LogoInstagram } from "@/components/iconos";
 
 // LAS TRES PUERTAS PARA AÑADIR UN LIBRO, en un solo sitio (31-12-2026).
 //
@@ -34,7 +34,7 @@ export function CaminosDeAlta({
       {instagram && (
         <Camino
           href="/instagram"
-          icono={<IconoInstagram className="h-[18px] w-[18px]" />}
+          icono={<LogoInstagram className="h-[18px] w-[18px]" />}
           titulo="Importa tus reseñas de Instagram"
           texto="Recupera las publicaciones literarias que ya has compartido."
         />
